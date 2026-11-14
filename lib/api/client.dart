@@ -23,6 +23,12 @@ class ApiException implements Exception {
   final int status;
   final String message;
   final bool authSuspect;
+
+  /// A gateway, timeout, rate limit or server fault: the write may succeed later
+  /// unchanged, so queue it rather than refuse it (a host move or a tunnel
+  /// blip answers 502/503/530 for a minute).
+  bool get transient =>
+      status == 0 || status == 408 || status == 429 || status >= 500;
   @override
   String toString() => 'ApiException($status): $message';
 }
