@@ -68,7 +68,7 @@ void main() {
   });
 
   group('BI26101519: Study tabs', () {
-    testWidgets('Map, Campus, Tracks in that order, Campus selected on a fresh store, Tracks shows the track cards', (tester) async {
+    testWidgets('Overview, Campus, Tracks, Notes, Activity in that order, Campus selected on a fresh store, Tracks shows the track cards', (tester) async {
       tester.view.physicalSize = const Size(900, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -87,10 +87,11 @@ void main() {
       await tester.pump();
 
       final labels = [
-        for (final k in ['study-tab-map', 'study-tab-campus', 'study-tab-tracks'])
+        for (final k in ['study-tab-overview', 'study-tab-campus', 'study-tab-tracks', 'study-tab-notes', 'study-tab-activity'])
           tester.widget<Tab>(find.byKey(ValueKey(k))).text,
       ];
-      expect(labels, ['Map', 'Campus', 'Tracks']);
+      // BI26112914: Overview (the iSpark dashboard), Campus, Tracks, Notes, Activity.
+      expect(labels, ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity']);
       final bar = tester.widget<TabBar>(find.byKey(const ValueKey('study-tabs')));
       expect(bar.controller!.index, 1);
       // Campus is showing, so no track card yet.

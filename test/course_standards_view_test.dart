@@ -47,7 +47,7 @@ void main() {
     expect(find.byKey(const Key('archetype-Conceptual')), findsOneWidget);
     expect(find.byKey(const Key('archetype-Clinical')), findsOneWidget);
     expect(find.text('Medicine & Surgery.'), findsOneWidget);
-    expect(find.text('Standard 4.8.0'), findsOneWidget);
+    expect(find.text('Version 4.8.0'), findsOneWidget); // BI26112924: the header card
 
     await tester.tap(find.byKey(const Key('archetype-Conceptual')));
     await tester.pumpAndSettle();

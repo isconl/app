@@ -88,13 +88,13 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Study wears the shared header: its entry, then Map, Campus and Tracks', (t) async {
+  testWidgets('Study wears the shared header: its entry, then Overview, Campus, Tracks, Notes and Activity', (t) async {
     final s = await services(t);
     await t.pumpWidget(host(s, const LearningView()));
     await settle(t);
     expect(find.byType(SpaceView), findsOneWidget);
     expect(find.byKey(const Key('study-search-entry')), findsOneWidget);
-    for (final l in ['Map', 'Campus', 'Tracks']) {
+    for (final l in ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity']) {
       expect(find.descendant(of: find.byKey(const ValueKey('study-tabs')), matching: find.text(l)), findsOneWidget);
     }
     await t.pumpWidget(const SizedBox());

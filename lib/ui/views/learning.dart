@@ -162,6 +162,24 @@ class _LearningViewState extends State<LearningView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // BI26112914: Overview is the iSpark dashboard; Activity is the year map and every session.
+              // BI26112924: the course standards one tap from the dashboard.
+              if (tab == 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Material(
+                    color: C.panel,
+                    borderRadius: BorderRadius.circular(14),
+                    child: ListTile(
+                      key: const Key('open-course-standards'),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+                      leading: const Icon(Icons.verified_rounded, color: C.greenBright),
+                      title: Text('Course standards', style: T.body2.copyWith(fontWeight: FontWeight.w700, color: C.text)),
+                      subtitle: Text('The archetypes every module is written to', style: T.tiny.copyWith(color: C.text3)),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: C.text3),
+                      onTap: () => openCourseStandards(context),
+                    ),
+                  ),
+                ),
               if (tab == 0) IsparkDashboard(data: data),
               if (tab == 4) StudyActivityView(data: data),
               // Campus tab: what to read right now.

@@ -53,6 +53,109 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
     });
   }
 
+  // BI26112924 (Sconl, 29 Nov 2026: "ensure the course standards are loaded and viewable and their interface elegant"):
+  // a header card with the standard's version and how fresh the copy is, then the archetypes as a two-column grid of
+  // tinted cards, each with its own icon and colour; a tap opens the centred detail card.
+  static const _looks = <String, (IconData, Color)>{
+    'conceptual': (Icons.lightbulb_rounded, Color(0xFFF2CC60)),
+    'clinical': (Icons.medical_services_rounded, Color(0xFFFF7B72)),
+    'skill-drill': (Icons.fitness_center_rounded, Color(0xFF3FB950)),
+    'quantitative': (Icons.functions_rounded, Color(0xFF58A6FF)),
+    'narrative': (Icons.auto_stories_rounded, Color(0xFFBC8CFF)),
+    'books': (Icons.menu_book_rounded, Color(0xFFD29922)),
+    'chronicle': (Icons.history_edu_rounded, Color(0xFFF778BA)),
+    'document': (Icons.description_rounded, Color(0xFF39C5CF)),
+    'platform-guide': (Icons.devices_rounded, Color(0xFF79C0FF)),
+    'walkthrough': (Icons.route_rounded, Color(0xFFA8C95A)),
+  };
+
+  static (IconData, Color) lookOf(String name) =>
+      _looks[name.toLowerCase().trim()] ?? (Icons.category_rounded, const Color(0xFF8B949E));
+
+  Widget _header(int count) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: C.border),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [C.green.withValues(alpha: 0.16), C.panel],
+          ),
+        ),
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: C.greenBg, borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.verified_rounded, color: C.greenBright),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('COURSE STANDARD', style: T.label.copyWith(fontSize: 9, color: C.text3, letterSpacing: 1)),
+              const SizedBox(height: 2),
+              Text(_standard.current == null ? 'Not read yet' : 'Version ${_standard.current}',
+                  key: const Key('standards-version'), style: T.title.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text('$count archetypes · every module is written to one', style: T.tiny.copyWith(color: C.text3)),
+            ]),
+          ),
+          if (_loading) const MiniSpinner(),
+        ]),
+      );
+
+  Widget _tile(StandardArchetype a, int i) {
+    final (icon, color) = lookOf(a.name);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 300 + i * 60),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, (1 - t) * 12), child: child)),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('archetype-${a.name}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _openArchetype(context, a),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color.withValues(alpha: 0.14), color.withValues(alpha: 0.03)],
+              ),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, size: 19, color: color),
+              ),
+              const SizedBox(height: 10),
+              Text(a.name, style: T.body2.copyWith(fontWeight: FontWeight.w700, color: C.text)),
+              const SizedBox(height: 4),
+              Expanded(
+                child: Text(a.usedFor.isEmpty ? 'Tap for what it changes.' : a.usedFor,
+                    maxLines: 4, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text2, height: 1.4)),
+              ),
+              if (a.hasExample)
+                Row(children: [
+                  Icon(Icons.play_circle_outline_rounded, size: 12, color: color),
+                  const SizedBox(width: 4),
+                  Text('Example', style: T.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
+                ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -72,41 +175,31 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Text(
-                'Every module is written to one archetype. It changes which parts of the module carry the weight, '
-                'never the shape. Tap one to see an example.',
-                style: T.small.copyWith(color: C.text2),
-              ),
-              if (_standard.current != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('Standard ${_standard.current}', key: const Key('standards-version'), style: T.statusMono),
-                ),
+              _header(list.length),
               if (_problem != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(_problem!, style: T.tiny.copyWith(color: C.text3)),
                 ),
-              const SectionLabel('Archetypes'),
-              for (final a in list)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Panel(
-                    key: Key('archetype-${a.name}'),
-                    onTap: () => _openArchetype(context, a),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(a.name, style: T.w600(T.body)),
-                        if (a.usedFor.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(a.usedFor, style: T.small.copyWith(color: C.text2)),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              const SizedBox(height: 14),
+              Text(
+                'An archetype changes which parts of a module carry the weight, never the shape. Tap one for when it '
+                'is used, what it changes and a live example.',
+                style: T.small.copyWith(color: C.text2, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(builder: (context, c) {
+                final cols = c.maxWidth > 620 ? 3 : 2;
+                return GridView.count(
+                  crossAxisCount: cols,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.92,
+                  children: [for (var i = 0; i < list.length; i++) _tile(list[i], i)],
+                );
+              }),
             ],
           ),
         );
@@ -127,7 +220,17 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(a.name, style: T.title),
+                Row(children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: lookOf(a.name).$2.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(lookOf(a.name).$1, color: lookOf(a.name).$2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(a.name, style: T.title.copyWith(fontWeight: FontWeight.w800))),
+                  IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(sheet)),
+                ]),
                 const SectionLabel('When it is used'),
                 Text(a.usedFor.isEmpty ? 'The standard does not say yet.' : a.usedFor, style: T.body),
                 const SectionLabel('What it changes'),
