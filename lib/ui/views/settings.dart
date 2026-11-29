@@ -27,6 +27,7 @@ import '../../util/day_close.dart';
 import '../widgets/space_header.dart';
 import 'learned_ranking.dart';
 import 'systems_dashboard.dart';
+import '../../data/hold_offline.dart';
 
 /// Connection, security, sync, update-on-cue, appearance, about.
 ///
@@ -168,13 +169,15 @@ class _SettingsViewState extends State<SettingsView> {
                             final sure = await confirmDialog(
                                 context,
                                 'Sign out?',
-                                'The session token is discarded and downloaded narration is removed. Cached '
+                                'The session token is discarded and downloaded narration and kept hold files are removed. Cached '
                                     'data stays on this device.',
                                 action: 'Sign out');
                             if (sure) {
                               // Downloaded narration is private to this sign-in; the rest of the cache stays (above).
                               try {
                                 await narration?.deleteAll();
+                                // BI26112904: hold files kept on the phone belong to this sign-in too.
+                                await HoldOfflineStore.instance.clearAll();
                               } catch (_) {}
                               await session.logout();
                             }
