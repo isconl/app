@@ -56,7 +56,7 @@ class PracticeView extends StatelessWidget {
     return SpaceView(
       space: 'practice',
       searchHint: 'Search documents and enquiries',
-      subtitle: "The Practice: Sconl's public platform and its own documents",
+      subtitle: "iArchitect: Sconl's practice, its public platform and its own documents",
       hits: hitsFor,
       tabs: [
         SpaceTab(

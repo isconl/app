@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/dashboard/space_dashboard.dart';
+import 'projects_dash_model.dart' show ProjectsDash;
 import '../../app_scope.dart';
 import '../../data/store.dart' show Snapshot;
 import '../../theme.dart';
@@ -20,8 +22,11 @@ import '../widgets/space_header.dart';
 /// Deliberately a generic template, not a Viva-specific screen: nothing
 /// here names an org. Viva Valentia is simply the first (today, only)
 /// entry in the registry this reads.
+/// BI26112931 (Sconl, 29 Nov 2026): this space is Docket, the Work tab's landing view: a hub-style dashboard of the
+/// corporate engagements, with QProw, XKeel and iArchitect one tap away.
 class CorporateView extends StatelessWidget {
-  const CorporateView({super.key});
+  const CorporateView({super.key, this.onOpenSub});
+  final void Function(int sub)? onOpenSub;
 
   static const tabLabels = ['Entities', 'Work', 'People'];
 
@@ -33,13 +38,13 @@ class CorporateView extends StatelessWidget {
     for (final eng in fmt.lm(fmt.m(store.corporate.value)['engagements'])) {
       final id = fmt.s(eng['id']);
       final name = fmt.s(eng['name']);
-      if (name.isNotEmpty) out.add(SpaceHit(title: name, subtitle: fmt.s(eng['role']), tab: 0));
+      if (name.isNotEmpty) out.add(SpaceHit(title: name, subtitle: fmt.s(eng['role']), tab: 1));
       final d = fmt.m(store.detail('corporate', id, '/api/corporate/detail?id=$id').value);
       for (final t in [...fmt.lm(d['tasks']), ...fmt.lm(d['decisions']), ...fmt.lm(d['risks'])]) {
-        if (fmt.s(t['title']).isNotEmpty) out.add(SpaceHit(title: fmt.s(t['title']), subtitle: name, tab: 1));
+        if (fmt.s(t['title']).isNotEmpty) out.add(SpaceHit(title: fmt.s(t['title']), subtitle: name, tab: 2));
       }
       for (final p in fmt.lm(d['people'])) {
-        if (fmt.s(p['name']).isNotEmpty) out.add(SpaceHit(title: fmt.s(p['name']), subtitle: [fmt.s(p['role']), name].where((x) => x.isNotEmpty).join(' · '), tab: 2));
+        if (fmt.s(p['name']).isNotEmpty) out.add(SpaceHit(title: fmt.s(p['name']), subtitle: [fmt.s(p['role']), name].where((x) => x.isNotEmpty).join(' · '), tab: 3));
       }
     }
     return out;
@@ -49,12 +54,13 @@ class CorporateView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SpaceView(
       space: 'corporate',
-      searchHint: 'Search corporates, tasks and people',
+      searchHint: 'Search engagements, tasks and people',
       hits: hitsFor,
-      tabs: const [
-        SpaceTab('Entities', _EntitiesTab()),
-        SpaceTab('Work', _AcrossTab(work: true)),
-        SpaceTab('People', _AcrossTab(work: false)),
+      tabs: [
+        SpaceTab('Overview', DocketDashboard(onOpenSub: onOpenSub)),
+        const SpaceTab('Entities', _EntitiesTab()),
+        const SpaceTab('Work', _AcrossTab(work: true)),
+        const SpaceTab('People', _AcrossTab(work: false)),
       ],
     );
   }
@@ -420,6 +426,82 @@ class _ConnectionsPanel extends StatelessWidget {
         Text('Connecting a service is not available yet.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
       ],
+    );
+  }
+}
+
+/// BI26112931: Docket's dashboard. The square is the engagements on the docket, how many are active beneath; beside
+/// it QProw and XKeel (tap to open); the strip counts iArchitect, all projects and engagement roles; then each
+/// engagement with its role, and the projects by family.
+class DocketDashboard extends StatelessWidget {
+  const DocketDashboard({super.key, this.onOpenSub});
+  final void Function(int sub)? onOpenSub;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context).store;
+    return ListenableBuilder(
+      listenable: Listenable.merge([store.corporate, store.projects]),
+      builder: (context, _) {
+        final engagements = fmt.lm(fmt.m(store.corporate.value)['engagements']);
+        final projects = fmt.lm(fmt.m(store.projects.value)['projects']);
+        final dash = ProjectsDash.from(projects);
+        final active = engagements.where((e) {
+          final st = fmt.s(e['status']).toLowerCase();
+          return st.isEmpty || st == 'active' || st == 'live' || st == 'ongoing';
+        }).length;
+        final roles = {for (final e in engagements) fmt.s(e['name']): fmt.s(e['role'])};
+        final families = {
+          'QProw': dash.byCategory['Product'] ?? 0,
+          'XKeel': dash.byCategory['Platform'] ?? 0,
+          'iArchitect': dash.byCategory['Practice'] ?? 0,
+          'Corporate': dash.byCategory['Corporate'] ?? 0,
+        };
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          child: SpaceDashboard(
+            key: const Key('docket-dashboard'),
+            hero: DashHero(
+              main: DashStat(label: 'Engagements', value: engagements.length.toDouble(), icon: Icons.handshake_rounded,
+                  sub: engagements.isEmpty ? 'none on record yet' : engagements.map((e) => fmt.s(e['name'])).where((n) => n.isNotEmpty).take(2).join(', ')),
+              second: DashStat(label: 'active', value: active.toDouble(), icon: Icons.bolt_rounded, color: C.amber),
+            ),
+            side: [
+              DashStat(label: 'QProw products', value: families['QProw']!.toDouble(), icon: Icons.widgets_rounded, color: const Color(0xFF58A6FF),
+                  onTap: onOpenSub == null ? null : () => onOpenSub!(1)),
+              DashStat(label: 'XKeel platforms', value: families['XKeel']!.toDouble(), icon: Icons.hub_rounded, color: const Color(0xFFBC8CFF),
+                  onTap: onOpenSub == null ? null : () => onOpenSub!(2)),
+            ],
+            tri: [
+              DashStat(label: 'iArchitect', value: families['iArchitect']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
+              DashStat(label: 'projects in all', value: dash.total.toDouble(), color: C.text),
+              DashStat(label: 'roles held', value: roles.values.where((r) => r.isNotEmpty).toSet().length.toDouble(), color: C.amber),
+            ],
+            blocks: [
+              DashBlock(
+                title: 'On the docket',
+                caption: 'Each corporate engagement and the role in it.',
+                accent: C.amber,
+                child: engagements.isEmpty
+                    ? Text('Engagements appear here from the career vault.', style: T.small.copyWith(color: C.text3))
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final e in engagements)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(children: [
+                              Container(width: 6, height: 6, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle)),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(fmt.s(e['name']), style: T.body2)),
+                              Text(fmt.s(e['role']), style: T.small.copyWith(color: C.text3)),
+                            ]),
+                          ),
+                      ]),
+              ),
+              DashBlock(title: 'Projects by family', accent: const Color(0xFF58A6FF), child: DashBreakdown(items: families)),
+            ],
+          ),
+        );
+      },
     );
   }
 }

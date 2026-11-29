@@ -112,11 +112,13 @@ const _commandSubs = [
 // plus honest placeholders for Overview/Practices/Codex/Enquiries), matching
 // the web console's renderPractice()/PRACTICE_TABS tab for tab.
 // BI26100129: Practice carries the Projects dashboard, whose tiles open the siblings.
+// BI26112931 (Sconl, 29 Nov 2026): Work is Docket (the landing view, corporate engagements inside), QProw (the
+// products), XKeel (the platforms) and iArchitect (his practice, formerly Practice).
 List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
-  _SubTab('Practice',  PracticeView(onOpenSub: openSub)),
-  const _SubTab('Corporate', CorporateView()),
-  const _SubTab('Products',  ProjectsView(cat: 'product')),
-  const _SubTab('Platforms', ProjectsView(cat: 'platform')),
+  _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
+  const _SubTab('QProw',      ProjectsView(cat: 'product')),
+  const _SubTab('XKeel',      ProjectsView(cat: 'platform')),
+  _SubTab('iArchitect', PracticeView(onOpenSub: openSub)),
 ];
 
 // BN26090606: target confirmed by Sconl -- Settings, Files, Ops, Security.
@@ -974,8 +976,8 @@ class MenuSheet extends StatelessWidget {
               () => go(const GithubView(), 'GitHub')),
           // ── PROJECTS ─────────────────────────────────────────
           const SectionLabel('Work'),
-          _item(ctx, Icons.rocket_launch_rounded, 'Practice',
-              () => go(const PracticeView(), 'Practice')),
+          _item(ctx, Icons.rocket_launch_rounded, 'iArchitect',
+              () => go(const PracticeView(), 'iArchitect')),
           _item(ctx, Icons.inventory_2_rounded, 'Products',
               () => go(const ProjectsView(cat: 'product'), 'Products')),
           _item(ctx, Icons.layers_rounded, 'Platforms',
@@ -1195,7 +1197,7 @@ class SecondaryScreen extends StatelessWidget {
     'buffer' || 'social' => (const SocialView(), 'Buffer'),
     'kanban' || 'jira' => (const JiraView(), 'Kanban'),
     'github' => (const GithubView(), 'GitHub'),
-    'portfolio' || 'practice' => (const PracticeView(), 'Practice'),
+    'portfolio' || 'practice' || 'iarchitect' => (const PracticeView(), 'iArchitect'),
     'products' => (const ProjectsView(cat: 'product'), 'Products'),
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),

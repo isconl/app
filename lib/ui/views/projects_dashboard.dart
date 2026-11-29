@@ -30,9 +30,9 @@ class ProjectsDashboard extends StatelessWidget {
         label: 'Projects',
         value: '${dash.total}',
         updatedAt: updatedAt,
-        onTap: onOpenSub == null ? null : () => onOpenSub!(2),
+        onTap: onOpenSub == null ? null : () => onOpenSub!(1), // QProw (BI26112931)
       )),
-      const DashItem(StatTile(label: 'Practice pages live', value: null)),
+      const DashItem(StatTile(label: 'iArchitect pages live', value: null)),
       DashItem(
         DashTile(
           label: 'Portfolio by category',
@@ -46,7 +46,7 @@ class ProjectsDashboard extends StatelessWidget {
       ),
       DashItem(
         DashTile(
-          label: 'Practice funnel, this month',
+          label: 'iArchitect funnel, this month',
           child: const DashEmpty(text: 'Needs the booking metrics'),
         ),
         span: 2,

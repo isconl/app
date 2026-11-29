@@ -68,9 +68,10 @@ void main() {
     await end(t);
   });
 
-  testWidgets('Corporate: the entry above Entities, Work and People, with the entity list on the first', (t) async {
+  testWidgets('Docket (BI26112931): the entry above Entities, Work and People, landing on the engagements dashboard', (t) async {
     await pump(t, const CorporateView());
-    expect(find.text('Search corporates, tasks and people'), findsOneWidget);
+    expect(find.text('Search engagements, tasks and people'), findsOneWidget);
+    expect(find.byKey(const Key('docket-dashboard')), findsOneWidget);
     for (final l in CorporateView.tabLabels) {
       expect(find.text(l), findsWidgets, reason: l);
     }
@@ -111,10 +112,11 @@ void main() {
     expect(prod.firstWhere((h) => h.title == 'Gamma').tab, 2);
     expect(prod.firstWhere((h) => h.title == 'Delta').tab, 0);
     expect(prod.any((h) => h.title == 'Epsilon'), isFalse);
-    expect(corp.firstWhere((h) => h.title == 'Viva Valentia').tab, 0);
-    expect(corp.firstWhere((h) => h.title == 'File the report').tab, 1);
-    expect(corp.firstWhere((h) => h.title == 'Pick a vendor').tab, 1);
-    expect(corp.firstWhere((h) => h.title == 'Swen').tab, 2);
+    // After Docket's Overview (BI26112931).
+    expect(corp.firstWhere((h) => h.title == 'Viva Valentia').tab, 1);
+    expect(corp.firstWhere((h) => h.title == 'File the report').tab, 2);
+    expect(corp.firstWhere((h) => h.title == 'Pick a vendor').tab, 2);
+    expect(corp.firstWhere((h) => h.title == 'Swen').tab, 3);
     expect(prac.firstWhere((h) => h.title == 'My CV').tab, 1);
     await end(t);
   });
