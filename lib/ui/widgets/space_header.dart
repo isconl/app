@@ -498,10 +498,12 @@ class SpaceRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       key: ValueKey('$space-rail'),
-      color: C.panel,
+      // Sconl, 29 Nov 2026: no outline, and the whole rail filled with the secondary buttons' green (NavTint.fabBg);
+      // the selected destination keeps its green fill and round border.
+      color: NavTint.fabBg,
       elevation: 3,
       shadowColor: Colors.black54,
-      shape: const StadiumBorder(side: BorderSide(color: C.border)),
+      shape: const StadiumBorder(),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: SizedBox(
