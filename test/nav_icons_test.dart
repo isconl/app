@@ -11,7 +11,7 @@ import 'package:isconl/ui/widgets/nav_bar.dart';
 void main() {
   test('Channels, Projects, Personal and Systems use the new assets; Command keeps its glyph', () {
     final items = bottomNavItems();
-    expect(items.map((i) => i.label), ['Command', 'Channels', 'Projects', 'Personal', 'Systems']);
+    expect(items.map((i) => i.label), ['Command', 'Inbox', 'Work', 'Life', 'Systems']);
     expect(items[0].svgAsset, isNull);
     expect(items.sublist(1).map((i) => i.svgAsset), [
       'assets/icons/nav/channels.svg',
@@ -39,13 +39,13 @@ void main() {
     await pump(0);
     expect(find.byType(SvgPicture), findsNothing);
     Color? colourOf(String initial) => t.widget<Text>(find.text(initial)).style?.color;
-    for (final i in ['Ch', 'P', 'Pe', 'S']) {
+    for (final i in ['I', 'W', 'L', 'S']) {
       expect(colourOf(i), C.text3, reason: '$i at rest');
       expect(t.widget<Text>(find.text(i)).style?.fontWeight, FontWeight.w800);
     }
     await pump(1);
     await t.pump();
-    expect(colourOf('Ch'), C.greenBright, reason: 'Channels selected');
-    expect(colourOf('P'), C.text3);
+    expect(colourOf('I'), C.greenBright, reason: 'Channels selected');
+    expect(colourOf('W'), C.text3);
   });
 }

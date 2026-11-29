@@ -40,8 +40,8 @@ void main() {
     expect(allItems.length, 29);
     expect(navGroups.map((g) => g.label), [
       'Hub',
-      'Channels',
-      'Personal',
+      'Inbox',
+      'Life',
       'Circle',
       'Projects & Spaces',
       'Systems',

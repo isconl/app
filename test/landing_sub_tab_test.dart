@@ -362,7 +362,7 @@ void main() {
       expect(find.text('HUB · 2'), findsOneWidget);
 
       // Tap Channels in bottom nav
-      await tester.tap(find.bySemanticsLabel('Channels'));
+      await tester.tap(find.bySemanticsLabel('Inbox'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -370,7 +370,7 @@ void main() {
       expect(find.text('INBOX · 3'), findsOneWidget);
 
       // Tap Projects in bottom nav
-      await tester.tap(find.bySemanticsLabel('Projects'));
+      await tester.tap(find.bySemanticsLabel('Work'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -378,7 +378,7 @@ void main() {
       expect(find.text('PRACTICE · 1'), findsOneWidget);
 
       // Tap Personal in bottom nav
-      await tester.tap(find.bySemanticsLabel('Personal'));
+      await tester.tap(find.bySemanticsLabel('Life'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

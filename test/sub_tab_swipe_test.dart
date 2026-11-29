@@ -163,7 +163,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Bottom bar tab is Channels, title is Channels
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
 
       // Landing sub-tab is Inbox (index 0, uppercase section title; BI26092606)
       expect(find.text('INBOX'), findsOneWidget);
@@ -189,27 +189,27 @@ void main() {
 
       // Left 1: Inbox -> Deck, still on Channels
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(tileColor('QDeck'), C.greenBg);
 
       // Left 2: Deck -> Teams
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(tileColor('Teams'), C.greenBg);
 
       // Left 3: Teams -> Tools
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(tileColor('Tools'), C.greenBg);
 
       // Left 4: past Tools (the last sub-tab) bounces and never jumps bottom tab
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(tileColor('Tools'), C.greenBg);
 
       // Back right: Tools -> Teams
       await swipe(500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(tileColor('Teams'), C.greenBg);
 
       await tester.pump(const Duration(seconds: 11));
@@ -235,7 +235,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       final kanbanTileFinder = find.ancestor(
         of: find.text('Teams'),
         matching: find.byType(AnimatedContainer),
@@ -267,12 +267,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Now tap Projects in bottom nav bar by semantics label
-      await tester.tap(find.bySemanticsLabel('Projects'));
+      await tester.tap(find.bySemanticsLabel('Work'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       // Title is Projects
-      expect(find.widgetWithText(ShellAppBar, 'Projects'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Work'), findsOneWidget);
 
       // Sub-tab is Practice (index 0 of Projects, formerly Portfolio; BI26092606)
       // The view's own section label also reads PRACTICE, so look in the sub-tab strip only.
@@ -284,12 +284,12 @@ void main() {
       expect(practiceContainer.decoration, isNull);
 
       // Now tap Channels again in bottom nav by semantics label
-      await tester.tap(find.bySemanticsLabel('Channels'));
+      await tester.tap(find.bySemanticsLabel('Inbox'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       // Title is Channels and lands on Inbox (sub 0), NOT Teams!
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(find.text('INBOX'), findsOneWidget);
       final inboxContainer = tester.widget<Container>(
         find.ancestor(of: find.text('INBOX'), matching: find.byType(Container)).first,
@@ -326,7 +326,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Returned to Inbox (sub 0), still on Channels (BI26092606)
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
       expect(find.text('INBOX'), findsOneWidget);
 
       // Pop route again: should return to Command (tab 0)
