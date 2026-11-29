@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../services/notify_prefs.dart';
+import 'notification_settings.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
@@ -98,6 +100,20 @@ class SystemsDashboard extends StatelessWidget {
           child: BarStrip(segments: [
             for (final t in SystemsDash.types) BarSegment(t, (dash.byType[t] ?? 0).toDouble(), _typeColors[t]!),
           ]),
+        ),
+        span: 2,
+      ),
+      // BI26112929: every notification switch, one tap from Systems as well as from the Alerts gear.
+      DashItem(
+        DashTile(
+          key: const ValueKey('systems-notifications'),
+          label: 'Notifications',
+          onTap: () => openNotificationSettings(context),
+          child: ListenableBuilder(
+            listenable: NotifyPrefs.instance,
+            builder: (context, _) => Text('${NotifyPrefs.instance.onCount} of ${NotifyKind.values.length} on',
+                style: T.title.copyWith(fontFeatures: kTabular)),
+          ),
         ),
         span: 2,
       ),

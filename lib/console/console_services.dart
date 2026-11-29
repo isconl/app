@@ -73,9 +73,11 @@ class ConsoleServices {
     final existing = _byApp[services];
     if (existing != null) return existing;
     final store = SnapshotKeyValue(services.db);
-    final player = ConsolePlayer(JustAudioBackend.new, store);
+    final player = ConsolePlayer(JustAudioBackend.new, store, fadeIn: const Duration(seconds: 3));
     final library = LibraryPlayback(SplitLibrarySource(music: HoldLibrarySource(services.api), other: MediaEngineSource(services.api)), store);
     player.resolver = library.resolve;
+    // BI26112929: the quick-settings media tile follows the player.
+    player.addListener(() => MediaTileReporter.instance.report(player));
     final recorder = ConsoleRecorder(
       makeBackend: RecordBackend.new,
       newFilePath: (id) async {

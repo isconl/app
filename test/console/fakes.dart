@@ -61,6 +61,10 @@ class FakeAudio implements AudioBackend {
   @override
   Future<void> setSpeed(double s) async => speed = s;
 
+  final List<double> volumes = [];
+  @override
+  Future<void> setVolume(double v) async => volumes.add(v);
+
   @override
   Future<void> dispose() async => disposed = true;
 }

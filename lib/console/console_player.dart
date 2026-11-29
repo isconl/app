@@ -9,6 +9,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -57,11 +58,29 @@ abstract class AudioBackend {
   Future<void> pause();
   Future<void> seek(Duration position);
   Future<void> setSpeed(double speed);
+
+  /// BI26112929: 0 (silent) to 1 (full). Mute and the fade-in both go through this.
+  Future<void> setVolume(double volume);
   Future<void> dispose();
 }
 
+/// BI26112929: what happens when a track ends. Cycled by the repeat button beside the speed chip:
+/// off (stop at the end of the queue), all (loop the queue), one (loop this track), shuffle (a random next track,
+/// never the same one twice running).
+enum LoopMode { off, all, one, shuffle }
+
+/// The volume steps of a fade-in: [steps] values rising from near silence to [to], eased so the first second is
+/// quiet. Pure, so it is tested without a clock.
+List<double> fadeInSteps(double to, int steps) => [
+      for (var i = 1; i <= steps; i++) to * (i / steps) * (i / steps),
+    ];
+
 class ConsolePlayer extends ChangeNotifier {
-  ConsolePlayer(this._makeBackend, this._store);
+  ConsolePlayer(this._makeBackend, this._store, {this.fadeIn = Duration.zero, math.Random? random}) : _random = random ?? math.Random();
+
+  /// BI26112929: how long a start takes to reach full volume. Zero in tests; the app passes 3 seconds.
+  final Duration fadeIn;
+  final math.Random _random;
 
   final AudioBackend Function() _makeBackend;
   final ConsoleKeyValue _store;
@@ -163,7 +182,7 @@ class ConsolePlayer extends ChangeNotifier {
       duration = d ?? Duration.zero;
       await b.setSpeed(speed);
       if (autoplay) {
-        await b.play();
+        await _startAudible(b);
       }
     } catch (e) {
       error = e is PlayFailure ? 'Could not play ${queue[i].title}: ${e.message}' : 'Could not play ${queue[i].title}.';
@@ -181,13 +200,67 @@ class ConsolePlayer extends ChangeNotifier {
       // Nothing is loaded yet (a fresh launch with a restored queue): open the
       // saved track at its saved position, then play.
       await _resumeLoaded();
-      await _backend?.play();
+      final fresh = _backend;
+      if (fresh != null) await _startAudible(fresh);
       return;
     }
     if (playing) {
+      _fadeToken++;
       await b.pause();
     } else {
-      await b.play();
+      await _startAudible(b);
+    }
+  }
+
+  // ---- volume (BI26112929) ----
+
+  /// Starts muted by default so nothing makes a sound on its own (at work, in a meeting). A tap unmutes; the setting
+  /// [startMuted] decides what each launch begins with, and is remembered.
+  bool startMuted = true;
+  bool muted = true;
+  int _fadeToken = 0;
+
+  Future<void> toggleMute() => setMuted(!muted);
+
+  Future<void> setMuted(bool v) async {
+    muted = v;
+    notifyListeners();
+    final b = _backend;
+    if (b == null) return;
+    if (muted) {
+      _fadeToken++;
+      await b.setVolume(0);
+    } else if (playing) {
+      await _fade(b);
+    }
+  }
+
+  Future<void> setStartMuted(bool v) async {
+    startMuted = v;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Plays from silence and, when not muted, eases up to full volume over [fadeIn] so a start never startles.
+  Future<void> _startAudible(AudioBackend b) async {
+    _fadeToken++;
+    await b.setVolume(muted || fadeIn > Duration.zero ? 0 : 1);
+    await b.play();
+    if (!muted) unawaited(_fade(b));
+  }
+
+  Future<void> _fade(AudioBackend b) async {
+    final token = ++_fadeToken;
+    if (fadeIn <= Duration.zero) {
+      await b.setVolume(1);
+      return;
+    }
+    const steps = 20;
+    final gap = fadeIn ~/ steps;
+    for (final v in fadeInSteps(1, steps)) {
+      if (token != _fadeToken || muted || _backend != b) return;
+      await b.setVolume(v);
+      await Future<void>.delayed(gap);
     }
   }
 
@@ -217,11 +290,28 @@ class ConsolePlayer extends ChangeNotifier {
   }
 
   Future<void> next() async {
-    if (index + 1 < queue.length) {
+    if (repeat == LoopMode.shuffle && queue.length > 1) {
+      var i = _random.nextInt(queue.length - 1);
+      if (i >= index) i++;
+      await playAt(i);
+    } else if (index + 1 < queue.length) {
       await playAt(index + 1);
     } else if (repeatAll && queue.isNotEmpty) {
       await playAt(0);
     }
+  }
+
+  /// A track ran to its end: loop it under repeat-one, else move on as [next] does.
+  Future<void> _onCompleted() async {
+    if (repeat == LoopMode.one && current != null) {
+      await playAt(index);
+      return;
+    }
+    if (repeat == LoopMode.off && index + 1 >= queue.length) {
+      // The end of the queue: stop, ready to play again from the top of this track.
+      return;
+    }
+    await next();
   }
 
   /// BI26112902: back to the start of this track when more than 3 seconds in, else the track before.
@@ -238,20 +328,32 @@ class ConsolePlayer extends ChangeNotifier {
     await playAt(index - 1);
   }
 
-  bool get hasNext => index + 1 < queue.length || (repeatAll && queue.isNotEmpty);
+  bool get hasNext => index + 1 < queue.length || (repeat != LoopMode.off && queue.length > 1) || (repeatAll && queue.isNotEmpty);
   bool get hasPrevious => current != null;
 
-  /// Plays from the top again when the queue ends.
-  bool repeatAll = false;
+  /// BI26112929: off, all, one or shuffle.
+  LoopMode repeat = LoopMode.off;
+
+  /// Plays from the top again when the queue ends (repeat all, and shuffle, which never runs out).
+  bool get repeatAll => repeat == LoopMode.all || repeat == LoopMode.shuffle;
 
   /// Where the queue came from ("Focus mix", a playlist's name), shown on the card. Null for a hand-built queue.
   String? source;
 
+  /// Cycles off, all, one, shuffle.
   Future<void> toggleRepeat() async {
-    repeatAll = !repeatAll;
+    repeat = LoopMode.values[(repeat.index + 1) % LoopMode.values.length];
     notifyListeners();
     await _persist();
   }
+
+  /// The words the repeat button and the card show for the current mode.
+  static String repeatLabel(LoopMode m) => switch (m) {
+        LoopMode.off => 'Repeat off',
+        LoopMode.all => 'Repeat all',
+        LoopMode.one => 'Repeat one',
+        LoopMode.shuffle => 'Shuffle',
+      };
 
   /// BI26112902: the queue becomes [tracks] (a playlist), playing from [start]. [shuffle] mixes the order, keeping
   /// the chosen start first.
@@ -312,7 +414,12 @@ class ConsolePlayer extends ChangeNotifier {
       final i = j['index'] is int ? j['index'] as int : -1;
       index = i >= 0 && i < queue.length ? i : (queue.isEmpty ? -1 : 0);
       position = Duration(milliseconds: j['positionMs'] is int ? j['positionMs'] as int : 0);
-      repeatAll = j['repeatAll'] == true;
+      final r = j['repeat'];
+      repeat = r is String
+          ? LoopMode.values.firstWhere((m) => m.name == r, orElse: () => LoopMode.off)
+          : (j['repeatAll'] == true ? LoopMode.all : LoopMode.off);
+      startMuted = j['startMuted'] is bool ? j['startMuted'] as bool : true;
+      muted = startMuted;
       source = j['source'] is String ? j['source'] as String : null;
       notifyListeners();
     } on FormatException {
@@ -334,7 +441,8 @@ class ConsolePlayer extends ChangeNotifier {
         'index': index,
         'positionMs': position.inMilliseconds,
         'speed': speed,
-        'repeatAll': repeatAll,
+        'repeat': repeat.name,
+        'startMuted': startMuted,
         if (source != null) 'source': source,
       }));
 
@@ -364,7 +472,7 @@ class ConsolePlayer extends ChangeNotifier {
         if (was && !v) unawaited(_persist());
       }))
       ..add(b.completedStream.listen((_) {
-        unawaited(next());
+        unawaited(_onCompleted());
       }));
     return b;
   }

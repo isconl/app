@@ -6,6 +6,11 @@
 /// request carries only a city's coordinates (Nairobi by default, rounded to two decimals), never the phone's own
 /// position or anything about the person. The last answer is kept so the calendar shows it offline, marked with its
 /// age, and it refreshes every 15 minutes while the app is open and whenever it comes back to the front.
+///
+/// BI26112929: "accurate to my location". With the location toggle on (Alerts settings) the app asks Android for a
+/// coarse position (the network fix, never GPS tracking), rounds it to two decimals (about a kilometre) and sends only
+/// that; with it off, or the permission refused, it stays on Nairobi. An hourly rain-chance strip (the next 12 hours)
+/// feeds the rain-coming notification.
 library;
 
 import 'dart:async';
@@ -34,6 +39,18 @@ class WeatherPlace {
   final String name;
   final double lat, lon;
   static const nairobi = WeatherPlace('Nairobi', -1.29, 36.82);
+
+  /// The phone's position, rounded to two decimals before it is kept or sent anywhere.
+  factory WeatherPlace.here(double lat, double lon) =>
+      WeatherPlace('Your location', (lat * 100).roundToDouble() / 100, (lon * 100).roundToDouble() / 100);
+}
+
+/// One hour of the short forecast.
+class WeatherHour {
+  const WeatherHour({required this.at, required this.rainChance, required this.code});
+  final DateTime at;
+  final int rainChance;
+  final int code;
 }
 
 /// Where the last answer is kept between launches.
@@ -54,8 +71,15 @@ class WeatherService extends ChangeNotifier {
   WeatherPlace place;
   WeatherCache? cache;
 
+  /// BI26112929: where the forecast should be for; null keeps [place] as it is. Set by the notification centre.
+  Future<WeatherPlace?> Function()? locate;
+
   WeatherNow? now;
   final Map<String, WeatherDay> days = {};
+  final List<WeatherHour> hours = [];
+
+  /// Called after every successful refresh (the notification centre plans the weather alerts from it).
+  void Function()? onFresh;
   DateTime? fetchedAt;
   String? error;
   Timer? _timer;
@@ -85,6 +109,8 @@ class WeatherService extends ChangeNotifier {
         'longitude': place.lon.toStringAsFixed(2),
         'current': 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m',
         'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'hourly': 'precipitation_probability,weather_code',
+        'forecast_hours': '12',
         'timezone': 'auto',
         'forecast_days': '16',
       });
@@ -93,11 +119,21 @@ class WeatherService extends ChangeNotifier {
     if (_loading) return;
     _loading = true;
     try {
+      final find = locate;
+      if (find != null) {
+        try {
+          final here = await find().timeout(const Duration(seconds: 10));
+          if (here != null) place = here;
+        } catch (_) {
+          // No fix in time: the last place stands.
+        }
+      }
       final r = await _client.get(_url).timeout(const Duration(seconds: 12));
       if (r.statusCode != 200) throw Exception('weather answered ${r.statusCode}');
       apply(jsonDecode(r.body), at: _clock());
       error = null;
       await cache?.write(r.body);
+      onFresh?.call();
     } catch (e) {
       error = 'Weather could not refresh; showing the last forecast.';
     } finally {
@@ -143,6 +179,22 @@ class WeatherService extends ChangeNotifier {
           min: mn[i]?.toDouble() ?? 0,
           rainChance: rain[i]?.toInt() ?? 0,
         );
+      }
+    }
+    final h = j['hourly'];
+    if (h is Map && h['time'] is List) {
+      final t = h['time'] as List;
+      final rain = h['precipitation_probability'] is List ? h['precipitation_probability'] as List : const [];
+      final code = h['weather_code'] is List ? h['weather_code'] as List : const [];
+      hours.clear();
+      for (var i = 0; i < t.length; i++) {
+        final when = DateTime.tryParse('${t[i]}');
+        if (when == null) continue;
+        hours.add(WeatherHour(
+          at: when,
+          rainChance: i < rain.length && rain[i] is num ? (rain[i] as num).toInt() : 0,
+          code: i < code.length && code[i] is num ? (code[i] as num).toInt() : 0,
+        ));
       }
     }
     if (at != null) fetchedAt = at;

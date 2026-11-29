@@ -75,6 +75,7 @@ dependencies:
   just_audio_background: ^0.0.1-beta.17
   flutter_web_auth_2: ^5.1.0
   crypto: ^3.0.8
+  geolocator: ^14.0.2
 
 dev_dependencies:
   flutter_test:

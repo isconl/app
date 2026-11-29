@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- BI26112929: weather at the phone's own place. Coarse only (the network fix), rounded to two decimals before use. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- In-app self-update: download the new APK release and hand it to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Biometric lock over the vault. -->
@@ -137,6 +139,17 @@
             android:exported="true"
             android:icon="@drawable/ic_clock_tile"
             android:label="@string/clock_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <!-- BI26112929: one-tap play and pause for the Console player, beside brightness and volume. -->
+        <service
+            android:name=".MediaTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_media_tile"
+            android:label="@string/media_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>

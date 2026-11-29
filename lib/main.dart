@@ -11,6 +11,7 @@ import 'app_nav.dart';
 import 'console/audio_backends.dart' show ensureBackgroundAudio;
 import 'console/console_services.dart';
 import 'app_scope.dart';
+import 'services/notify_center.dart';
 import 'data/db.dart' show AppDb;
 import 'services/alerts.dart';
 import 'services/branding.dart';
@@ -222,8 +223,15 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AlertService.instance.init().then((_) {
-      if (mounted) replanDayClose(AppScope.of(context));
+      if (!mounted) return;
+      replanDayClose(AppScope.of(context));
+      // BI26112929: time blocks, weather at your place, rain coming, all behind their switches.
+      unawaited(NotifyCenter.instance.start(AppScope.of(context)));
     });
+    AlertService.instance.onOpen = (payload) {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) openNavRoute(ctx, payload == AlertService.blocksPayload ? 'rhythm' : 'calendar');
+    };
     // BI26101529: tapping a slate-close notification opens the Slate tab.
     AlertService.instance.onSlateRow = (_) {
       final ctx = rootNavigatorKey.currentContext;

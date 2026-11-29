@@ -71,6 +71,16 @@ class MainActivity : AudioServiceFragmentActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
+                // BI26112929: the player's state for the quick-settings media tile.
+                "mediaState" -> {
+                    MediaTileState.save(
+                        applicationContext,
+                        call.argument<Boolean>("playing") == true,
+                        call.argument<String>("title") ?: "",
+                        call.argument<Boolean>("loaded") == true,
+                    )
+                    result.success(true)
+                }
                 "getSharedText" -> {
                     result.success(pendingSharedText)
                     pendingSharedText = null

@@ -182,7 +182,19 @@ class PlayerFace extends StatelessWidget {
               label: '${_speedLabel(player.speed)}×',
               onTap: player.cycleSpeed,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
+            // BI26112929: the repeat button sits beside speed. One tap cycles off, all, one, shuffle.
+            Tooltip(
+              message: ConsolePlayer.repeatLabel(player.repeat),
+              child: _Chip(
+                key: const ValueKey('console-player-repeat'),
+                label: '',
+                icon: _repeatIcon(player.repeat),
+                active: player.repeat != LoopMode.off,
+                onTap: player.toggleRepeat,
+              ),
+            ),
+            const SizedBox(width: 4),
             _Chip(
               key: const ValueKey('console-player-queue'),
               label: player.queue.isEmpty ? 'Queue' : '${player.index + 1}/${player.queue.length}',
@@ -198,11 +210,19 @@ class PlayerFace extends StatelessWidget {
             ),
           ]),
           extra: [
-            if (player.source != null || player.repeatAll)
+            if (player.hasTrack)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: _MuteToggle(player: player),
+              ),
+            if (player.source != null || player.repeat != LoopMode.off)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  [if (player.source != null) player.source!, if (player.repeatAll) 'repeat'].join(' · '),
+                  [
+                    if (player.source != null) player.source!,
+                    if (player.repeat != LoopMode.off) ConsolePlayer.repeatLabel(player.repeat).toLowerCase(),
+                  ].join(' · '),
                   key: const ValueKey('console-player-source'),
                   style: T.tiny.copyWith(color: C.text3),
                 ),
@@ -219,6 +239,47 @@ class PlayerFace extends StatelessWidget {
   }
 
   static String _speedLabel(double s) => s == s.roundToDouble() ? s.toInt().toString() : s.toString();
+
+  static IconData _repeatIcon(LoopMode m) => switch (m) {
+        LoopMode.off => Icons.repeat_rounded,
+        LoopMode.all => Icons.repeat_rounded,
+        LoopMode.one => Icons.repeat_one_rounded,
+        LoopMode.shuffle => Icons.shuffle_rounded,
+      };
+}
+
+/// BI26112929: the player starts muted, so sound never starts by itself. One tap unmutes, and the sound eases in.
+class _MuteToggle extends StatelessWidget {
+  const _MuteToggle({required this.player});
+  final ConsolePlayer player;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = player.muted;
+    return Semantics(
+      button: true,
+      label: muted ? 'Muted, tap to unmute' : 'Sound on, tap to mute',
+      child: InkWell(
+        key: const ValueKey('console-player-mute'),
+        onTap: player.toggleMute,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: muted ? C.surface : C.greenBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: muted ? C.border : C.greenDim),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 13, color: muted ? C.text2 : C.greenBright),
+            const SizedBox(width: 6),
+            Text(muted ? 'Muted · tap to unmute' : 'Sound on',
+                style: T.monoSmall.copyWith(fontSize: 10.5, color: muted ? C.text2 : C.greenBright)),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _PlayerControls extends StatelessWidget {
@@ -564,8 +625,8 @@ class _QueueSheetState extends State<_QueueSheet> {
               ),
               IconButton(
                 key: const ValueKey('queue-repeat'),
-                tooltip: player.repeatAll ? 'Repeat is on' : 'Repeat the queue',
-                icon: Icon(Icons.repeat_rounded, size: 20, color: player.repeatAll ? C.greenBright : null),
+                tooltip: ConsolePlayer.repeatLabel(player.repeat),
+                icon: Icon(PlayerFace._repeatIcon(player.repeat), size: 20, color: player.repeat != LoopMode.off ? C.greenBright : null),
                 onPressed: player.toggleRepeat,
               ),
               IconButton(
@@ -759,21 +820,23 @@ class _LibraryFolderTileState extends State<_LibraryFolderTile> {
 // ---- small pieces ----
 
 class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.label, required this.onTap, this.icon});
+  const _Chip({super.key, required this.label, required this.onTap, this.icon, this.active = false});
   final String label;
   final VoidCallback onTap;
   final IconData? icon;
+  final bool active;
 
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(10)),
+          padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 7 : 10, vertical: 6),
+          decoration: BoxDecoration(color: active ? C.greenBg : C.surface, borderRadius: BorderRadius.circular(10)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 12, color: C.text2), const SizedBox(width: 4)],
-            Text(label, style: T.monoSmall.copyWith(fontSize: 10.5, color: C.text2)),
+            if (icon != null) Icon(icon, size: label.isEmpty ? 14 : 12, color: active ? C.greenBright : C.text2),
+            if (icon != null && label.isNotEmpty) const SizedBox(width: 4),
+            if (label.isNotEmpty) Text(label, style: T.monoSmall.copyWith(fontSize: 10.5, color: active ? C.greenBright : C.text2)),
           ]),
         ),
       );

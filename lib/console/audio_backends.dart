@@ -39,6 +39,23 @@ Future<bool> ensureBackgroundAudio() async {
   return _backgroundReady;
 }
 
+/// BI26112929: tells the quick-settings media tile what is playing. Sent only when it changes; never fails playback.
+class MediaTileReporter {
+  MediaTileReporter._();
+  static final MediaTileReporter instance = MediaTileReporter._();
+  static const _channel = MethodChannel('isconl/platform');
+  String? _last;
+
+  void report(ConsolePlayer p) {
+    if (kIsWeb || !Platform.isAndroid) return;
+    final title = p.current?.title ?? '';
+    final key = '${p.playing}|$title|${p.hasTrack}';
+    if (key == _last) return;
+    _last = key;
+    _channel.invokeMethod<bool>('mediaState', {'playing': p.playing, 'title': title, 'loaded': p.hasTrack}).catchError((_) => false);
+  }
+}
+
 class JustAudioBackend implements AudioBackend {
   JustAudioBackend() : _player = AudioPlayer();
   final AudioPlayer _player;
@@ -80,6 +97,9 @@ class JustAudioBackend implements AudioBackend {
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
+
+  @override
+  Future<void> setVolume(double volume) => _player.setVolume(volume.clamp(0.0, 1.0));
 
   @override
   Future<void> dispose() => _player.dispose();

@@ -20,8 +20,8 @@ import '../widgets/sub_tabs.dart';
 import '../../util/tab_memory.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../services/cycle_word.dart';
+import '../../services/notify_center.dart' show DbWeatherCache;
 import '../../services/weather.dart';
-import '../../data/db.dart';
 import 'planning.dart' show PlanningView;
 import 'learning_export_stub.dart'
     if (dart.library.io) 'learning_export_native.dart' as export_impl;
@@ -103,7 +103,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
       services.sync.touch(services.store.dates);
       EquicycleYears.instance.ensureLoaded(services.api, services.db);
       // BI26112920: live weather for the grid's icons and the day's forecast, refreshed every 15 minutes.
-      WeatherService.instance.start(cache: _DbWeatherCache(services.db));
+      WeatherService.instance.start(cache: DbWeatherCache(services.db));
       // The last mode chosen on this device wins; a fresh install keeps Equicycle.
       readTabIndex(services.db, 'calendar', _calModes.length).then((i) {
         if (mounted && i != null) setState(() => _mode = _calModes[i]);
@@ -1268,16 +1268,3 @@ class _KeyDates extends StatelessWidget {
 
 
 /// BI26112920: the last weather answer, kept in the snapshot table for offline.
-class _DbWeatherCache implements WeatherCache {
-  _DbWeatherCache(this.db);
-  final AppDb db;
-  static const _key = 'weather.forecast';
-  @override
-  Future<String?> read() async {
-    final v = (await db.getSnapshot(_key))?.$1;
-    return v is String ? v : null;
-  }
-
-  @override
-  Future<void> write(String json) => db.putSnapshot(_key, json);
-}

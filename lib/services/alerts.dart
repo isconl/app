@@ -8,6 +8,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../util/fmt.dart' as fmt;
 import 'close_feed.dart' show CloseNotice;
+import 'notify_plans.dart' show PlannedNotice;
+import 'notify_prefs.dart';
 
 /// System notifications for high-severity agent alerts discovered on sync.
 /// No web implementation is registered for this plugin, so it stays quietly
@@ -35,6 +37,14 @@ class AlertService {
   static const slateRowPayloadPrefix = 'slate-row:';
   static const _dayCloseBase = 9100;
   static const _dayCloseSlots = 16;
+  static const _blockBase = 9500;
+  static const _blockSlots = 32;
+  static const _morningId = 9600;
+  static const _rainId = 9601;
+
+  /// BI26112929: the per-kind switches. Every show and schedule below asks first.
+  NotifyPrefs prefs = NotifyPrefs.instance;
+  bool _on(NotifyKind k) => prefs.allows(k);
 
   Future<void> init() async {
     if (_ready || kIsWeb) return;
@@ -48,6 +58,7 @@ class AlertService {
         if (p.startsWith(grantPayloadPrefix)) onGrant?.call(p.substring(grantPayloadPrefix.length));
         if (p.startsWith(tripPayloadPrefix)) onTrip?.call(p.substring(tripPayloadPrefix.length));
         if (p.startsWith(slateRowPayloadPrefix)) onSlateRow?.call(p.substring(slateRowPayloadPrefix.length));
+        if (p == blocksPayload || p == weatherPayload) onOpen?.call(p);
       },
     );
     await _plugin
@@ -58,7 +69,7 @@ class AlertService {
   }
 
   Future<void> showAgentAlerts(List<Map<String, dynamic>> fresh) async {
-    if (!_ready) return;
+    if (!_ready || !_on(NotifyKind.agentAlerts)) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         'isconl_alerts',
@@ -85,7 +96,7 @@ class AlertService {
   /// (three or more in one fetch) is one notification that expands to the list; a notice holding a
   /// sensitive row is private on the lock screen.
   Future<void> showSlateCloses(List<CloseNotice> notices) async {
-    if (!_ready) return;
+    if (!_ready || !_on(NotifyKind.slateCloses)) return;
     for (final n in notices) {
       await _plugin.show(
         n.id,
@@ -112,7 +123,7 @@ class AlertService {
 
   /// BI26101528: the work-hours book refused a clock entry; one notification names the rule.
   Future<void> showClockRefused(String rule) async {
-    if (!_ready) return;
+    if (!_ready || !_on(NotifyKind.clock)) return;
     await _plugin.show(
       9400,
       'Clock entry refused',
@@ -137,6 +148,7 @@ class AlertService {
     for (var i = 0; i < _dayCloseSlots; i++) {
       await _plugin.cancel(_dayCloseBase + i);
     }
+    if (!_on(NotifyKind.dayClose)) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         'isconl_dayclose',
@@ -182,6 +194,7 @@ class AlertService {
       ),
     );
     await _plugin.cancel(id);
+    if (!_on(NotifyKind.readiness)) return;
     await _plugin.zonedSchedule(
       id,
       title,
@@ -192,6 +205,90 @@ class AlertService {
       payload: payload,
     );
   }
+
+  /// BI26112929: the time-block starts for the next day, replacing the last plan. Off cancels them all.
+  Future<void> scheduleBlocks(List<PlannedNotice> plan) async {
+    if (!_ready) return;
+    for (var i = 0; i < _blockSlots; i++) {
+      await _plugin.cancel(_blockBase + i);
+    }
+    if (!_on(NotifyKind.timeBlocks)) return;
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'isconl_blocks',
+        'Time blocks',
+        channelDescription: 'As each block of the day starts',
+        importance: Importance.high,
+        priority: Priority.high,
+        color: Color.fromARGB(255, 0x4A, 0x7F, 0xE8),
+        category: AndroidNotificationCategory.reminder,
+      ),
+    );
+    var i = 0;
+    for (final n in plan.take(_blockSlots)) {
+      await _plugin.zonedSchedule(
+        _blockBase + i++,
+        n.title,
+        n.body,
+        tz.TZDateTime.from(n.at.toUtc(), tz.UTC),
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: blocksPayload,
+      );
+    }
+  }
+
+  static const blocksPayload = 'blocks';
+
+  /// BI26112929: tomorrow's (or this morning's) forecast, at the chosen time. Null or off cancels it.
+  Future<void> scheduleMorningWeather(PlannedNotice? n) async {
+    if (!_ready) return;
+    await _plugin.cancel(_morningId);
+    if (n == null || !_on(NotifyKind.weatherMorning)) return;
+    await _plugin.zonedSchedule(
+      _morningId,
+      n.title,
+      n.body,
+      tz.TZDateTime.from(n.at.toUtc(), tz.UTC),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'isconl_weather',
+          'Weather',
+          channelDescription: 'The morning forecast for where you are',
+          importance: Importance.defaultImportance,
+          color: Color.fromARGB(255, 0xF2, 0xCC, 0x60),
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: weatherPayload,
+    );
+  }
+
+  static const weatherPayload = 'weather';
+
+  /// BI26112929: rain likely within two hours. Shown at once; the caller limits it to one every three hours.
+  Future<void> showRainComing(String text, String place) async {
+    if (!_ready || !_on(NotifyKind.weatherRain)) return;
+    await _plugin.show(
+      _rainId,
+      'Rain coming',
+      '$text $place.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'isconl_rain',
+          'Rain coming',
+          channelDescription: 'When rain is likely in the next two hours',
+          importance: Importance.high,
+          priority: Priority.high,
+          color: Color.fromARGB(255, 0x58, 0xA6, 0xFF),
+        ),
+      ),
+      payload: weatherPayload,
+    );
+  }
+
+  /// Opens the screen a block or weather notification belongs to.
+  void Function(String payload)? onOpen;
 
   Future<void> cancelId(int id) async {
     if (!_ready) return;
