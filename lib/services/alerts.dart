@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../util/fmt.dart' as fmt;
+import '../data/analytics.dart';
 import 'close_feed.dart' show CloseNotice;
 import 'notify_plans.dart' show PlannedNotice;
 import 'notify_prefs.dart';
@@ -44,7 +45,12 @@ class AlertService {
 
   /// BI26112929: the per-kind switches. Every show and schedule below asks first.
   NotifyPrefs prefs = NotifyPrefs.instance;
-  bool _on(NotifyKind k) => prefs.allows(k);
+  bool _on(NotifyKind k) {
+    final on = prefs.allows(k);
+    // BI26112930: every notification raised or planned, by kind; a switched-off one is counted as held back.
+    Analytics.instance.count(on ? 'notify:${k.name}' : 'notify.off:${k.name}');
+    return on;
+  }
 
   Future<void> init() async {
     if (_ready || kIsWeb) return;

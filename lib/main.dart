@@ -11,6 +11,7 @@ import 'app_nav.dart';
 import 'console/audio_backends.dart' show ensureBackgroundAudio;
 import 'console/console_services.dart';
 import 'app_scope.dart';
+import 'data/analytics.dart';
 import 'services/notify_center.dart';
 import 'data/db.dart' show AppDb;
 import 'services/alerts.dart';
@@ -222,6 +223,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // BI26112930: the analytics log, on the phone, from the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(Analytics.instance.attach(SnapshotKeyValue(AppScope.of(context).db)));
+      Analytics.instance.count('app.open');
+      Analytics.instance.start('app.time');
+    });
     AlertService.instance.init().then((_) {
       if (!mounted) return;
       replanDayClose(AppScope.of(context));
@@ -278,6 +286,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// BI26101529: the live close poll runs while the app is in front; the 15-minute background task covers the rest.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // BI26112930: app opens and time in front, by the second; timers stop and the day is written as it goes away.
+    if (state == AppLifecycleState.resumed) {
+      Analytics.instance.count('app.open');
+      Analytics.instance.start('app.time');
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      unawaited(Analytics.instance.pauseAll());
+    }
     // BI26101528: taps queued by the tile and widget while the app was away are taken over each time it is in front.
     if (state == AppLifecycleState.resumed) _runClockPass();
     // BI26111402: notes go out when the app comes back and as it is put away.

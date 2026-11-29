@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import 'dashboard/space_overview.dart';
 import 'space_header.dart';
 
 /// The five destinations of each space, by the id the space passes to [SpaceView].
@@ -31,6 +32,29 @@ const Map<String, List<String>> spaceDestinations = {
   'hold': ['Overview', 'Browse', 'Shared', 'Device', 'Activity'],
   'accounts': ['Overview', 'Addresses', 'Sign-ups', 'AI seats', 'Activity'],
   'opsec': ['Overview', 'Services', 'Hosts', 'Security', 'Activity'],
+};
+
+/// The name each space shows on its dashboard (the sub-tab label the shell gives it).
+const Map<String, String> spaceTitles = {
+  'hub': 'Hub',
+  'slate': 'xSlate',
+  'calendar': 'iSignal',
+  'compass': 'Compass',
+  'inbox': 'Inbox',
+  'deck': 'Deck',
+  'teams': 'Teams',
+  'tools': 'Tools',
+  'practice': 'iArchitect',
+  'corporate': 'Corporate',
+  'projects-product': 'Products',
+  'rhythm': 'Rhythm',
+  'study': 'iSpark',
+  'ledger': 'QFloat',
+  'codex': 'Codex',
+  'settings': 'Settings',
+  'hold': 'xHold',
+  'accounts': 'Accounts',
+  'opsec': 'OpSec',
 };
 
 /// Destinations renamed into a slot by the adopted list ("was X"): space -> old label -> slot.
@@ -85,9 +109,17 @@ List<SpaceTab> fiveDestinations(String space, List<SpaceTab> tabs) {
   for (var k = 0; k < leftovers.length; k++) {
     out[free[k]] = leftovers[k];
   }
+  // BI26112930: an empty Overview is the space's dashboard and an empty Activity its day-by-day log, both from the
+  // on-phone analytics, so every space lands on a real dashboard.
+  final title = spaceTitles[space] ?? (space.isEmpty ? space : space[0].toUpperCase() + space.substring(1));
   return [
     for (var i = 0; i < slots.length; i++)
-      out[i] ?? SpaceTab(slots[i], PlannedDestination(label: slots[i], about: _plannedFor[slots[i]] ?? '')),
+      out[i] ??
+          switch (slots[i]) {
+            'Overview' => SpaceTab('Overview', SpaceOverview(space: space, title: title)),
+            'Activity' => SpaceTab('Activity', SpaceActivity(space: space, title: title)),
+            _ => SpaceTab(slots[i], PlannedDestination(label: slots[i], about: _plannedFor[slots[i]] ?? '')),
+          },
   ];
 }
 

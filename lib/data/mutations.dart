@@ -1,4 +1,5 @@
 import 'learning_progress.dart';
+import 'analytics.dart';
 import '../api/client.dart';
 import '../util/fmt.dart' as fmt;
 import 'db.dart';
@@ -50,6 +51,7 @@ class Mutations {
       try {
         final res = await _api().postJson(path, body, queueIfOffline: false);
         if (refresh != null) refresh.refresh();
+        Analytics.instance.action(view, label);
         return MutationResult.sent(res);
       } on OfflineException {
         // fall through to queue
@@ -67,6 +69,8 @@ class Mutations {
     }
     await _outbox.enqueue(path: path, body: body, label: label, view: view);
     if (optimistic != null && !optimisticFirst) await optimistic();
+    // BI26112930: a change made offline still counts, the moment it is made.
+    Analytics.instance.action(view, label, queued: true);
     return MutationResult.queued();
   }
 

@@ -7,6 +7,7 @@
 /// audio and microphone plugins.
 library;
 
+import '../data/analytics.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -78,6 +79,20 @@ class ConsoleServices {
     player.resolver = library.resolve;
     // BI26112929: the quick-settings media tile follows the player.
     player.addListener(() => MediaTileReporter.instance.report(player));
+    // BI26112930: listening time, by the second, and each track started.
+    var wasPlaying = false;
+    String? lastTrack;
+    player.addListener(() {
+      if (player.playing && !wasPlaying) Analytics.instance.start('listen');
+      if (!player.playing && wasPlaying) Analytics.instance.stop('listen');
+      wasPlaying = player.playing;
+      final id = player.current?.id;
+      if (player.playing && id != null && id != lastTrack) {
+        lastTrack = id;
+        Analytics.instance.count('listen.track');
+        if (player.muted) Analytics.instance.count('listen.muted');
+      }
+    });
     final recorder = ConsoleRecorder(
       makeBackend: RecordBackend.new,
       newFilePath: (id) async {

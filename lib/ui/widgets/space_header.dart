@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/analytics.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart' show HapticFeedback;
 
@@ -239,9 +240,18 @@ class SpaceView extends StatefulWidget {
 class _SpaceViewState extends State<SpaceView> {
   // BI26102890: the space's own destinations laid onto its five slots (space_manifest.dart).
   List<SpaceTab> get _tabs => fiveDestinations(widget.space, widget.tabs);
-  late int _tab = widget.initialTab;
+  // BI26112930 (Sconl, 29 Nov 2026: "whenever i open a subtab, the landing view must always be the dashboard view,
+  // even if i was previously in another view"): a space on the five-slot list always opens on Overview, its
+  // dashboard. A space outside the list keeps its own first tab.
+  late int _tab = spaceDestinations.containsKey(widget.space) ? 0 : widget.initialTab;
   int _restored = 0;
   bool _read = false;
+
+  void _seen(int i) {
+    final tabs = _tabs;
+    if (tabs.isEmpty) return;
+    Analytics.instance.viewSpace(widget.space, tabs[i.clamp(0, tabs.length - 1)].label);
+  }
 
   int get _railIndex => (_tab == 0 && isPlannedDestination(_tabs[0])) ? firstRealDestination(_tabs) : _tab.clamp(0, _tabs.length - 1);
   int get _tabsIndex => _tab.clamp(0, widget.tabs.length - 1);
@@ -250,6 +260,9 @@ class _SpaceViewState extends State<SpaceView> {
   void initState() {
     super.initState();
     widget.controller?.addListener(_onRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _seen(_railIndex);
+    });
   }
 
   @override
@@ -272,6 +285,8 @@ class _SpaceViewState extends State<SpaceView> {
     super.didChangeDependencies();
     if (_read) return;
     _read = true;
+    // Spaces on the list land on Overview every time, so the saved tab is not restored for them.
+    if (spaceDestinations.containsKey(widget.space)) return;
     try {
       readTabIndex(AppScope.of(context).db, widget.space, _tabs.length).then((saved) {
         if (mounted && saved != null && saved != _tab) {
@@ -340,6 +355,7 @@ class _SpaceViewState extends State<SpaceView> {
                     onSelect: (i) {
                       setState(() => _tab = i);
                       _remember(i);
+                      _seen(i);
                     },
                   )
                 : SubTabs(
@@ -350,6 +366,7 @@ class _SpaceViewState extends State<SpaceView> {
                     onChanged: (i) {
                       _tab = i;
                       _remember(i);
+                      _seen(i);
                     },
                     children: [for (final t in widget.tabs) t.body],
                   ),
