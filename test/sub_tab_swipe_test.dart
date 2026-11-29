@@ -274,9 +274,8 @@ void main() {
       // Title is Projects
       expect(find.widgetWithText(ShellAppBar, 'Work'), findsOneWidget);
 
-      // Sub-tab is Practice (index 0 of Projects, formerly Portfolio; BI26092606)
-      // The view's own section label also reads PRACTICE, so look in the sub-tab strip only.
-      final practiceTab = find.descendant(of: find.byType(SubTabBar), matching: find.text('PRACTICE'));
+      // Sub-tab is Docket (index 0 of Work, BI26112931; formerly Practice), looked for in the sub-tab strip only.
+      final practiceTab = find.descendant(of: find.byType(SubTabBar), matching: find.textContaining('DOCKET'));
       expect(practiceTab, findsOneWidget);
       final practiceContainer = tester.widget<Container>(
         find.ancestor(of: practiceTab, matching: find.byType(Container)).first,
