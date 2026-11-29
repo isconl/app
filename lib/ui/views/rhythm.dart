@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/dashboard/space_dashboard.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
@@ -101,23 +102,44 @@ class RhythmView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (part == 0) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: PersonalDashboard(
-                  blocks: blocksProgress(fmt.lm(fmt.m(services.store.dayBlock.value)['blocks']), now),
-                  habits: topHabits(habits, logs, DateTime(now.year, now.month, now.day)),
-                  netWorth: fmt.m(fin['netWorth'])['net'],
-                  currency: fmt.s(fin['currency']).isEmpty ? 'KES' : fmt.s(fin['currency']),
-                  onOpenSub: onOpenSub,
+              // BI26112930: Rhythm's dashboard. The square is today's habits done, the streak beneath; beside it the
+              // active days this year and the habits kept; the strip is the day's share; then the day itself.
+              SpaceDashboard(
+                key: const Key('rhythm-dashboard'),
+                hero: DashHero(
+                  main: DashStat(
+                    label: 'Habits today',
+                    value: doneToday.toDouble(),
+                    format: (v) => '${v.round()} / ${habits.length}',
+                    icon: Icons.check_circle_rounded,
+                    color: habits.isNotEmpty && doneToday == habits.length ? C.greenBright : C.amber,
+                    sub: habits.isEmpty ? 'add a habit to start' : '${habits.length - doneToday} to go',
+                  ),
+                  second: DashStat(label: 'day streak', value: _streak(days).toDouble(), format: (v) => '${v.round()} d',
+                      icon: Icons.local_fire_department_rounded, color: C.amber),
                 ),
-              ),
-              Row(
-                children: [
-                  Expanded(child: _stat('TODAY', '$doneToday/${habits.length}', C.greenBright)),
-                  const SizedBox(width: Sz.gap),
-                  Expanded(child: _stat('STREAK', '${_streak(days)}d', C.cyan)),
-                  const SizedBox(width: Sz.gap),
-                  Expanded(child: _stat('YEAR', '${_activeDays(days)}d', C.violet)),
+                side: [
+                  DashStat(label: 'Active days this year', value: _activeDays(days).toDouble(), icon: Icons.calendar_month_rounded, color: C.violet),
+                  DashStat(label: 'Habits kept', value: habits.length.toDouble(), icon: Icons.repeat_rounded, color: C.cyan,
+                      onTap: onOpenSub == null ? null : () => onOpenSub!(1)),
+                ],
+                tri: [
+                  DashStat(label: 'of today done', value: habits.isEmpty ? 0 : doneToday * 100 / habits.length, format: (v) => '${v.round()}%', color: C.greenBright),
+                  DashStat(label: 'streak, days', value: _streak(days).toDouble(), color: C.amber),
+                  DashStat(label: 'active this year', value: _activeDays(days).toDouble(), color: C.violet),
+                ],
+                blocks: [
+                  DashBlock(
+                    title: 'Your day',
+                    caption: 'The time blocks, the habits that matter most, and the money line.',
+                    child: PersonalDashboard(
+                      blocks: blocksProgress(fmt.lm(fmt.m(services.store.dayBlock.value)['blocks']), now),
+                      habits: topHabits(habits, logs, DateTime(now.year, now.month, now.day)),
+                      netWorth: fmt.m(fin['netWorth'])['net'],
+                      currency: fmt.s(fin['currency']).isEmpty ? 'KES' : fmt.s(fin['currency']),
+                      onOpenSub: onOpenSub,
+                    ),
+                  ),
                 ],
               ),
               const SectionLabel('Today'),
@@ -226,20 +248,6 @@ class RhythmView extends StatelessWidget {
             },
             child: Text(existing == null ? 'Add' : 'Save'),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stat(String label, String value, Color color) {
-    return Panel(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: T.label),
-          const SizedBox(height: 4),
-          Text(value, style: T.headline.copyWith(color: color, fontSize: 16)),
         ],
       ),
     );
