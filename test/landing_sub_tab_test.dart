@@ -375,7 +375,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Projects Tab (2): Practice landing has count 1
-      expect(find.text('PRACTICE · 1'), findsOneWidget);
+      expect(find.text('DOCKET · 1'), findsOneWidget); // Work's first sub-tab is Docket (BI26112931)
 
       // Tap Personal in bottom nav
       await tester.tap(find.bySemanticsLabel('Life'));
