@@ -38,6 +38,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _passkeyOffered = false;
   // PI26111401: the server signs in with QAce ID and this is a phone, so that comes first.
   bool _acexoftOffered = false;
+  // BI26112910: with QAce ID on offer, the code forms stay folded behind three buttons until one is picked.
+  bool _manual = false;
   String? _error;
   Timer? _tick;
   int _secondsLeft = 30;
@@ -157,7 +159,10 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _submitting = false;
       _error = err;
-      if (err != null) _usePin = true;
+      if (err != null) {
+        _usePin = true;
+        _manual = true;
+      }
     });
     if (err == null) {
       widget.onAuthenticated?.call();
@@ -256,7 +261,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ] else ...[
-                    if (_acexoftOffered && !_usePin) ...[
+                    if (_acexoftOffered) ...[
                       SizedBox(
                         height: 50,
                         child: FilledButton.icon(
@@ -274,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    if (_passkeyOffered && !_usePin) ...[
+                    if (_passkeyOffered) ...[
                       FilledButton.icon(
                         key: const Key('login-passkey'),
                         onPressed: _submitting ? null : _submitPasskey,
@@ -283,12 +288,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    if (_usePin)
-                      _pinForm()
-                    else if (_totpAvailable == true && !_useToken)
-                      _totpForm()
-                    else
-                      _tokenForm(),
+                    _methodButtons(),
+                    if (!_acexoftOffered || _manual) ...[
+                      const SizedBox(height: 16),
+                      if (_usePin)
+                        _pinForm()
+                      else if (_totpAvailable == true && !_useToken)
+                        _totpForm()
+                      else
+                        _tokenForm(),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       Text(_error!,
@@ -302,34 +311,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                     ],
                     const SizedBox(height: 20),
-                    if (_usePin)
-                      Center(
-                        child: TextButton(
-                          onPressed: () => setState(() {
-                            _usePin = false;
-                            _error = null;
-                          }),
-                          child: Text(
-                            _totpAvailable == true
-                                ? 'Use authenticator code instead'
-                                : 'Use access token instead',
-                            style: T.small.copyWith(color: C.text3),
-                          ),
-                        ),
-                      )
-                    else if (_totpAvailable == true)
-                      Center(
-                        child: TextButton(
-                          onPressed: () =>
-                              setState(() => _useToken = !_useToken),
-                          child: Text(
-                            _useToken
-                                ? 'Use authenticator code instead'
-                                : 'Use static token instead',
-                            style: T.small.copyWith(color: C.text3),
-                          ),
-                        ),
-                      ),
                   ],
                   const SizedBox(height: 8),
                   _serverRow(),
@@ -340,6 +321,48 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+
+  /// BI26112910: the three other ways in, always on screen as equal buttons: PIN, access code and auth code.
+  Widget _methodButtons() {
+    final pinOn = (_manual || !_acexoftOffered) && _usePin;
+    final tokenOn = (_manual || !_acexoftOffered) && !_usePin && (_useToken || _totpAvailable != true);
+    final totpOn = (_manual || !_acexoftOffered) && !_usePin && !_useToken && _totpAvailable == true;
+    Widget b(String key, String label, bool on, VoidCallback tap) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: OutlinedButton(
+              key: Key(key),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                backgroundColor: on ? C.greenBg : null,
+                side: BorderSide(color: on ? C.greenDim : C.border),
+              ),
+              onPressed: _submitting ? null : tap,
+              child: Text(label, style: T.small.copyWith(color: on ? C.greenBright : C.text2)),
+            ),
+          ),
+        );
+    return Row(children: [
+      b('login-pin', 'PIN', pinOn, () => setState(() {
+            _manual = true;
+            _usePin = true;
+            _error = null;
+          })),
+      b('login-token', 'Access code', tokenOn, () => setState(() {
+            _manual = true;
+            _usePin = false;
+            _useToken = true;
+            _error = null;
+          })),
+      if (_totpAvailable == true)
+        b('login-totp', 'Auth code', totpOn, () => setState(() {
+              _manual = true;
+              _usePin = false;
+              _useToken = false;
+              _error = null;
+            })),
+    ]);
   }
 
   Widget _totpForm() {
@@ -416,6 +439,7 @@ class _LoginScreenState extends State<LoginScreen> {
     HapticFeedback.mediumImpact();
     setState(() {
       _usePin = true;
+      _manual = true;
       _error = null;
     });
   }

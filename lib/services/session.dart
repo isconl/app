@@ -12,6 +12,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../api/client.dart';
 import 'passkey_client.dart';
+import 'passcode.dart';
 
 /// Auth + connection state. Tokens live in Android EncryptedSharedPreferences
 /// via flutter_secure_storage - never in plain prefs.
@@ -62,6 +63,36 @@ class SessionService extends ChangeNotifier {
     } catch (_) {
       return '';
     }
+  }
+
+  /// BI26112910: the on-device passcode behind the fingerprint (see passcode.dart).
+  late final PasscodeService passcode = PasscodeService(_SecurePasscodeStorage(_storage));
+
+  /// BI26112910: true once a passcode exists on this phone, read at load and after every change.
+  bool hasPasscode = false;
+
+  Future<void> refreshPasscode() async {
+    hasPasscode = !kIsWeb && await passcode.isSet;
+    notifyListeners();
+  }
+
+  /// Sets the passcode and arms the lock, since a passcode only means something if the app asks for it.
+  Future<String?> setPasscode(String code) async {
+    final err = await passcode.set(code);
+    if (err != null) return err;
+    hasPasscode = true;
+    if (!biometricLock) {
+      biometricLock = true;
+      await _storage.write(key: 'bioLock', value: '1');
+    }
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> clearPasscode() async {
+    await passcode.clear();
+    hasPasscode = false;
+    notifyListeners();
   }
 
   late final ApiClient api =
@@ -152,6 +183,9 @@ class SessionService extends ChangeNotifier {
       return;
     }
     biometricLock = (await _readSafe('bioLock')) == '1';
+    hasPasscode = ((await _readSafe('passcodeHash')) ?? '').isNotEmpty;
+    // A passcode always comes with the lock, whatever the toggle last said.
+    if (hasPasscode) biometricLock = true;
     _bioChosen = (await _readSafe('bioChosen')) == '1';
     if (_storageCorrupted) {
       // Whatever was in there is already unreadable - clearing it is
@@ -204,6 +238,8 @@ class SessionService extends ChangeNotifier {
   bool _bioChosen = false;
 
   Future<void> setBiometricLock(bool enabled) async {
+    // BI26112910: with a passcode set the lock stays on; turning it off means removing the passcode first.
+    if (!enabled && hasPasscode) return;
     biometricLock = enabled;
     _bioChosen = true;
     await _storage.write(key: 'bioLock', value: enabled ? '1' : '0');
@@ -455,4 +491,15 @@ class SessionService extends ChangeNotifier {
     serverHealth = await api.health();
     notifyListeners();
   }
+}
+
+class _SecurePasscodeStorage implements PasscodeStorage {
+  _SecurePasscodeStorage(this._s);
+  final FlutterSecureStorage _s;
+  @override
+  Future<String?> read(String key) => _s.read(key: key);
+  @override
+  Future<void> write(String key, String value) => _s.write(key: key, value: value);
+  @override
+  Future<void> delete(String key) => _s.delete(key: key);
 }
