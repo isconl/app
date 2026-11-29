@@ -100,11 +100,30 @@ class CourseStandard extends ChangeNotifier {
         'archetypes': [for (final a in archetypes) a.toJson()],
         'at': (now ?? DateTime.now)().millisecondsSinceEpoch,
       });
+      // BI26112934: a version with no archetypes is said, not shown as an empty page.
+      if (archetypes.isEmpty) return 'Version $v was read, but the server sent no archetypes with it. Pull down to try again.';
       return null;
     } catch (e) {
-      // Offline or unreachable: the cached value, if any, stays.
-      return 'The server could not be reached, so this is the copy saved on the phone.';
+      // Offline or unreachable: the cached value, if any, stays. The reason is the real one, never a guess.
+      return refreshProblem(e, hasCopy: current != null);
     }
+  }
+
+  /// BI26112934: what went wrong, in words, from the error the request raised. The page used to say "could not be
+  /// reached" for every failure, so a signed-out phone or a server that could not read the standard looked the same.
+  @visibleForTesting
+  static String refreshProblem(Object e, {bool hasCopy = false}) {
+    final kept = hasCopy ? ' Showing the copy saved on the phone.' : '';
+    if (e is ApiException) {
+      if (e.status == 401 || e.status == 403) return 'Signed out: sign in again, then pull down to load the standard.$kept';
+      if (e.status == 404) return 'The server did not find the course standard (signed out, or this server has no standard page yet).$kept';
+      if (e.status == 503 || e.status >= 500) {
+        return e.message.isEmpty ? 'The server could not read the course standard.$kept' : '${e.message}.$kept'.replaceAll('..', '.');
+      }
+      if (e.status == 0) return 'The server could not be reached.$kept';
+      return '${e.message}.$kept'.replaceAll('..', '.');
+    }
+    return 'The server could not be reached.$kept';
   }
 
   /// For tests of screens that merely contain the tag: marks the standard as already read, so the

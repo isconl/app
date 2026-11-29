@@ -66,7 +66,30 @@ void main() {
 
   testWidgets('with no server and nothing saved, the page says why', (tester) async {
     await pump(tester, ScriptedApi({'/api/learning/standard': ApiException(0, 'unreachable')}));
-    expect(find.text('No archetypes yet'), findsOneWidget);
+    expect(find.text('The standard has not loaded'), findsOneWidget);
+    expect(find.byKey(const Key('standards-retry')), findsOneWidget);
     expect(find.textContaining('could not be reached'), findsOneWidget);
+  });
+
+  group('BI26112934 the page never loads nothing', () {
+    test('each failure has its own reason', () {
+      expect(CourseStandard.refreshProblem(ApiException(404, 'Not found (or session expired)')), contains('did not find'));
+      expect(CourseStandard.refreshProblem(ApiException(401, 'x')), startsWith('Signed out'));
+      expect(CourseStandard.refreshProblem(ApiException(503, 'The course standard could not be read: vault timeout')),
+          'The course standard could not be read: vault timeout.');
+      expect(CourseStandard.refreshProblem(ApiException(0, 'no network'), hasCopy: true), contains('copy saved on the phone'));
+    });
+
+    testWidgets('a version with no archetypes shows the version, the reason and a retry', (tester) async {
+      await pump(tester, ScriptedApi({'/api/learning/standard': {'version': '5.0.0', 'archetypes': []}}));
+      expect(find.text('Version 5.0.0'), findsOneWidget);
+      expect(find.textContaining('sent no archetypes'), findsOneWidget);
+      expect(find.byKey(const Key('standards-retry')), findsOneWidget);
+    });
+
+    testWidgets('the newest version the server names is the one shown, with no version pinned in the app', (tester) async {
+      await pump(tester, ScriptedApi({'/api/learning/standard': {..._standard, 'version': '5.0.0'}}));
+      expect(find.text('Version 5.0.0'), findsOneWidget);
+    });
   });
 }
