@@ -250,10 +250,36 @@ class ApiClient {
     return (status: res.statusCode, body: res.body, etag: res.headers['etag']);
   }
 
+  /// BI26112928 (Sconl, 29 Nov 2026: every service in the app works offline and syncs when back online): a write the
+  /// server cannot be reached for is queued in the outbox and answered `{ok, success, queued: true}`, so the view
+  /// saves locally and the outbox sends it on reconnect. Set by the app once the outbox exists.
+  Future<void> Function(String path, Map<String, dynamic> body)? offlineQueue;
+
   Future<dynamic> postJson(String path, Map<String, dynamic> body,
-      {bool cold = false}) async {
-    final res = await _send('POST', path, body: body, cold: cold);
-    return _decode(res, path);
+      {bool cold = false, bool queueIfOffline = true}) async {
+    try {
+      final res = await _send('POST', path, body: body, cold: cold);
+      return _decode(res, path);
+    } on OfflineException {
+      if (!await _queued(path, body, queueIfOffline)) rethrow;
+      return queuedAnswer;
+    } on ApiException catch (e) {
+      if (e.status != 0 || !await _queued(path, body, queueIfOffline)) rethrow;
+      return queuedAnswer;
+    }
+  }
+
+  static const queuedAnswer = <String, dynamic>{'ok': true, 'success': true, 'queued': true};
+
+  Future<bool> _queued(String path, Map<String, dynamic> body, bool allowed) async {
+    final q = offlineQueue;
+    if (!allowed || q == null || !offlineQueueable(path)) return false;
+    try {
+      await q(path, body);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<http.Response> _send(String method, String path,
@@ -400,3 +426,12 @@ class ApiClient {
 
   void close() => _http.close();
 }
+
+
+/// BI26112928: writes that need a live answer or a fresh factor are never queued: sign-in, passkeys and step-up,
+/// uploads, questions to the tutor or chat, searches, previews and dry runs.
+final _liveOnly = RegExp(
+    r'(^/?auth/|/api/auth/|passkey|login|logout|step-?up|/upload|chunk|tutor|/chat|/ask|prime|search|narrate|preview|dry-?run|/api/act$|manifest|/token)',
+    caseSensitive: false);
+
+bool offlineQueueable(String path) => !_liveOnly.hasMatch(path);

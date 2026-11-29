@@ -21,7 +21,7 @@ class ManifestApi extends ScriptedApi {
   Object applyAnswer = {'ok': true, 'applied': true};
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     final a = body['dryRun'] == true ? previewAnswer : applyAnswer;
     if (a is ApiException) throw a;

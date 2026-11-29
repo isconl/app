@@ -13,7 +13,7 @@ class NewsApi extends ScriptedApi {
   Completer<Map<String, dynamic>>? sweepGate;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     if (path == '/api/news/sweep' && sweepGate != null) return sweepGate!.future;
     if (path == '/api/news/sweep') return {'success': true, 'raised': 3};

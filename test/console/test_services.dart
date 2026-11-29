@@ -31,7 +31,7 @@ class TestApiClient extends ApiClient {
   final posts = <({String path, Map<String, dynamic> body})>[];
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add((path: path, body: body));
     return {'ok': true};
   }

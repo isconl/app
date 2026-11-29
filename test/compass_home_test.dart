@@ -13,7 +13,7 @@ class HomeApi extends ScriptedApi {
   final Object? postError;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     if (postError != null) throw postError!;
     return {'ok': true};

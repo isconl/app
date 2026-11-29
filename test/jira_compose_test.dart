@@ -12,7 +12,7 @@ class JiraApi extends ScriptedApi {
   final Map<String, dynamic>? pushAnswer;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     if (path == '/api/jira/preview') return answers['/api/jira/preview'];
     if (path == '/api/jira/push') return pushAnswer ?? {'success': true, 'key': 'WSRU-77'};

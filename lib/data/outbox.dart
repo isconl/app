@@ -82,7 +82,7 @@ class OutboxService extends ChangeNotifier {
           continue;
         }
         try {
-          await _api().postJson(item['path'] as String, body);
+          await _api().postJson(item['path'] as String, body, queueIfOffline: false);
           await _db.markOutbox(id, 'sent');
           delivered++;
         } on OfflineException {
@@ -146,6 +146,28 @@ class OutboxService extends ChangeNotifier {
   Future<void> retry(int id) async {
     await _db.markOutbox(id, 'pending');
     await refreshCount();
+  }
+
+  /// BI26112928: writes that reached the server after an offline spell but were refused for want of a fresh
+  /// passkey (hub's step_up_required), for the "confirm and send" line in the view that made them.
+  Future<List<Map<String, dynamic>>> waitingForConfirm(String pathPrefix) async {
+    final all = await _db.outboxHistory(limit: 200);
+    return [
+      for (final r in all)
+        if (r['status'] == 'failed' &&
+            '${r['path']}'.startsWith(pathPrefix) &&
+            RegExp(r'confirm it is you|step.?up', caseSensitive: false).hasMatch('${r['error'] ?? r['note'] ?? ''}'))
+          r,
+    ];
+  }
+
+  /// Puts [ids] back in line and sends them now.
+  Future<int> resend(List<int> ids) async {
+    for (final id in ids) {
+      await _db.markOutbox(id, 'pending');
+    }
+    await refreshCount();
+    return drain();
   }
 
   Future<void> discard(int id) async {

@@ -32,7 +32,7 @@ class _FakeApiClient extends ApiClient {
   @override
   Future<dynamic> getJson(String path, {bool cold = false, bool stored = true}) async => {};
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async => {'ok': true};
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async => {'ok': true};
 }
 
 class _FakeSessionService extends SessionService {

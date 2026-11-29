@@ -48,7 +48,7 @@ class Mutations {
     if (optimisticFirst && optimistic != null) await optimistic();
     if (online) {
       try {
-        final res = await _api().postJson(path, body);
+        final res = await _api().postJson(path, body, queueIfOffline: false);
         if (refresh != null) refresh.refresh();
         return MutationResult.sent(res);
       } on OfflineException {

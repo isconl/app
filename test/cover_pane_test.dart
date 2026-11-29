@@ -13,7 +13,7 @@ class _Api extends ScriptedApi {
   final List<String> log;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     log.add('$path $body');
     return {'ok': true, 'connected': true, 'message': {'id': 'm9', 'text': body['text'], 'at': '2026-10-09T10:00:00Z', 'own': true}};
   }

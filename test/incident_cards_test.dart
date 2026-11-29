@@ -14,7 +14,7 @@ class OpsApi extends ScriptedApi {
   Object postAnswer = {'ok': true};
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add(path);
     final a = postAnswer;
     if (a is ApiException) throw a;

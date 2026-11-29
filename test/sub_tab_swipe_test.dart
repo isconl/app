@@ -48,7 +48,7 @@ class ShellTestApiClient extends ApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     return {'ok': true};
   }
 }

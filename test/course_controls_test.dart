@@ -17,7 +17,7 @@ class CourseApi extends ScriptedApi {
   final List<Map<String, dynamic>> posts = [];
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     if (exportRefused && path == '/api/learning/export/set') throw ApiException(403, 'forbidden');
     if (statusError != null && path == '/api/learning/course/status') return {'success': false, 'error': statusError};

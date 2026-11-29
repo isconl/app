@@ -47,7 +47,7 @@ class _TestApiClient extends ApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     if (shouldFail) throw OfflineException();
     if (holdPosts != null) await holdPosts!.future;
     recordedCalls.add({'path': path, 'body': body});

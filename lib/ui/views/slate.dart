@@ -66,7 +66,7 @@ class SlateView extends StatelessWidget {
           agents: null,
           commandStepUp: passkeyStepUp(app.api, app.session.passkeys),
           writeStepUp: write,
-        ))),
+        ), confirmPrefix: '/api/slate', confirm: write)),
         SpaceTab(label(SlateTab.grid), SlateGridTab(client: client, writeStepUp: write)),
         SpaceTab(label(SlateTab.asks), SlateAsksTab(client: client, writeStepUp: write)),
       ],

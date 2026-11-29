@@ -14,7 +14,7 @@ class _Api extends ApiClient {
   final List<String> sent = [];
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     switch (answer[path] ?? 'ok') {
       case '404':
         throw ApiException(404, 'Not found (or session expired)', authSuspect: true);

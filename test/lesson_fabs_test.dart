@@ -28,7 +28,7 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     final course = body['course']?.toString() ?? '';
     final file = body['file']?.toString() ?? '';
     final key = '$course/$file';
@@ -95,7 +95,7 @@ class ScriptedApi extends FakeApiClient {
   final Map<String, Object> answers; // path -> ApiException/OfflineException to throw, or anything to succeed
   final List<String> posted = [];
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posted.add(path);
     final a = answers[path];
     if (a is Exception) throw a;
@@ -114,7 +114,7 @@ class FlakyNotesApi extends FakeApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     if (down) throw ApiException(502, 'Bad gateway');
     posts++;
     return super.postJson(path, body, cold: cold);

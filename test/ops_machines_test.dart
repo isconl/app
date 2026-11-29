@@ -19,7 +19,7 @@ class _Rec extends ApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add((path, body));
     for (final e in answers.entries) {
       if (path.startsWith(e.key)) return e.value;

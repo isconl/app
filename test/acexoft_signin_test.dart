@@ -14,7 +14,7 @@ class _Api extends ApiClient {
   final Object answer; // a Map to return, or an exception to throw
   final List<(String, Map<String, dynamic>)> posts = [];
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add((path, body));
     if (answer is Exception) throw answer;
     return answer;

@@ -24,6 +24,8 @@ class HubSlateClient implements SlateClient {
   @override
   Future<String> sendCommand(CommandDraft draft) async {
     final res = await api.postJson('/api/slate/commands', commandBody(draft));
+    // BI26112928: offline, the command waits in the outbox and goes out on reconnect.
+    if (res is Map && res['queued'] == true) return queuedCommandId;
     final id = res is Map ? res['id'] : null;
     if (id == null) throw ApiException(0, 'hub did not return a command id');
     return '$id';
@@ -31,6 +33,7 @@ class HubSlateClient implements SlateClient {
 
   @override
   Future<DeliveryState> deliveryState(String commandId) async {
+    if (commandId == queuedCommandId) return DeliveryState.sent;
     final res = await api.getJson('/api/slate/commands/$commandId');
     return parseState(res is Map ? res['state'] : null);
   }
@@ -199,7 +202,16 @@ class HubSlateClient implements SlateClient {
 /// `stepup` purpose, the phone signs, hub verifies. One approval covers 15
 /// minutes on hub's side, so a quick second command does not prompt again.
 StepUp passkeyStepUp(ApiClient api, PasskeyClient passkeys) => (CommandDraft draft) async {
-      final opts = await api.postJson('/api/auth/passkey/options', {'purpose': 'stepup'});
+      // BI26112928: offline there is no server to confirm with; the command queues and is confirmed on replay.
+      final Object? opts;
+      try {
+        opts = await api.postJson('/api/auth/passkey/options', {'purpose': 'stepup'});
+      } on OfflineException {
+        return true;
+      } on ApiException catch (e) {
+        if (e.status == 0) return true;
+        rethrow;
+      }
       if (opts is! Map || opts['available'] != true || opts['options'] is! Map) return false;
       final assertion = await passkeys.authenticate(Map<String, dynamic>.from(opts['options'] as Map));
       final res = await api.postJson(
@@ -210,10 +222,21 @@ StepUp passkeyStepUp(ApiClient api, PasskeyClient passkeys) => (CommandDraft dra
 /// Passkey step-up for a row write: the same assertion, with the sentence
 /// being approved so hub can audit it.
 WriteStepUp passkeyWriteStepUp(ApiClient api, PasskeyClient passkeys) => (String summary) async {
-      final opts = await api.postJson('/api/auth/passkey/options', {'purpose': 'stepup', 'summary': summary});
+      final Object? opts;
+      try {
+        opts = await api.postJson('/api/auth/passkey/options', {'purpose': 'stepup', 'summary': summary});
+      } on OfflineException {
+        return true;
+      } on ApiException catch (e) {
+        if (e.status == 0) return true;
+        rethrow;
+      }
       if (opts is! Map || opts['available'] != true || opts['options'] is! Map) return false;
       final assertion = await passkeys.authenticate(Map<String, dynamic>.from(opts['options'] as Map));
       final res = await api.postJson(
           '/api/auth/passkey/verify', {'response': assertion, 'purpose': 'stepup', 'summary': summary});
       return res is Map && res['ok'] == true;
     };
+
+/// BI26112928: the id a command gets while it waits in the outbox.
+const queuedCommandId = 'queued';

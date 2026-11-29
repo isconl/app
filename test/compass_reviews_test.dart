@@ -119,7 +119,7 @@ class _Recording extends ScriptedApi {
   final List<String> log;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     log.add('$path $body');
     return {'success': true};
   }

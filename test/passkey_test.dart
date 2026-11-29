@@ -40,7 +40,7 @@ class PasskeyApi extends ScriptedApi {
   final List<Map<String, dynamic>> posts;
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     posts.add({'path': path, ...body});
     for (final e in answers.entries) {
       if (path == e.key) {

@@ -29,7 +29,7 @@ class FixtureHub extends ApiClient {
   }
 
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async {
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     calls.add(('POST', path, body));
     return _answer(path);
   }

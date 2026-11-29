@@ -12,7 +12,7 @@ class _Api extends ApiClient {
   @override
   Future<dynamic> getJson(String path, {bool cold = false, bool stored = true}) async => <String, dynamic>{};
   @override
-  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false}) async => <String, dynamic>{'ok': true};
+  Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async => <String, dynamic>{'ok': true};
 }
 
 final _doc = List.generate(60, (i) => 'Paragraph $i: detailed content designed to take up vertical height on the page.').join('\n\n');

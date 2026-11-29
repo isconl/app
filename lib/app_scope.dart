@@ -101,7 +101,9 @@ class AppServices {
     // offline strip listens to sync, which re-announces the client's reachability.
     session.api
       ..cache = DbResponseCache(db)
-      ..onReachabilityChanged = sync.reachabilityChanged;
+      ..onReachabilityChanged = sync.reachabilityChanged
+      // BI26112928: a write made offline anywhere in the app waits in the outbox and goes out on reconnect.
+      ..offlineQueue = (path, body) => outbox.enqueue(path: path, body: body, label: offlineLabel(path), view: 'offline');
     final mutations = Mutations(store, outbox, sync, apiOf, db);
     final modules = ModuleLibrary(db, store, apiOf);
     // Narration kept on the phone for offline listening (BI26101397). Not on the web build.
@@ -162,4 +164,17 @@ class AppScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
       services != oldWidget.services;
+}
+
+
+/// BI26112928: a readable outbox line for a write queued offline, from its path (`/api/slate/rows/sconl/BI1/claim`
+/// becomes `slate: claim BI1`).
+String offlineLabel(String path) {
+  final parts = path.split('?').first.split('/').where((p) => p.isNotEmpty && p != 'api').toList();
+  if (parts.isEmpty) return 'Saved offline';
+  final service = parts.first;
+  final rest = parts.skip(1).where((p) => p != 'rows').toList();
+  final action = rest.isEmpty ? 'update' : rest.last;
+  final target = rest.length > 1 ? ' ${Uri.decodeComponent(rest[rest.length - 2])}' : '';
+  return '$service: $action$target';
 }
