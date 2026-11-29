@@ -3,7 +3,7 @@
 /// Sconl, 29 Nov 2026: a square card on the left for the one metric that matters most in the space, two rows beside it
 /// on the right, then a strip of three stats under both (QVela's count-up numbers, a thin line between them), then
 /// large cards (the last 30 days and the like), each followed by a row of two smaller ones. Every card with somewhere
-/// to go opens it, or opens its detail in a sheet. Numbers count up and cards rise in, softly, once.
+/// to go opens it, or opens its detail in a sheet. Tints are kept soft (Sconl, 29 Nov 2026: "a little more muted"). Numbers count up and cards rise in, softly, once.
 library;
 
 import 'package:flutter/material.dart';
@@ -210,9 +210,9 @@ class _Rise extends StatelessWidget {
       );
 }
 
-BoxDecoration _tint(Color accent, {double a = 0.10}) => BoxDecoration(
+BoxDecoration _tint(Color accent, {double a = 0.07}) => BoxDecoration(
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: accent.withValues(alpha: 0.28)),
+      border: Border.all(color: accent.withValues(alpha: 0.22)),
       gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.withValues(alpha: a), C.panel]),
     );
 
@@ -230,7 +230,7 @@ class _HeroCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: _tapOf(context, m.label, m.onTap, m.detail),
         child: Ink(
-          decoration: _tint(m.color, a: 0.16),
+          decoration: _tint(m.color, a: 0.11),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -299,9 +299,9 @@ class DashStatCard extends StatelessWidget {
         onTap: tap,
         child: Ink(
           decoration: BoxDecoration(
-            color: s.color.withValues(alpha: 0.08),
+            color: s.color.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: s.color.withValues(alpha: 0.25)),
+            border: Border.all(color: s.color.withValues(alpha: 0.2)),
           ),
           padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -331,7 +331,7 @@ class DashTriStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey('dash-tri'),
-        decoration: _tint(C.green, a: 0.12).copyWith(border: Border.all(color: C.border)),
+        decoration: _tint(C.green, a: 0.08).copyWith(border: Border.all(color: C.border)),
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var k = 0; k < stats.length; k++) ...[
@@ -388,7 +388,7 @@ class DashLargeCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: C.border),
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [b.accent.withValues(alpha: 0.06), C.panel]),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [b.accent.withValues(alpha: 0.045), C.panel]),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [

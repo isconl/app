@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/sync_sheet.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
@@ -160,6 +161,7 @@ class _ShellState extends State<Shell> {
       5,
       (i) => PageController(initialPage: i == _tab ? _sub : 0),
     );
+    ShellJump.instance.addListener(_onJump);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final services = AppScope.of(context);
       _nav = services.store.nav;
@@ -178,8 +180,16 @@ class _ShellState extends State<Shell> {
     });
   }
 
+  void _onJump() {
+    final t = ShellJump.instance.target;
+    if (t == null || !mounted) return;
+    _switchTab(t.$1);
+    if (_sub != t.$2) _switchSub(t.$2);
+  }
+
   @override
   void dispose() {
+    ShellJump.instance.removeListener(_onJump);
     _nav?.removeListener(_onNav);
     for (final c in _subControllers) {
       c.dispose();
@@ -603,17 +613,17 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Row(
         children: [
           if (showBrand) ...[
-            if (canPop)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Navigator.of(context).maybePop();
-                },
-                child: const BrandMark(size: 26),
-              )
-            else
-              const BrandMark(size: 26),
+            // Sconl, 29 Nov 2026 (iSpark note): the logo always goes to Hub, never back.
+            GestureDetector(
+              key: const Key('appbar-logo-hub'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                ShellJump.instance.go(0, 0);
+              },
+              child: const BrandMark(size: 26),
+            ),
             const SizedBox(width: 10),
           ],
           // BI26101519: the title and the minified cycle line and chip on ONE row. The title is measured
@@ -727,8 +737,11 @@ String syncMarkLabel(SyncMark mark, int pending) => switch (mark) {
 /// One stroked cloud in the app bar (BI26100539): green when all is synced, yellow when something
 /// waits, a crossed cloud offline. The count lives in the tap message, not a badge.
 class SyncCloud extends StatelessWidget {
-  const SyncCloud({super.key, required this.mark, required this.label, this.onTap, this.updateAvailable = false});
+  const SyncCloud({super.key, required this.mark, required this.label, this.onTap, this.updateAvailable = false, this.count = 0});
   final SyncMark mark;
+
+  /// BI26112941: changes waiting, as a yellow count on the cloud (the strip it replaces is gone).
+  final int count;
   final String label;
   final VoidCallback? onTap;
 
@@ -755,6 +768,20 @@ class SyncCloud extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 icon,
+                if (count > 0)
+                  Positioned(
+                    right: -9,
+                    top: -7,
+                    child: Container(
+                      key: const Key('sync-count-badge'),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      constraints: const BoxConstraints(minWidth: 15),
+                      decoration: BoxDecoration(color: C.amber, borderRadius: BorderRadius.circular(8)),
+                      child: Text(count > 99 ? '99+' : '$count',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w700, height: 1.2)),
+                    ),
+                  ),
                 if (updateAvailable)
                   const Positioned(
                     right: -2,
@@ -788,22 +815,28 @@ class SyncIndicator extends StatelessWidget {
         final mark = syncMarkFor(
             online: sync.online, busy: sync.phase != SyncPhase.idle, pending: pending);
         return SyncCloud(
-          mark: mark,
+          mark: sync.online && sync.serverUnreachable ? SyncMark.waiting : mark,
+          count: pending,
           updateAvailable: services.updater.updateAvailable,
           label: syncMarkLabel(mark, pending),
           onTap: () {
             HapticFeedback.selectionClick();
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(pending > 0 && sync.online
-                  ? '$pending waiting to sync'
-                  : sync.statusLine),
-              duration: const Duration(seconds: 2),
-            ));
-            if (sync.online) sync.fullSync();
+            showSyncSheet(context);
           },
         );
       },
     );
+  }
+}
+
+/// BI26112941: a request to show a tab and sub-tab (the logo asks for Command, Hub). The shell listens.
+class ShellJump extends ChangeNotifier {
+  ShellJump._();
+  static final ShellJump instance = ShellJump._();
+  (int, int)? target;
+  void go(int tab, int sub) {
+    target = (tab, sub);
+    notifyListeners();
   }
 }
 

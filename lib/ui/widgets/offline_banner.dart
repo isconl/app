@@ -9,8 +9,13 @@ class OfflineBanner extends StatelessWidget {
   const OfflineBanner({super.key, required this.services});
   final AppServices services;
 
+  /// BI26112941 (Sconl, 29 Nov 2026): the strip is folded into the app bar cloud (count badge, tap for the sync
+  /// sheet), so it draws nothing unless a screen has no app bar cloud and asks for it.
+  static bool visible = false;
+
   @override
   Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: Listenable.merge([services.sync, services.outbox]),
       builder: (context, _) {
