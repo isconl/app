@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../widgets/dashboard/space_dashboard.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
@@ -44,10 +45,13 @@ class _AccountsSpaceState extends State<AccountsSpace> {
     final api = _api!;
     return SpaceView(
       space: 'accounts',
-      initialTab: widget.initialTab,
+      // A caller that names a tab (revenue actions opens Sign-ups) opens it once; otherwise Overview (BI26112930).
+      openTab: widget.initialTab == 0 ? null : widget.initialTab + 1,
       searchHint: 'Search addresses and sign-ups',
       onSearch: (ctx) => ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Use the filters on each tab.'))),
       tabs: [
+        // BI26112930: Accounts' dashboard.
+        SpaceTab('Overview', AccountsDashboard(key: ValueKey('o$_refresh'), api: api, now: _now)),
         SpaceTab('Addresses', _AddressesTab(key: ValueKey('a$_refresh'), api: api, now: _now, onChanged: _reload)),
         SpaceTab('Sign-ups', _SignUpsTab(key: ValueKey('s$_refresh'), api: api, now: _now, onChanged: _reload)),
         SpaceTab('AI seats', _SeatsTab(key: ValueKey('t$_refresh'), api: api, now: _now)),
@@ -544,4 +548,70 @@ class _SeatsTabState extends State<_SeatsTab> {
         ]),
     ]);
   }
+}
+
+/// BI26112930: the square is what the sign-ups cost a month, renewals due in 30 days beneath; beside it two-factor
+/// coverage and the busiest AI seat; the strip counts addresses, sign-ups and seats; then cost by service.
+class AccountsDashboard extends StatefulWidget {
+  const AccountsDashboard({super.key, required this.api, required this.now});
+  final AccountsApi api;
+  final DateTime Function() now;
+
+  @override
+  State<AccountsDashboard> createState() => _AccountsDashboardState();
+}
+
+class _AccountsDashboardState extends State<AccountsDashboard> {
+  late final Future<(List<AccountAddress>, List<SignUp>, List<AiSeat>)> _load = () async {
+    final a = await widget.api.addresses().catchError((_) => <AccountAddress>[]);
+    final s = await widget.api.signUps().catchError((_) => <SignUp>[]);
+    final t = await widget.api.seats().catchError((_) => <AiSeat>[]);
+    return (a, s, t);
+  }();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<(List<AccountAddress>, List<SignUp>, List<AiSeat>)>(
+        future: _load,
+        builder: (context, snap) {
+          if (!snap.hasData) return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+          final (addresses, signUps, seats) = snap.data!;
+          final now = widget.now();
+          final live = signUps.where((x) => x.status != 'closed').toList();
+          final monthly = live.fold<double>(0, (a, x) => a + x.monthlyCost);
+          final currency = live.map((x) => x.currency).firstWhere((c) => c.isNotEmpty, orElse: () => '');
+          final renewing = live.where((x) => x.renewal != null && x.renewal!.isAfter(now) && x.renewal!.isBefore(now.add(const Duration(days: 30)))).toList()
+            ..sort((a, b) => a.renewal!.compareTo(b.renewal!));
+          final twoFa = live.where((x) => x.twoFaOn).length;
+          final busiest = [...seats]..sort((a, b) => (b.fiveHourPct ?? 0).compareTo(a.fiveHourPct ?? 0));
+          final cost = {for (final x in live) if (x.costsMoney) x.service: x.monthlyCost};
+          String money(double v) => '${currency.isEmpty ? '' : '$currency '}${v.toStringAsFixed(v >= 100 ? 0 : 2)}';
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+            child: SpaceDashboard(
+              key: const Key('accounts-dashboard'),
+              hero: DashHero(
+                main: DashStat(label: 'A month on sign-ups', value: monthly, format: money, icon: Icons.payments_rounded, color: C.amber,
+                    sub: '${cost.length} paid of ${live.length}', detail: (_) => DashBreakdown(items: cost, format: money)),
+                second: DashStat(label: 'renew in 30 days', value: renewing.length.toDouble(), icon: Icons.event_repeat_rounded,
+                    color: renewing.isEmpty ? C.greenBright : C.red,
+                    sub: renewing.isEmpty ? null : 'next: ${renewing.first.service}'),
+              ),
+              side: [
+                DashStat(label: 'Two-factor on', value: live.isEmpty ? 0 : twoFa * 100 / live.length, format: (v) => '${v.round()}%',
+                    icon: Icons.verified_user_rounded, color: twoFa == live.length ? C.greenBright : C.amber, sub: '${live.length - twoFa} without'),
+                DashStat(label: 'Busiest AI seat', value: busiest.isEmpty ? 0 : (busiest.first.fiveHourPct ?? 0), format: (v) => busiest.isEmpty ? '-' : '${v.round()}%',
+                    icon: Icons.smart_toy_rounded, color: const Color(0xFFBC8CFF), sub: busiest.isEmpty ? null : busiest.first.account),
+              ],
+              tri: [
+                DashStat(label: 'addresses', value: addresses.where((a) => !a.closedOut).length.toDouble(), color: C.text),
+                DashStat(label: 'sign-ups', value: live.length.toDouble(), color: C.greenBright),
+                DashStat(label: 'seats in use', value: seats.length.toDouble(), color: const Color(0xFF58A6FF)),
+              ],
+              blocks: [
+                DashBlock(title: 'Cost by service', caption: 'Each month.', accent: C.amber, child: DashBreakdown(items: cost, format: money, max: 8)),
+              ],
+            ),
+          );
+        },
+      );
 }

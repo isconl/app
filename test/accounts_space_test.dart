@@ -18,6 +18,12 @@ void main() {
     await tester.pumpWidget(AppScope(services: services, child: MaterialApp(home: Scaffold(body: AccountsSpace(api: api, clock: () => now)))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    // BI26112930: Accounts lands on its dashboard; these tests start from Addresses.
+    expect(find.byKey(const Key('accounts-dashboard')), findsOneWidget);
+    await tester.tap(find.text('Addresses').first);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   group('guards', () {
