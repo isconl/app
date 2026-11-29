@@ -62,7 +62,7 @@ final List<NavGroup> navGroups = [
     NavItem('ideas', Icons.lightbulb_rounded, 'Ideas', () => const IdeasView()),
     NavItem('notifications', Icons.notifications_rounded, 'Alerts', () => const NotificationsView()),
   ]),
-  NavGroup('Channels', [
+  NavGroup('Inbox', [
     NavItem('inbox', Icons.inbox_rounded, 'Inbox', () => const InboxView()),
     NavItem('jira', Icons.view_kanban_rounded, 'Kanban', () => const JiraView()),
     NavItem('teams', Icons.groups_rounded, 'Teams', () => const TeamsView()),
@@ -70,7 +70,7 @@ final List<NavGroup> navGroups = [
     NavItem('buffer', Icons.share_rounded, 'Buffer',
         () => const BufferView(compose: true)),
   ]),
-  NavGroup('Personal', [
+  NavGroup('Life', [
     NavItem('finance', Icons.account_balance_wallet_rounded, 'QFloat', () => const FinanceView()),
     NavItem('rhythm', Icons.local_fire_department_rounded, 'Rhythm', () => const RhythmView()),
     NavItem('journal', Icons.auto_stories_rounded, 'Journal', () => const JournalView()),

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/widgets/common.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/util/equicycle_grid.dart';

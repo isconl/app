@@ -64,6 +64,7 @@ import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
 import 'widgets/offline_banner.dart';
 import 'views/qvela.dart';
+import 'views/vitals.dart' show VitalsView;
 
 
 /// The shell: Command · Channels · Personal · Projects · Settings (5 true tabs).
@@ -129,9 +130,10 @@ List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
 // BI26100131: Settings carries the Systems dashboard, whose tiles open Ops and the Slate Register.
 List<_SubTab> _settingsSubsFor(void Function(int) openSub) => [
   _SubTab('Settings', SettingsView(onOpenSub: openSub)),
-  const _SubTab('xHold',    HoldSpace()),
+  // BI26112926: xHold lives in Life only; Systems takes Vitals (fleet and data health) in its place.
   const _SubTab('Accounts', AccountsSpace()),
   const _SubTab('OpSec',    OpsView()),
+  const _SubTab('Vitals',   VitalsView()),
 ];
 
 class _ShellState extends State<Shell> {
@@ -290,7 +292,8 @@ class _ShellState extends State<Shell> {
     _ => _commandSubs,
   };
 
-  static const _tabLabels = ['Command', 'Channels', 'Projects', 'Personal', 'Systems'];
+  // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
+  static const _tabLabels = ['Command', 'Inbox', 'Work', 'Life', 'Systems'];
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -808,9 +811,9 @@ class SyncIndicator extends StatelessWidget {
 @visibleForTesting
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
       const PillNavItem(icon: Icons.bolt_rounded, label: 'Command', initial: 'C'),
-      const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'Ch', svgAsset: 'assets/icons/nav/channels.svg'),
-      const PillNavItem(icon: Icons.folder_rounded, label: 'Projects', initial: 'P', svgAsset: 'assets/icons/nav/projects.svg'),
-      const PillNavItem(icon: Icons.person_rounded, label: 'Personal', initial: 'Pe', svgAsset: 'assets/icons/nav/personal.svg'),
+      const PillNavItem(icon: Icons.share_rounded, label: 'Inbox', initial: 'I', svgAsset: 'assets/icons/nav/channels.svg'),
+      const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
+      const PillNavItem(icon: Icons.person_rounded, label: 'Life', initial: 'L', svgAsset: 'assets/icons/nav/personal.svg'),
       PillNavItem(icon: Icons.settings_rounded, label: 'Systems', initial: 'S', svgAsset: 'assets/icons/nav/systems.svg', badge: alerts),
     ];
 
@@ -945,7 +948,7 @@ class MenuSheet extends StatelessWidget {
           _item(ctx, Icons.notifications_rounded, 'Alerts',
               () => go(const NotificationsView(), 'Alerts')),
           // ── CHANNELS ─────────────────────────────────────────
-          const SectionLabel('Channels'),
+          const SectionLabel('Inbox'),
           // BN26091013: ChannelsHomeView dropped out of the bottom-nav
           // 4-tab row (Inbox is now the landing tab) -- kept reachable
           // here, same pattern as Buffer/Ideas/Media/Audit/Outbox.
@@ -965,7 +968,7 @@ class MenuSheet extends StatelessWidget {
           _item(ctx, Icons.code_rounded, 'GitHub',
               () => go(const GithubView(), 'GitHub')),
           // ── PROJECTS ─────────────────────────────────────────
-          const SectionLabel('Projects'),
+          const SectionLabel('Work'),
           _item(ctx, Icons.rocket_launch_rounded, 'Practice',
               () => go(const PracticeView(), 'Practice')),
           _item(ctx, Icons.inventory_2_rounded, 'Products',
@@ -975,7 +978,7 @@ class MenuSheet extends StatelessWidget {
           _item(ctx, Icons.apartment_rounded, 'Corporate',
               () => go(const CorporateView(), 'Corporate')),
           // ── PERSONAL ─────────────────────────────────────────
-          const SectionLabel('Personal'),
+          const SectionLabel('Life'),
           _item(ctx, Icons.local_fire_department_rounded, 'Rhythm',
               () => go(const RhythmView(), 'Rhythm')),
           _item(ctx, Icons.school_rounded, 'iSpark',
