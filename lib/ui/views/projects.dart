@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/dashboard/space_dashboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_scope.dart';
@@ -55,6 +56,14 @@ class ProjectsView extends StatelessWidget {
           );
         }
         final projects = [for (final p in all) if (projectTabOf(fmt.s(p['STATUS'])) == tab) p];
+        // BI26112930: QProw's and XKeel's dashboard sits on top of the first tab.
+        if (tab == 0) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _FamilyDashboard(all: all, family: cat == 'platform' ? 'XKeel' : (cat == 'product' ? 'QProw' : 'Projects')),
+            for (final project in projects)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: _ProjectTile(project: project)),
+          ]);
+        }
         if (projects.isEmpty) {
           return EmptyState('Nothing ${projectTabLabels[tab].toLowerCase()}', 'Projects with this status appear here.', icon: Icons.rocket_launch_rounded);
         }
@@ -151,6 +160,55 @@ class _ProjectTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// BI26112930: the square is what is live and answering, how many are down beneath; beside it what is building and
+/// shipped; the strip is response time and kinds; then status and kind breakdowns.
+class _FamilyDashboard extends StatelessWidget {
+  const _FamilyDashboard({required this.all, required this.family});
+  final List<Map<String, dynamic>> all;
+  final String family;
+
+  @override
+  Widget build(BuildContext context) {
+    final checked = [for (final p in all) if (fmt.m(p['live']).isNotEmpty) fmt.m(p['live'])];
+    final up = checked.where((l) => fmt.b(l['up'])).toList();
+    final ms = up.isEmpty ? 0.0 : up.fold<int>(0, (a, l) => a + fmt.i(l['ms'])) / up.length;
+    int inTab(int t) => all.where((p) => projectTabOf(fmt.s(p['STATUS'])) == t).length;
+    final kinds = <String, int>{};
+    final statuses = <String, int>{};
+    for (final p in all) {
+      final k = fmt.s(p['KIND']).isEmpty ? 'other' : fmt.s(p['KIND']);
+      kinds[k] = (kinds[k] ?? 0) + 1;
+      final st = fmt.s(p['STATUS']).isEmpty ? 'unknown' : fmt.s(p['STATUS']);
+      statuses[st] = (statuses[st] ?? 0) + 1;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SpaceDashboard(
+        key: Key('family-dashboard-$family'),
+        hero: DashHero(
+          main: DashStat(label: '$family live', value: up.length.toDouble(), format: (v) => '${v.round()} / ${checked.length}',
+              icon: Icons.podcasts_rounded, color: up.length == checked.length ? C.greenBright : C.amber, sub: '${all.length} in the family'),
+          second: DashStat(label: 'down', value: (checked.length - up.length).toDouble(), icon: Icons.cloud_off_rounded,
+              color: checked.length > up.length ? C.red : C.text3),
+        ),
+        side: [
+          DashStat(label: 'Building', value: inTab(1).toDouble(), icon: Icons.construction_rounded, color: C.amber),
+          DashStat(label: 'Shipped', value: inTab(2).toDouble(), icon: Icons.rocket_launch_rounded, color: const Color(0xFF58A6FF)),
+        ],
+        tri: [
+          DashStat(label: 'average response', value: ms, format: (v) => up.isEmpty ? '-' : '${v.round()} ms', color: C.cyan),
+          DashStat(label: 'active', value: inTab(0).toDouble(), color: C.greenBright),
+          DashStat(label: 'kinds', value: kinds.length.toDouble(), color: C.text),
+        ],
+        blocks: [
+          DashBlock(title: 'By status', child: DashBreakdown(items: statuses)),
+          DashBlock(title: 'By kind', accent: C.amber, child: DashBreakdown(items: kinds)),
         ],
       ),
     );
