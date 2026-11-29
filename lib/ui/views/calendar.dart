@@ -19,6 +19,10 @@ import '../widgets/space_header.dart';
 import '../widgets/sub_tabs.dart';
 import '../../util/tab_memory.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
+import '../../services/cycle_word.dart';
+import '../../services/weather.dart';
+import '../../data/db.dart';
+import 'planning.dart' show PlanningView;
 import 'learning_export_stub.dart'
     if (dart.library.io) 'learning_export_native.dart' as export_impl;
 
@@ -77,28 +81,13 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
   late DateTime _month;
   DateTime? _selected;
   _CalMode _mode = _CalMode.equicycle;
+
+  /// BI26112916: the Equicycle tab is showing the Gregorian month instead.
+  bool _eqGregorian = false;
   bool _busy = false;
 
-  // BN26091025: server-driven cycle theme (GET /api/cycle-theme), keyed by
-  // the cycle it was fetched for so a new cycle triggers a fresh fetch
-  // rather than showing a stale one. Null theme = no override, fall back to
-  // _EqContext's local 13-name array.
-  String? _serverThemeKey;
-  String? _serverTheme;
-
-  void _maybeLoadServerTheme(String cycleKey, {bool force = false}) {
-    if (!force && _serverThemeKey == cycleKey) return;
-    _serverThemeKey = cycleKey;
-    final services = AppScope.of(context);
-    services.api.getJson('/api/cycle-theme?cycleKey=$cycleKey').then((res) {
-      if (!mounted || _serverThemeKey != cycleKey) return;
-      final theme = res is Map ? res['theme'] : null;
-      setState(() => _serverTheme = theme is String && theme.isNotEmpty ? theme : null);
-    }).catchError((_) {
-      // Offline or server error: silently keep the local fallback theme.
-    });
-  }
-
+  // BI26112917: the cycle's word comes from CycleWordService (Compass's resolver), which reloads itself when Compass
+  // saves; the view only redraws.
   @override
   void initState() {
     super.initState();
@@ -106,12 +95,15 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
     _month = DateTime(now.year, now.month);
     _selected = DateTime(now.year, now.month, now.day);
     EquicycleYears.instance.addListener(_onYears);
+    WeatherService.instance.addListener(_onYears);
     CycleThemeBus.instance.addListener(_onThemeChanged);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final services = AppScope.of(context);
       services.sync.touch(services.store.dates);
       EquicycleYears.instance.ensureLoaded(services.api, services.db);
+      // BI26112920: live weather for the grid's icons and the day's forecast, refreshed every 15 minutes.
+      WeatherService.instance.start(cache: _DbWeatherCache(services.db));
       // The last mode chosen on this device wins; a fresh install keeps Equicycle.
       readTabIndex(services.db, 'calendar', _calModes.length).then((i) {
         if (mounted && i != null) setState(() => _mode = _calModes[i]);
@@ -125,8 +117,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   /// BI26101811: compass saved a theme, or the app came back to the foreground: read the theme again.
   void _onThemeChanged() {
-    final k = _serverThemeKey;
-    if (mounted && k != null) _maybeLoadServerTheme(k, force: true);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -137,6 +128,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
   @override
   void dispose() {
     EquicycleYears.instance.removeListener(_onYears);
+    WeatherService.instance.removeListener(_onYears);
     CycleThemeBus.instance.removeListener(_onThemeChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -226,8 +218,12 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                 showSearch: false,
                 tabs: [
                   SpaceTab('Overview', _calendarBody(context, null)),
-                  SpaceTab('Equicycle', _calendarBody(context, _CalMode.equicycle)),
-                  SpaceTab('Gregorian', _calendarBody(context, _CalMode.gregorian)),
+                  // BI26112916 (Sconl, 29 Nov 2026): one tab for both grids, on the calendar icon; the toggle sits beside
+                  // the cycle, day and focus line. The Gregorian slot is free for another destination.
+                  SpaceTab('Equicycle', _calendarBody(context, _eqGregorian ? _CalMode.gregorian : _CalMode.equicycle),
+                      icon: Icons.calendar_month_rounded),
+                  // BI26112922: Compass folds into iSignal, in the slot Gregorian left.
+                  const SpaceTab('Compass', PlanningView(embedded: true), icon: Icons.explore_rounded),
                   SpaceTab('Planner', _calendarBody(context, _CalMode.planner)),
                 ],
               )
@@ -340,6 +336,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (mode != _CalMode.planner) _cycleHeader(),
         if (mode == _CalMode.gregorian)
           Panel(
             padding: const EdgeInsets.all(8),
@@ -378,6 +375,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
               : fmt.weekdayDate(_selected!)),
           // BI26111593: the day's marks (the rains, a solstice or equinox, the moon) are listed with its events, each with
           // the dot colour it wears in the grid.
+          if (_selected != null && WeatherService.instance.dayOf(selKey) != null)
+            _weatherPanel(WeatherService.instance.dayOf(selKey)!, selKey == fmt.isoDate(DateTime.now())),
           for (final m in dayMarks)
             Padding(
               key: Key('day-mark-${m.kind}'),
@@ -502,6 +501,96 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
     if (pick == 'export') await _exportIcs();
   }
 
+  /// BI26112920: the selected day's forecast, and on today the conditions now with how fresh they are.
+  Widget _weatherPanel(WeatherDay d, bool isToday) {
+    final w = WeatherService.instance;
+    final look = weatherLook(isToday && w.now != null ? w.now!.code : d.code);
+    final now = isToday ? w.now : null;
+    final age = w.fetchedAt == null ? null : DateTime.now().difference(w.fetchedAt!).inMinutes;
+    return Padding(
+      key: const Key('day-weather'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(children: [
+          Icon(look.icon, size: 22, color: look.color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                now != null ? '${now.temp.round()}° now, ${look.label.toLowerCase()}' : look.label,
+                style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                [
+                  '${d.max.round()}° / ${d.min.round()}°',
+                  if (d.rainChance > 0) '${d.rainChance}% rain',
+                  if (now != null) 'feels ${now.feels.round()}°',
+                  w.place.name,
+                  if (age != null) age < 1 ? 'just updated' : 'updated $age min ago',
+                ].join(' · '),
+                style: T.tiny.copyWith(color: C.text3),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// BI26112916, BI26112917: cycle, day and focus word on one line, with the Equicycle / Gregorian toggle beside it.
+  /// The word is the one Compass holds (CycleWordService, the app bar's source), never the rotation word.
+  Widget _cycleHeader() {
+    final ctx = _EqContext(DateTime.now());
+    final services = AppScope.of(context);
+    CycleWordService.instance.attach(services.api);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        Expanded(
+          child: ListenableBuilder(
+            listenable: CycleWordService.instance,
+            builder: (context, _) {
+              final word = CycleWordService.instance.value?.word ?? (ctx.unavailable ? '' : ctx.theme);
+              final where = ctx.unavailable
+                  ? ''
+                  : ctx.stillweek
+                      ? 'Stillweek · Day ${ctx.pos!.stillweekDay}'
+                      : 'Cycle ${ctx.cycleNum} · Day ${ctx.dayInCycle}';
+              return Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: where, style: T.title),
+                  if (word.isNotEmpty) TextSpan(text: '  ·  ', style: T.title.copyWith(color: C.text3)),
+                  if (word.isNotEmpty) TextSpan(text: word, style: T.title.copyWith(color: C.greenBright)),
+                ]),
+                key: const Key('eq-header'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        SegmentedButton<bool>(
+          key: const Key('cal-grid-toggle'),
+          showSelectedIcon: false,
+          style: ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+            textStyle: WidgetStatePropertyAll(T.tiny.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          segments: const [
+            ButtonSegment(value: false, label: Text('EQ'), tooltip: 'Equicycle'),
+            ButtonSegment(value: true, label: Text('GR'), tooltip: 'Gregorian'),
+          ],
+          selected: {_eqGregorian},
+          onSelectionChanged: (v) => setState(() => _eqGregorian = v.first),
+        ),
+      ]),
+    );
+  }
+
   Widget _equicycleGrid(Map<String, List<Map<String, dynamic>>> byDay) {
     final today = DateTime.now();
     final ctx = _EqContext(today);
@@ -511,22 +600,9 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
         child: Center(child: Text('Calendar unavailable', style: T.title)),
       );
     }
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _maybeLoadServerTheme(ctx.cycleKey));
-    final displayTheme = _serverThemeKey == ctx.cycleKey && _serverTheme != null
-        ? _serverTheme!
-        : ctx.theme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-              ctx.stillweek
-                  ? 'Stillweek · Day ${ctx.pos!.stillweekDay} · $displayTheme'
-                  : 'Cycle ${ctx.cycleNum} · Day ${ctx.dayInCycle} · $displayTheme',
-              style: T.title),
-        ),
         // BI26100135: the grid itself (cycle and year views, season bands, Stillweek, sun events, moon and rains) is the
         // calendar service's grid, drawn by EquicycleGridView.
         EquicycleGridView(
@@ -997,7 +1073,8 @@ class _KeyDates extends StatelessWidget {
         final value = fmt.m(services.store.dates.value);
         final dates = fmt.lm(value['dates']);
         // BI26111595: three, chosen on the phone each day (works offline): the most relevant wide, two side by side.
-        final picked = pickKeyDates(dates, DateTime.now());
+        // BI26112918 (Sconl, 29 Nov 2026): five, the most significant wide, then four square in two rows.
+        final picked = pickKeyDates(dates, DateTime.now(), count: 5);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1027,13 +1104,13 @@ class _KeyDates extends StatelessWidget {
               )
             else ...[
               _card(context, picked.first, services, wide: true),
-              if (picked.length > 1) ...[
+              for (var r = 1; r < picked.length; r += 2) ...[
                 const SizedBox(height: 8),
                 IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: _card(context, picked[1], services)),
+                    Expanded(child: _card(context, picked[r], services)),
                     const SizedBox(width: 8),
-                    Expanded(child: picked.length > 2 ? _card(context, picked[2], services) : const SizedBox()),
+                    Expanded(child: r + 1 < picked.length ? _card(context, picked[r + 1], services) : const SizedBox()),
                   ]),
                 ),
               ],
@@ -1087,86 +1164,120 @@ class _KeyDates extends StatelessWidget {
     );
   }
 
-  /// One counter, tinted by its kind's colour. The big number is days to the next occurrence (or days since a
-  /// one-off that has passed), with its label set large enough to read at a glance (Sconl, 15 Nov 2026).
+  /// BI26112918: one counter. Left, a caps pill (DAYS TO or DAYS SINCE) over the count, large and bold; right, the kind,
+  /// the title in bold, the date in grey and, when one is close, the next round milestone ("1,000 days in 11 days").
+  /// The square cards stack the same pieces in the same order of weight.
   Widget _card(BuildContext context, KeyDate k, AppServices services, {bool wide = false}) {
     final d = k.raw;
     final c = colorFor(d);
     final id = k.id;
     final today = k.daysAway == 0;
     final since = k.daysSince != null;
-    final number = today ? 'Today' : _thousandsOf(since ? k.daysSince! : k.daysAway);
-    final unit = today ? '' : since ? 'days since' : (k.daysAway == 1 ? 'day to' : 'days to');
-    final target = since ? '' : (k.isBirthday ? (k.what == 'birthday' ? 'birthday' : k.what) : k.what);
-    final numberBlock = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(number,
-            key: Key('key-date-number-$id'),
-            style: T.headline.copyWith(fontSize: wide ? 36 : 28, fontWeight: FontWeight.w700, color: C.text, height: 1.05)),
-        if (unit.isNotEmpty)
-          Text('$unit${target.isEmpty || target == k.title ? '' : ' $target'}'.toUpperCase(),
-              key: Key('key-date-unit-$id'),
-              style: T.label.copyWith(color: c, fontSize: wide ? 12.5 : 11, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-      ],
+    final count = since ? k.daysSince! : k.daysAway;
+    final number = today ? 'Today' : _thousandsOf(count);
+    final pill = today ? 'TODAY' : since ? 'DAYS SINCE' : (count == 1 ? 'DAY TO' : 'DAYS TO');
+    final date = since || !k.recurs
+        ? k.dayMonth(withYear: true)
+        : '${k.dayMonth(withYear: false)}${k.isBirthday && k.yearKnown ? ' · born ${k.origin.year}' : ''}';
+    final milestone = keyDateMilestone(k, DateTime.now());
+
+    final pillW = Container(
+      key: Key('key-date-unit-$id'),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+      child: Text(pill, style: T.label.copyWith(color: c, fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 0.9)),
     );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(k.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.w600(wide ? T.body2 : T.small)),
-        const SizedBox(height: 2),
-        Text(
-          since
-              ? '${k.dayMonth(withYear: true)} · ${k.what} ${daysAwayWords(k.daysAway)}'
-              : '${k.dayMonth(withYear: k.isBirthday ? false : true)}${k.isBirthday && k.yearKnown ? ' · born ${k.origin.year}' : ''}',
-          style: T.monoSmall.copyWith(color: C.text3),
-        ),
-      ],
+    final numberW = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(number,
+          key: Key('key-date-number-$id'),
+          style: T.headline.copyWith(fontSize: wide ? 40 : 30, fontWeight: FontWeight.w800, color: C.text, height: 1.0, letterSpacing: -0.5)),
     );
+    final kindW = Text(kindLabel(d).toUpperCase(),
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: T.label.copyWith(color: c, fontSize: 9, letterSpacing: 0.8));
+    final titleW = Text(k.title,
+        maxLines: 2, overflow: TextOverflow.ellipsis, style: (wide ? T.body : T.body2).copyWith(fontWeight: FontWeight.w700, color: C.text, height: 1.2));
+    final dateW = Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3));
+    final milestoneW = milestone == null
+        ? null
+        : Text(milestone, key: Key('key-date-milestone-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: T.tiny.copyWith(color: c.withValues(alpha: 0.9), fontSize: 9.5));
+    final close = InkWell(
+      key: Key('delete-date-$id'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final ok = await confirmDeleteDate(context, id, k.title);
+        if (ok) services.store.dates.refresh();
+      },
+      child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.close_rounded, size: 13, color: C.text3)),
+    );
+
     return Container(
       key: Key('key-date-card-$id'),
-      padding: EdgeInsets.fromLTRB(12, 8, 6, wide ? 12 : 10),
+      padding: EdgeInsets.fromLTRB(14, wide ? 12 : 10, 8, wide ? 14 : 12),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: today ? 0.16 : 0.08),
-        border: Border.all(color: c.withValues(alpha: today ? 0.7 : 0.33), width: today ? 1.5 : 1),
-        borderRadius: BorderRadius.circular(Sz.rMd),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.withValues(alpha: today ? 0.2 : 0.12), c.withValues(alpha: 0.03)],
+        ),
+        border: Border.all(color: c.withValues(alpha: today ? 0.7 : 0.3), width: today ? 1.5 : 1),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text(kindLabel(d).toUpperCase(),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: T.label.copyWith(color: c, fontSize: 9.5)),
-            ),
-            InkWell(
-              key: Key('delete-date-$id'),
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                final ok = await confirmDeleteDate(context, id, k.title);
-                if (ok) services.store.dates.refresh();
-              },
-              child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 14, color: C.text3)),
-            ),
-          ]),
-          if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              numberBlock,
-              const SizedBox(width: 14),
-              Expanded(child: details),
+      child: wide
+          ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 96, maxWidth: 140),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  pillW,
+                  const SizedBox(height: 6),
+                  numberW,
+                ]),
+              ),
+              Container(width: 1, height: 58, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [Expanded(child: kindW), close]),
+                  const SizedBox(height: 2),
+                  titleW,
+                  const SizedBox(height: 4),
+                  dateW,
+                  if (milestoneW != null) ...[const SizedBox(height: 3), milestoneW],
+                ]),
+              ),
             ])
-          else ...[
-            numberBlock,
-            const SizedBox(height: 6),
-            details,
-          ],
-        ],
-      ),
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [pillW, const Spacer(), close]),
+              const SizedBox(height: 6),
+              numberW,
+              const SizedBox(height: 8),
+              kindW,
+              const SizedBox(height: 2),
+              titleW,
+              const SizedBox(height: 3),
+              dateW,
+              if (milestoneW != null) ...[const SizedBox(height: 2), milestoneW],
+            ]),
     );
   }
 
   static String _thousandsOf(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
+}
+
+
+/// BI26112920: the last weather answer, kept in the snapshot table for offline.
+class _DbWeatherCache implements WeatherCache {
+  _DbWeatherCache(this.db);
+  final AppDb db;
+  static const _key = 'weather.forecast';
+  @override
+  Future<String?> read() async {
+    final v = (await db.getSnapshot(_key))?.$1;
+    return v is String ? v : null;
+  }
+
+  @override
+  Future<void> write(String json) => db.putSnapshot(_key, json);
 }

@@ -74,13 +74,14 @@ void main() {
     await pump(tester);
     expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, '2026 · C04 of 26');
     expect(find.byKey(const Key('eq-band-c4')), findsOneWidget);
-    expect(find.text('C04 · Reap'), findsOneWidget);
+    // BI26112916: the cycle view is the date grid alone, no title row.
+    expect(find.text('C04 · Reap'), findsNothing);
     expect(find.byKey(const Key('eq-cell-2026-10-01')), findsOneWidget);
     expect(find.text('19'), findsOneWidget);
     expect(find.text('1 Oct'), findsOneWidget);
-    // BI26111593: each kind of thing on a day is a coloured dot in the row under the date.
-    List<Color> dotsOn(String d) => tester
-        .widgetList<StatusDot>(find.descendant(of: find.byKey(Key('eq-dots-$d')), matching: find.byType(StatusDot)))
+    // BI26112919: each kind of thing on a day is a small coloured icon in the row under the date.
+    List<Color?> dotsOn(String d) => tester
+        .widgetList<Icon>(find.descendant(of: find.byKey(Key('eq-dots-$d')), matching: find.byType(Icon)))
         .map((w) => w.color)
         .toList();
     expect(dotsOn('2026-09-23'), contains(eqMarkColor('equinox')), reason: 'the equinox on 23 Sep (D11)');

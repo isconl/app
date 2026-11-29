@@ -14,7 +14,7 @@ import 'space_header.dart';
 const Map<String, List<String>> spaceDestinations = {
   'hub': ['Overview', 'Today', 'Notices', 'Services', 'Activity'],
   'slate': ['Overview', 'Grid', 'Asks', 'Register', 'Activity'],
-  'calendar': ['Overview', 'Equicycle', 'Month', 'Planner', 'Activity'],
+  'calendar': ['Overview', 'Equicycle', 'Compass', 'Planner', 'Activity'],
   'compass': ['Overview', 'Now', 'Next', 'Later', 'Activity'],
   'inbox': ['Overview', 'Unread', 'Waiting', 'All', 'Activity'],
   'deck': ['Overview', 'Boards', 'Drafts', 'Sent', 'Activity'],
@@ -40,7 +40,6 @@ const Map<String, Map<String, String>> spaceRenames = {
   'projects-product': {'Active': 'Overview'},
   'hold': {'Recent': 'Activity'},
   'opsec': {'Health': 'Overview', 'Logs': 'Activity'},
-  'calendar': {'Gregorian': 'Month'},
 };
 
 /// What each new destination will hold, for its honest empty screen. A label without an entry gets a plain sentence.

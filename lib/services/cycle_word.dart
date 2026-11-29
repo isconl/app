@@ -38,7 +38,8 @@ class CycleWordService extends ValueNotifier<CycleWord?> {
       try {
         final res = await api.getJson('/api/cycle-theme?cycleKey=${eq2CycleKey(p.year, cycle)}');
         final mix = res is Map ? res['mix'] : null;
-        final w = mix is Map ? mix['primary'] : null;
+        // `theme` is the cycle's primary word too (cycle_mix.dart); a server without the mix still answers with it.
+        final w = mix is Map ? mix['primary'] : (res is Map ? res['theme'] : null);
         return w is String && w.trim().isNotEmpty ? w.trim() : null;
       } catch (_) {
         return null;

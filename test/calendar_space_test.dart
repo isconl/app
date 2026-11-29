@@ -91,6 +91,9 @@ void main() {
       expect(theme.selectedColor, NavTint.bg, reason: k);
       expect(theme.checkmarkColor, NavTint.fg, reason: k);
     }
+    // BI26112916: the cycle view has no band header any more; the season tint shows on the year view's labels.
+    await t.tap(find.byKey(const Key('eq-view-year')));
+    await t.pump();
     final band = find.byKey(const Key('eq-band-c5'));
     expect(band, findsOneWidget);
     final colors = [
@@ -103,7 +106,7 @@ void main() {
     await t.pump(const Duration(seconds: 11));
   });
 
-  testWidgets('key dates: three picked on the phone, the most relevant wide, labels plain, no placeholder year', (t) async {
+  testWidgets('key dates: five picked on the phone, the most relevant wide, labels plain, no placeholder year', (t) async {
     String iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     final now = DateTime.now();
     final soon = DateTime(now.year, now.month, now.day + 5);
@@ -119,21 +122,20 @@ void main() {
       'upcoming': <dynamic>[],
     });
     await t.scrollUntilVisible(find.byKey(const Key('key-date-card-d1')), 300, scrollable: find.byType(Scrollable).first);
-    for (final id in ['d1', 'd3', 'd4']) {
+    // BI26112918: five cards now (one wide, four square), so all four dates show and there is no "All" overflow.
+    for (final id in ['d1', 'd2', 'd3', 'd4']) {
       expect(find.byKey(Key('key-date-card-$id')), findsOneWidget, reason: id);
     }
-    expect(find.byKey(const Key('key-date-card-d2')), findsNothing, reason: 'three only: a graduation 800+ days from its next round count waits');
-    expect(find.byKey(const Key('key-dates-all')), findsOneWidget);
     final wide = t.getRect(find.byKey(const Key('key-date-card-d1')));
     final square = t.getRect(find.byKey(const Key('key-date-card-d3')));
     expect(wide.width, greaterThan(square.width * 1.8), reason: 'the most relevant spans the width');
     expect(t.widget<Text>(find.byKey(const Key('key-date-number-d1'))).data, '5');
-    expect(t.widget<Text>(find.byKey(const Key('key-date-unit-d1'))).data, 'DAYS TO BIRTHDAY');
+    expect(find.descendant(of: find.byKey(const Key('key-date-unit-d1')), matching: find.text('DAYS TO')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('key-date-card-d1')), matching: find.textContaining('2000')), findsNothing);
     expect(find.byKey(const Key('delete-date-d1')), findsOneWidget);
     // a card is tinted by its colour: an explicit COLOR wins over the kind
     final card2 = t.widget<Container>(find.byKey(const Key('key-date-card-d4')));
-    expect((card2.decoration as BoxDecoration).color, const Color(0xFF112233).withValues(alpha: 0.08));
+    expect((card2.decoration as BoxDecoration).border!.top.color, const Color(0xFF112233).withValues(alpha: 0.3));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 11));
   });

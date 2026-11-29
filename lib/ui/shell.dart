@@ -63,6 +63,7 @@ import 'widgets/nav_bar.dart';
 import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
 import 'widgets/offline_banner.dart';
+import 'views/qvela.dart';
 
 
 /// The shell: Command · Channels · Personal · Projects · Settings (5 true tabs).
@@ -93,8 +94,9 @@ const _commandSubs = [
   // Sconl, 14 Nov 2026: names follow the engine behind the view, first letter the main system (i isconl, x xkeel);
   // the calendar (isconl signal, Rust name of pulse) comes before xSlate.
   _SubTab('iSignal',   CalendarView()),
+  // BI26112922 (Sconl, 29 Nov 2026): isconl items first, qprow next, xkeel third. Compass now lives in iSignal's rail.
+  _SubTab('QVela',     QVelaView()),
   _SubTab('xSlate',    SlateView()),
-  _SubTab('Compass',   PlanningView()),
 ];
 
 // Channels & Personal subs are constructed dynamically (need onNavigate callback).

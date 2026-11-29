@@ -1,0 +1,485 @@
+/// BI26112923: QVela, every site and portal in Sconl's vela tenant.
+///
+/// Sconl, 29 Nov 2026: "in the qvela, i need all my sites wired in, all sites in my tenant, their traffic, their state,
+/// ability to do some editing of the content in the live sites", and "ensure my vela tenant houses all my sites and all
+/// my portals".
+///
+/// The list comes from vela's tenant API (`GET /api/v1/sites`, the tenant taken from the token). Until vela verifies
+/// guard tokens (BV26112901) that API refuses every caller, so the view falls back to the estate's live hosts (Slate
+/// doc ESTATE.md, mirrored in [estateSites]) and says so in one line. Every site is checked from the phone, live:
+/// the answer's status and how long it took, kept for the last twenty checks as a small trend, refreshed every minute
+/// while the view is open. Traffic and page editing read and write vela's per-site routes and light up as those open.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../theme.dart';
+import '../widgets/centered_card.dart';
+import '../widgets/common.dart' show MiniSpinner, toast;
+
+/// The vela API base.
+const velaBase = 'https://vela.qprow.com';
+
+class VelaSite {
+  const VelaSite({required this.host, required this.name, required this.kind, required this.engine, this.id});
+  final String host, name, kind, engine;
+  final String? id;
+  bool get isPortal => kind == 'portal';
+}
+
+/// The estate's live hosts (Slate doc ESTATE.md, 29 Nov 2026): what vela's tenant must hold (BV26112902).
+const estateSites = <VelaSite>[
+  VelaSite(host: 'sconl.acexoft.com', name: 'Practice site', kind: 'site', engine: 'practice'),
+  VelaSite(host: 'vela.qprow.com', name: 'vela', kind: 'portal', engine: 'vela'),
+  VelaSite(host: 'tide.qprow.com', name: 'QProw Tide', kind: 'portal', engine: 'tide'),
+  VelaSite(host: 'deck.qprow.com', name: 'QDeck', kind: 'portal', engine: 'deck'),
+  VelaSite(host: 'quill.qprow.com', name: 'quill', kind: 'site', engine: 'quill'),
+  VelaSite(host: 'isconl.acexoft.com', name: 'iSconl hub', kind: 'portal', engine: 'hub'),
+  VelaSite(host: 'slate.acexoft.com', name: 'xSlate', kind: 'portal', engine: 'slate'),
+  VelaSite(host: 'id.acexoft.com', name: 'QAce ID', kind: 'portal', engine: 'guard'),
+  VelaSite(host: 'bearing.acexoft.com', name: 'bearing', kind: 'portal', engine: 'bearing'),
+  VelaSite(host: 'ledger.acexoft.com', name: 'ledger', kind: 'portal', engine: 'ledger'),
+  VelaSite(host: 'abacus.acexoft.com', name: 'abacus', kind: 'portal', engine: 'abacus'),
+  VelaSite(host: 'aquifer.acexoft.com', name: 'aquifer', kind: 'site', engine: 'aquifer'),
+  VelaSite(host: 'empress.acexoft.com', name: 'empress', kind: 'site', engine: 'statics'),
+  VelaSite(host: 'fanfare.acexoft.com', name: 'fanfare', kind: 'site', engine: 'statics'),
+  VelaSite(host: 'wishbox.acexoft.com', name: 'wishbox', kind: 'site', engine: 'statics'),
+  VelaSite(host: 'stern.acexoft.com', name: 'stern', kind: 'site', engine: 'stern'),
+];
+
+class SiteCheck {
+  const SiteCheck(this.status, this.ms, this.at);
+  final int status; // 0: no answer
+  final int ms;
+  final DateTime at;
+  bool get up => status >= 200 && status < 400;
+}
+
+/// Reads vela's tenant API and probes each site.
+class VelaClient {
+  VelaClient({http.Client? client, this.token}) : _http = client ?? http.Client();
+  final http.Client _http;
+  String? token;
+
+  Map<String, String> get _headers => {
+        'Accept': 'application/json',
+        if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+      };
+
+  /// The tenant's sites, or null when vela will not answer for this caller yet.
+  Future<List<VelaSite>?> sites() async {
+    try {
+      final r = await _http.get(Uri.parse('$velaBase/api/v1/sites'), headers: _headers).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(r.body);
+      final list = j is Map ? j['sites'] : j;
+      if (list is! List) return null;
+      return [
+        for (final s in list)
+          if (s is Map)
+            VelaSite(
+              id: '${s['id'] ?? s['slug'] ?? ''}',
+              host: '${s['host'] ?? s['domain'] ?? ''}',
+              name: '${s['name'] ?? s['title'] ?? s['host'] ?? ''}',
+              kind: '${s['kind'] ?? 'site'}',
+              engine: '${s['engine'] ?? 'vela'}',
+            ),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<SiteCheck> probe(String host) async {
+    final sw = Stopwatch()..start();
+    try {
+      final r = await _http.get(Uri.https(host, '/'), headers: const {'Accept': 'text/html'}).timeout(const Duration(seconds: 10));
+      return SiteCheck(r.statusCode, sw.elapsedMilliseconds, DateTime.now());
+    } catch (_) {
+      return SiteCheck(0, sw.elapsedMilliseconds, DateTime.now());
+    }
+  }
+
+  /// Visits per day for a site, or null when vela does not serve traffic yet (BV26112903).
+  Future<List<int>?> traffic(VelaSite s) async {
+    if (s.id == null || s.id!.isEmpty) return null;
+    try {
+      final r = await _http.get(Uri.parse('$velaBase/api/v1/sites/${s.id}/traffic'), headers: _headers).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(r.body);
+      final days = j is Map ? j['days'] : null;
+      if (days is! List) return null;
+      return [for (final d in days) d is Map ? ((d['visits'] as num?)?.toInt() ?? 0) : 0];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>?> pages(VelaSite s) async {
+    if (s.id == null || s.id!.isEmpty) return null;
+    try {
+      final r = await _http.get(Uri.parse('$velaBase/api/v1/sites/${s.id}/pages'), headers: _headers).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(r.body);
+      final list = j is Map ? j['pages'] : j;
+      return list is List ? [for (final p in list) if (p is Map) p.cast<String, dynamic>()] : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> savePage(VelaSite s, Map<String, dynamic> page) async {
+    try {
+      final r = await _http
+          .put(Uri.parse('$velaBase/api/v1/sites/${s.id}/pages'), headers: {..._headers, 'Content-Type': 'application/json'}, body: jsonEncode(page))
+          .timeout(const Duration(seconds: 15));
+      return r.statusCode >= 200 && r.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class QVelaView extends StatefulWidget {
+  const QVelaView({super.key, this.client});
+  final VelaClient? client;
+
+  @override
+  State<QVelaView> createState() => _QVelaViewState();
+}
+
+class _QVelaViewState extends State<QVelaView> {
+  late final VelaClient _c = widget.client ?? VelaClient();
+  List<VelaSite>? _sites;
+  bool _fromTenant = false;
+  final Map<String, List<SiteCheck>> _checks = {};
+  final Map<String, List<int>?> _traffic = {};
+  Timer? _timer;
+  String _filter = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _probeAll());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final tenant = await _c.sites();
+    if (!mounted) return;
+    setState(() {
+      _fromTenant = tenant != null && tenant.isNotEmpty;
+      _sites = _fromTenant ? tenant : estateSites;
+    });
+    await _probeAll();
+    for (final s in _sites!) {
+      final t = await _c.traffic(s);
+      if (mounted) setState(() => _traffic[s.host] = t);
+    }
+  }
+
+  Future<void> _probeAll() async {
+    final sites = _sites;
+    if (sites == null) return;
+    await Future.wait([
+      for (final s in sites)
+        _c.probe(s.host).then((r) {
+          if (!mounted) return;
+          setState(() {
+            final l = _checks.putIfAbsent(s.host, () => []);
+            l.add(r);
+            if (l.length > 20) l.removeAt(0);
+          });
+        }),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sites = _sites;
+    if (sites == null) return const Padding(padding: EdgeInsets.all(40), child: Center(child: MiniSpinner(size: 20)));
+    final shown = sites.where((s) => _filter == 'all' || s.kind == _filter).toList();
+    final up = sites.where((s) => _checks[s.host]?.lastOrNull?.up ?? false).length;
+    final checked = sites.where((s) => _checks[s.host]?.isNotEmpty ?? false).length;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        key: const Key('qvela'),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 32),
+        children: [
+          _summary(sites.length, up, checked),
+          const SizedBox(height: 10),
+          if (!_fromTenant)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Showing the estate\'s live hosts. vela\'s tenant API opens to the app once it checks QAce ID tokens; '
+                'then this list, traffic and page editing come from your tenant.',
+                style: T.tiny.copyWith(color: C.text3),
+              ),
+            ),
+          Row(children: [
+            for (final f in const ['all', 'site', 'portal'])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(f == 'all' ? 'All ${sites.length}' : f == 'site' ? 'Sites' : 'Portals'),
+                  selected: _filter == f,
+                  onSelected: (_) => setState(() => _filter = f),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          for (final s in shown) _siteCard(s),
+        ],
+      ),
+    );
+  }
+
+  Widget _summary(int total, int up, int checked) {
+    final down = checked - up;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: C.border),
+        gradient: LinearGradient(colors: [C.green.withValues(alpha: 0.12), C.panel], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      ),
+      child: Row(children: [
+        _stat('$total', 'sites and portals', C.text),
+        _stat('$up', 'answering', C.greenBright),
+        _stat('$down', down == 1 ? 'down' : 'down', down > 0 ? C.red : C.text3),
+      ]),
+    );
+  }
+
+  Widget _stat(String n, String label, Color c) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: double.tryParse(n) ?? 0),
+            duration: const Duration(milliseconds: 700),
+            builder: (_, v, _) => Text('${v.round()}', style: T.headline.copyWith(fontSize: 24, fontWeight: FontWeight.w800, color: c)),
+          ),
+          Text(label, style: T.tiny.copyWith(color: C.text3)),
+        ]),
+      );
+
+  Widget _siteCard(VelaSite s) {
+    final checks = _checks[s.host] ?? const <SiteCheck>[];
+    final last = checks.isEmpty ? null : checks.last;
+    final stateColor = last == null ? C.text3 : last.up ? C.greenBright : last.status == 0 ? C.red : C.amber;
+    final stateText = last == null ? 'checking' : last.up ? '${last.status} · ${last.ms} ms' : last.status == 0 ? 'no answer' : '${last.status}';
+    final traffic = _traffic[s.host];
+    return Container(
+      key: Key('qvela-site-${s.host}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 9, height: 9, decoration: BoxDecoration(color: stateColor, shape: BoxShape.circle)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.name, style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w700)),
+              Text(s.host, style: T.tiny.copyWith(color: C.text3)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: (s.isPortal ? C.cyan : C.greenBright).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(s.kind.toUpperCase(),
+                style: T.label.copyWith(fontSize: 8.5, color: s.isPortal ? C.cyan : C.greenBright, letterSpacing: 0.8)),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (a) {
+              if (a == 'open') launchUrl(Uri.https(s.host, '/'), mode: LaunchMode.externalApplication);
+              if (a == 'edit') _editPages(s);
+              if (a == 'check') _probeOne(s);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'open', child: Text('Open the site')),
+              PopupMenuItem(value: 'edit', child: Text('Edit pages')),
+              PopupMenuItem(value: 'check', child: Text('Check now')),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('STATE', style: T.label.copyWith(fontSize: 8.5, color: C.text3)),
+              const SizedBox(height: 2),
+              Text(stateText, style: T.small.copyWith(color: stateColor, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+          SizedBox(width: 110, height: 26, child: CustomPaint(painter: _Spark([for (final c in checks) c.up ? c.ms.toDouble() : -1], C.greenBright))),
+          const SizedBox(width: 14),
+          SizedBox(
+            width: 90,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('TRAFFIC', style: T.label.copyWith(fontSize: 8.5, color: C.text3)),
+              const SizedBox(height: 2),
+              traffic == null
+                  ? Text('not yet', style: T.small.copyWith(color: C.text3))
+                  : Text('${traffic.fold<int>(0, (a, b) => a + b)} visits', style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _probeOne(VelaSite s) async {
+    final r = await _c.probe(s.host);
+    if (!mounted) return;
+    setState(() => _checks.putIfAbsent(s.host, () => []).add(r));
+    toast(context, r.up ? '${s.host} answered ${r.status} in ${r.ms} ms' : '${s.host}: ${r.status == 0 ? 'no answer' : r.status}');
+  }
+
+  Future<void> _editPages(VelaSite s) async {
+    final pages = await _c.pages(s);
+    if (!mounted) return;
+    await showCenteredCard<void>(
+      context: context,
+      builder: (ctx) => _PagesCard(site: s, pages: pages, client: _c),
+    );
+  }
+}
+
+class _PagesCard extends StatefulWidget {
+  const _PagesCard({required this.site, required this.pages, required this.client});
+  final VelaSite site;
+  final List<Map<String, dynamic>>? pages;
+  final VelaClient client;
+  @override
+  State<_PagesCard> createState() => _PagesCardState();
+}
+
+class _PagesCardState extends State<_PagesCard> {
+  Map<String, dynamic>? _open;
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = widget.pages;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          if (_open != null)
+            IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => setState(() => _open = null)),
+          Expanded(child: Text(_open == null ? 'Pages · ${widget.site.name}' : 'Edit ${_open!['slug'] ?? ''}', style: T.title)),
+          IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+        ]),
+        const SizedBox(height: 8),
+        if (pages == null)
+          Text(
+            widget.site.id == null
+                ? '${widget.site.host} is not in your vela tenant yet. Once it is, its pages are edited here.'
+                : 'vela did not let the app read this site\'s pages yet; editing opens once vela checks QAce ID tokens.',
+            style: T.body2.copyWith(color: C.text3),
+          )
+        else if (_open == null)
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final p in pages)
+                ListTile(
+                  title: Text('${p['title'] ?? p['slug'] ?? 'Untitled'}'),
+                  subtitle: Text('/${p['slug'] ?? ''}', style: T.tiny),
+                  trailing: const Icon(Icons.edit_rounded, size: 18),
+                  onTap: () => setState(() {
+                    _open = p;
+                    _title.text = '${p['title'] ?? ''}';
+                    _body.text = '${p['body'] ?? p['content'] ?? ''}';
+                  }),
+                ),
+            ]),
+          )
+        else ...[
+          TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
+          const SizedBox(height: 8),
+          Flexible(
+            child: TextField(
+              controller: _body,
+              maxLines: 12,
+              minLines: 6,
+              decoration: const InputDecoration(labelText: 'Content', alignLabelWithHint: true, border: OutlineInputBorder()),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: _saving
+                ? null
+                : () async {
+                    setState(() => _saving = true);
+                    final ok = await widget.client.savePage(widget.site, {..._open!, 'title': _title.text, 'body': _body.text});
+                    if (!context.mounted) return;
+                    setState(() => _saving = false);
+                    toast(context, ok ? 'Published to ${widget.site.host}' : 'vela did not take the change', error: !ok);
+                    if (ok) Navigator.pop(context);
+                  },
+            child: Text(_saving ? 'Publishing…' : 'Publish'),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// A small line of response times; a failed check is a red tick at the bottom.
+class _Spark extends CustomPainter {
+  _Spark(this.values, this.color);
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final ok = values.where((v) => v >= 0);
+    final maxV = ok.isEmpty ? 1.0 : ok.reduce((a, b) => a > b ? a : b);
+    final dx = size.width / (values.length - 1);
+    final path = Path();
+    var started = false;
+    for (var i = 0; i < values.length; i++) {
+      final v = values[i];
+      final x = i * dx;
+      if (v < 0) {
+        canvas.drawLine(Offset(x, size.height - 4), Offset(x, size.height), Paint()..color = C.red..strokeWidth = 2);
+        continue;
+      }
+      final y = size.height - 2 - (v / maxV) * (size.height - 4);
+      if (!started) {
+        path.moveTo(x, y);
+        started = true;
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(path, Paint()
+      ..color = color
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(covariant _Spark o) => o.values != values;
+}

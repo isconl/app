@@ -186,3 +186,25 @@ const keyDateKindColors = <String, Color>{
   'deadline': C.amber,
 };
 Color keyDateColor(String kind) => keyDateKindColors[kind.toLowerCase()] ?? C.text3;
+
+
+/// BI26112918: the next round milestone of days since a date began, when it is near: "1,000 days in 11 days" (or
+/// "1,000 days today"). Counts from the original date (a birthday counts days alive), so a recurring date and a one-off
+/// both have one. Null when the next milestone is more than [within] days away or the date is still to come.
+String? keyDateMilestone(KeyDate k, DateTime today, {int within = 45}) {
+  final t = DateTime(today.year, today.month, today.day);
+  final o = DateTime(k.origin.year, k.origin.month, k.origin.day);
+  final elapsed = DateTime.utc(t.year, t.month, t.day).difference(DateTime.utc(o.year, o.month, o.day)).inDays;
+  if (elapsed < 0 || (!k.yearKnown && k.recurs)) return null;
+  int next(int e) {
+    for (final m in const [100, 200, 300, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) {
+      if (m >= e) return m;
+    }
+    return ((e + 999) ~/ 1000) * 1000;
+  }
+  final m = next(elapsed);
+  final left = m - elapsed;
+  if (left > within) return null;
+  final ms = m.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  return left == 0 ? '$ms days today' : '$ms days in $left ${left == 1 ? 'day' : 'days'}';
+}

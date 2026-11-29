@@ -7,6 +7,7 @@ import '../../util/equicycle_grid.dart';
 import '../../util/key_dates.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../../services/weather.dart';
 
 /// Calendar > Equicycle on the phone (BI26100135): a cycle as 4 rows of 7 (D01 always a Sunday), sprint A and B shaded, today
 /// lit, the Gregorian date small in every cell; a season band; the Stillweek as its own band in a long year; sun events on their
@@ -49,6 +50,26 @@ Color eqMarkColor(String kind) => switch (kind) {
       _ => C.text2,
     };
 
+/// BI26112919: a small coloured icon per kind of thing on a day, in place of the dots.
+IconData eqMarkIcon(String kind) => switch (kind) {
+      'event' => Icons.event_rounded,
+      'event-microsoft' => Icons.groups_rounded,
+      'rains' => Icons.water_drop_rounded,
+      'solstice' => Icons.wb_sunny_rounded,
+      'equinox' => Icons.contrast_rounded,
+      'new-moon' => Icons.brightness_3_rounded,
+      'full-moon' => Icons.circle,
+      'kd:birthday' => Icons.cake_rounded,
+      'kd:anniversary' => Icons.favorite_rounded,
+      'kd:deadline' => Icons.flag_rounded,
+      _ when kind.startsWith('kd:') => Icons.star_rounded,
+      _ => Icons.circle,
+    };
+
+/// Sprint A and B, told apart by a slim marker beside their rows instead of shading every cell.
+const eqSprintA = Color(0xFF3FB950);
+const eqSprintB = Color(0xFF58A6FF);
+
 class _EquicycleGridViewState extends State<EquicycleGridView> {
   int? _year;
   int _page = 1;
@@ -62,11 +83,13 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
   void initState() {
     super.initState();
     _store.addListener(_changed);
+    WeatherService.instance.addListener(_changed);
   }
 
   @override
   void dispose() {
     _store.removeListener(_changed);
+    WeatherService.instance.removeListener(_changed);
     super.dispose();
   }
 
@@ -177,12 +200,13 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
 
   Widget _legend() {
     Widget item(Widget leading, String label) => Row(mainAxisSize: MainAxisSize.min, children: [leading, const SizedBox(width: 4), Text(label, style: T.tiny.copyWith(color: C.text3))]);
-    Widget swatch(Color c) => Container(width: 10, height: 10, decoration: BoxDecoration(color: c, border: Border.all(color: C.border), borderRadius: BorderRadius.circular(2)));
-    Widget dot(String kind) => StatusDot(eqMarkColor(kind), size: 6);
-    return Wrap(spacing: 12, runSpacing: 2, children: [
-      item(swatch(C.surface), 'sprint A'),
-      item(swatch(C.border.withValues(alpha: 0.5)), 'sprint B'),
+    Widget bar(Color c) => Container(width: 3, height: 11, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)));
+    Widget dot(String kind) => Icon(eqMarkIcon(kind), size: 11, color: eqMarkColor(kind));
+    return Wrap(spacing: 12, runSpacing: 4, children: [
+      item(bar(eqSprintA), 'sprint A'),
+      item(bar(eqSprintB), 'sprint B'),
       item(dot('event'), 'event'),
+      item(const Icon(Icons.wb_cloudy_rounded, size: 11, color: Color(0xFFE3B341)), 'weather'),
       if (_rains) item(dot('rains'), 'rains'),
       item(dot('solstice'), 'solstice'),
       item(dot('equinox'), 'equinox'),
@@ -191,6 +215,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
   }
 
   Widget _weekdays() => Row(children: [
+        const SizedBox(width: 12),
         for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
       ]);
 
@@ -208,29 +233,52 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     final cycle = stillweek ? null : grid.cycles[page - 1];
     final days = stillweek ? grid.stillweek! : cycle!.days;
     final season = cycle?.season ?? 'sw';
-    final title = stillweek ? 'Stillweek' : 'C${cycle!.cycle.toString().padLeft(2, '0')} · ${cycle.theme}';
-    final sub = stillweek
-        ? 'belongs to no cycle: rest and review'
-        : '${grid.seasonNames[season] ?? ''} · ${_short(cycle!.start)} to ${_short(cycle.end)}';
+    final title = stillweek ? 'Stillweek' : 'C${cycle!.cycle.toString().padLeft(2, '0')}';
     final rows = <Widget>[];
+    String? lastSprint;
     for (var w = 0; w * 7 < days.length; w++) {
-      rows.add(Row(children: [
-        for (final c in days.skip(w * 7).take(7)) Expanded(child: _cell(c, grid, todayKey, small)),
-      ]));
+      final week = days.skip(w * 7).take(7).toList();
+      final sprint = week.first.sprint;
+      final firstOfSprint = sprint != lastSprint;
+      lastSprint = sprint;
+      final sc = sprint == 'B' ? eqSprintB : sprint == 'A' ? eqSprintA : C.border;
+      rows.add(IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // BI26112919: the sprint is a slim coloured marker at the row's side, lettered on its first row only.
+          SizedBox(
+            key: Key('eq-sprint-${week.first.date}'),
+            width: small ? 6 : 12,
+            child: Column(children: [
+              if (firstOfSprint && !small && sprint.isNotEmpty)
+                Text(sprint, style: T.tiny.copyWith(fontSize: 8, color: sc, fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Center(
+                  child: Container(
+                    width: 2.5,
+                    margin: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(color: sc.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          for (final c in week) Expanded(child: _cell(c, grid, todayKey, small)),
+        ]),
+      ));
     }
     return Container(
       key: Key(stillweek ? 'eq-band-sw' : 'eq-band-c${cycle!.cycle}'),
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(8)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(color: _seasonTint(season), borderRadius: const BorderRadius.vertical(top: Radius.circular(7))),
-          child: Row(children: [
-            Text(title, style: T.w600(T.small)),
-            if (!small) ...[const Spacer(), Flexible(child: Text(sub, style: T.tiny.copyWith(color: C.text3), overflow: TextOverflow.ellipsis))],
-          ]),
-        ),
+        // BI26112916 (Sconl, 29 Nov 2026): the cycle view is the date grid alone; the title row (C06 · theme · season)
+        // only labels each block in the year view, where there are thirteen of them.
+        if (small)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: _seasonTint(season), borderRadius: const BorderRadius.vertical(top: Radius.circular(7))),
+            child: Text(title, style: T.w600(T.tiny)),
+          ),
         Padding(padding: const EdgeInsets.all(3), child: Column(children: rows)),
       ]),
     );
@@ -242,6 +290,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     final items = widget.byDay[c.date] ?? const [];
     final past = c.date.compareTo(todayKey) < 0;
     final date = DateTime.parse(c.date);
+    final weather = WeatherService.instance.dayOf(c.date);
     final dots = <String>{
       if (items.any((e) => fmt.s(e['source']) != 'microsoft' && fmt.s(e['source']) != 'keydate')) 'event',
       // BI26111595: a key date wears its kind's colour (birthday violet, deadline amber, ...).
@@ -257,7 +306,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
         margin: const EdgeInsets.all(1.5),
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
         decoration: BoxDecoration(
-          color: isSel ? C.greenBg : isToday ? C.greenBg : (c.sprint == 'B' ? C.border.withValues(alpha: 0.35) : C.surface),
+          color: isSel || isToday ? C.greenBg : C.surface,
           // A radius needs a uniform border, so the rains are a bar inside the cell, not a thicker bottom edge.
           border: Border.all(color: isToday || isSel ? C.green : C.border),
           borderRadius: BorderRadius.circular(5),
@@ -267,14 +316,26 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(c.day.toString().padLeft(2, '0'), style: T.w600(small ? T.tiny : T.small).copyWith(color: isToday ? C.greenBright : C.text2)),
             Text(small ? '${date.day}' : '${date.day} ${_months[date.month - 1]}', style: T.monoSmall.copyWith(color: C.text3, fontSize: small ? 7 : 8)),
-            // BI26111593: one row of coloured dots under the date, one per kind of thing on the day (events, the rains, a
-            // solstice or equinox, the moon). Tapping the day lists each of them with the day's events.
+            // BI26112919: small coloured icons under the date, one per kind of thing on the day (events, key dates, the
+            // weather, the rains, a solstice or equinox, the moon). Tapping the day lists each with the day's events.
             SizedBox(
               key: Key('eq-dots-${c.date}'),
-              height: small ? 5 : 7,
-              child: Row(children: [
-                for (final k in dots) Padding(padding: const EdgeInsets.only(right: 2), child: StatusDot(eqMarkColor(k), size: small ? 4 : 5)),
-              ]),
+              height: small ? 6 : 11,
+              child: small
+                  ? Row(children: [
+                      for (final k in dots) Padding(padding: const EdgeInsets.only(right: 1.5), child: StatusDot(eqMarkColor(k), size: 4)),
+                    ])
+                  : Row(children: [
+                      if (weather != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 1.5),
+                          child: Icon(weatherLook(weather.code).icon, size: 10, color: weatherLook(weather.code).color),
+                        ),
+                      for (final k in dots.take(weather == null ? 4 : 3))
+                        Padding(padding: const EdgeInsets.only(right: 1.5), child: Icon(eqMarkIcon(k), size: 9.5, color: eqMarkColor(k))),
+                      if (dots.length > (weather == null ? 4 : 3))
+                        Text('+', style: T.tiny.copyWith(fontSize: 8, color: C.text3)),
+                    ]),
             ),
           ]),
         ),

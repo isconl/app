@@ -14,7 +14,11 @@ import '../widgets/plan_actions.dart';
 
 /// Goals by horizon, with their linked tasks.
 class PlanningView extends StatefulWidget {
-  const PlanningView({super.key});
+  const PlanningView({super.key, this.embedded = false});
+
+  /// BI26112922 (Sconl, 29 Nov 2026: "fold compass into isignal"): drawn inside iSignal's rail, Compass is one
+  /// scrolling page with a Now / Next / Later switch instead of a rail of its own.
+  final bool embedded;
 
   @override
   State<PlanningView> createState() => _PlanningViewState();
@@ -95,8 +99,52 @@ class _PlanningViewState extends State<PlanningView> {
     );
   }
 
+  int _horizon = 0;
+
+  Widget _nowBody(BuildContext context, List<Map<String, dynamic>> plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const CompassFocus(),
+        const SizedBox(height: 12),
+        const CycleGaugeCard(),
+        const AdherenceCard(),
+        const CompassReviews(),
+        _goals(context, plans, 0),
+      ]);
+
+  Widget _nextBody(BuildContext context, List<Map<String, dynamic>> plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (plans.isEmpty)
+          const EmptyState('No plans yet', 'Set a goal per horizon - cycle, sprint, year - and the agent helps distill it into tasks.', icon: Icons.flag_rounded)
+        else ...[const StrategyRead(), const SizedBox(height: 8)],
+        _goals(context, plans, 1),
+      ]);
+
+  Widget _embedded(BuildContext context) => Stack(children: [
+        _tab(
+          context,
+          (plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: SegmentedButton<int>(
+                key: const Key('compass-horizon'),
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: [for (var i = 0; i < compassTabs.length; i++) ButtonSegment(value: i, label: Text(compassTabs[i]))],
+                selected: {_horizon},
+                onSelectionChanged: (v) => setState(() => _horizon = v.first),
+              ),
+            ),
+            const SizedBox(height: 12),
+            switch (_horizon) {
+              0 => _nowBody(context, plans),
+              1 => _nextBody(context, plans),
+              _ => _goals(context, plans, 2, empty: 'Five-year and decade goals appear here.'),
+            },
+          ]),
+        ),
+        ViewFab(tooltip: 'Add a plan', icon: Icons.add_rounded, onPressed: () => _addSheet(context)),
+      ]);
+
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) return _embedded(context);
     return Stack(
       children: [
         SpaceView(
