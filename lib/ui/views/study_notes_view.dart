@@ -158,176 +158,220 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     return t.toIso8601String().substring(0, 10);
   }
 
-  Widget _chip(bool synced) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: synced ? C.greenBg : C.amberBg,
-          borderRadius: BorderRadius.circular(20),
+  // BI26112908: the view was clunky (a boxed summary, two big buttons, a pill on every note, outlined buttons on
+  // open). Now: one quiet header line with icon actions, a search, notes grouped by course, and light cards with a
+  // sync dot and small icon actions.
+  String _query = '';
+
+  static String _courseLabel(String slug) {
+    final words = slug.split(RegExp(r'[-_]+')).where((w) => w.isNotEmpty).toList();
+    return words.map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
+  }
+
+  Widget _dot(bool synced) => Tooltip(
+        message: synced ? 'Synced' : 'On this phone, waiting to sync',
+        child: Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: synced ? C.green : C.amber, shape: BoxShape.circle),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(synced ? Icons.cloud_done_rounded : Icons.phone_android_rounded,
-              size: 12, color: synced ? C.green : C.amber),
-          const SizedBox(width: 4),
-          Text(synced ? 'Synced' : 'On phone',
-              style: T.tiny.copyWith(color: synced ? C.green : C.amber)),
-        ]),
       );
+
+  Widget _act(IconData icon, String tip, VoidCallback? onTap, {Key? key}) => IconButton(
+        key: key,
+        tooltip: tip,
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(icon, size: 18, color: onTap == null ? C.text3 : C.text2),
+      );
+
+  bool _matches(String title, String text, String course) {
+    if (_query.isEmpty) return true;
+    final q = _query.toLowerCase();
+    return title.toLowerCase().contains(q) || text.toLowerCase().contains(q) || course.toLowerCase().contains(q);
+  }
 
   Widget _card(LessonNote n) {
     final key = '${n.course}/${n.file}';
     final open = _expanded == key;
     final title = (_titles[key] ?? '').isNotEmpty ? _titles[key]! : n.displayTitle;
-    return Card(
+    final text = readableNoteText(n.text).trim();
+    return Padding(
       key: Key('note-$key'),
-      color: C.panel,
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Sz.rMd),
-        side: const BorderSide(color: C.border),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Sz.rMd),
-        onTap: () => setState(() => _expanded = open ? null : key),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: open ? C.surface : C.panel,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _expanded = open ? null : key),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: open ? C.borderMid : C.border),
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
                   child: Text(title,
-                      style: T.body.copyWith(
-                          color: C.text, fontWeight: FontWeight.w600),
-                      maxLines: 2,
+                      style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 8),
-                _chip(n.sync == NoteSync.synced),
+                Text(_ago(n.updatedAt), style: T.tiny.copyWith(color: C.text3)),
+                const SizedBox(width: 8),
+                _dot(n.sync == NoteSync.synced),
+                const SizedBox(width: 6),
               ]),
-              const SizedBox(height: 2),
-              Text('${n.course} · ${_ago(n.updatedAt)}',
-                  style: T.tiny.copyWith(color: C.text3)),
-              const SizedBox(height: 8),
-              Text(readableNoteText(n.text).trim(),
-                  maxLines: open ? null : 3,
-                  overflow: open ? null : TextOverflow.ellipsis,
-                  style: T.body2.copyWith(color: C.text2, height: 1.55)),
-              if (open) ...[
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _edit(n.course, n.file, title),
-                    icon: const Icon(Icons.edit_rounded, size: 16),
-                    label: const Text('Edit'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _toInbox('Study note: $title',
-                        '${readableNoteText(n.text).trim()}\n\n(${n.course}/${n.file})'),
-                    icon: const Icon(Icons.move_to_inbox_rounded, size: 16),
-                    label: const Text('To inbox'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: readableNoteText(n.text)));
-                      if (mounted) toast(context, 'Note copied');
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const Text('Copy'),
-                  ),
-                ]),
-              ],
-            ],
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(text.isEmpty ? 'Empty note' : text,
+                    maxLines: open ? null : 2,
+                    overflow: open ? null : TextOverflow.ellipsis,
+                    style: T.body2.copyWith(color: text.isEmpty ? C.text3 : C.text2, height: 1.5)),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 160),
+                child: open
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          _act(Icons.edit_rounded, 'Edit', () => _edit(n.course, n.file, title)),
+                          _act(Icons.move_to_inbox_rounded, 'To inbox',
+                              () => _toInbox('Study note: $title', '$text\n\n(${n.course}/${n.file})')),
+                          _act(Icons.copy_rounded, 'Copy', () async {
+                            await Clipboard.setData(ClipboardData(text: text));
+                            if (mounted) toast(context, 'Note copied');
+                          }),
+                        ]),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ]),
           ),
         ),
       ),
     );
   }
 
+  Widget _group(String label, int count) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+        child: Row(children: [
+          Expanded(
+            child: Text(label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: T.label.copyWith(color: C.text3, letterSpacing: 0.8)),
+          ),
+          Text('$count', style: T.tiny.copyWith(color: C.text3)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).lessonNotes;
     if (!_loaded) return const Center(child: MiniSpinner(size: 20));
+    final shown = [
+      for (final n in _local)
+        if (_matches(_titles['${n.course}/${n.file}'] ?? n.displayTitle, readableNoteText(n.text), n.course)) n
+    ];
+    final byCourse = <String, List<LessonNote>>{};
+    for (final n in shown) {
+      byCourse.putIfAbsent(n.course, () => []).add(n);
+    }
+    final elsewhere = [for (final e in _elsewhere) if (_matches(e.title, e.preview, e.courseTitle)) e];
     return RefreshIndicator(
       onRefresh: _syncNow,
       color: C.green,
       backgroundColor: C.surface,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           ListenableBuilder(
             listenable: repo,
-            builder: (context, _) => Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: C.surface,
-                borderRadius: BorderRadius.circular(Sz.rMd),
-                border: Border.all(color: C.border),
+            builder: (context, _) => Row(children: [
+              _dot(repo.waiting == 0),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  key: const Key('notes-summary'),
+                  '${_local.length} ${_local.length == 1 ? 'note' : 'notes'} on this phone'
+                  '${repo.waiting == 0 ? ', all synced' : ', ${repo.waiting} waiting to sync'}',
+                  style: T.small.copyWith(color: C.text2),
+                ),
               ),
-              child: Row(children: [
-                Icon(
-                    repo.waiting == 0
-                        ? Icons.cloud_done_rounded
-                        : Icons.cloud_upload_outlined,
-                    color: repo.waiting == 0 ? C.green : C.amber),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    key: const Key('notes-summary'),
-                    '${_local.length} ${_local.length == 1 ? 'note' : 'notes'} on this phone'
-                    '${repo.waiting == 0 ? ', all synced' : ', ${repo.waiting} waiting to sync'}',
-                    style: T.body2.copyWith(color: C.text2),
+              if (_busy)
+                const Padding(padding: EdgeInsets.all(10), child: MiniSpinner())
+              else
+                _act(Icons.sync_rounded, 'Sync now', _syncNow),
+              _act(Icons.copy_all_rounded, 'Copy all as markdown', _local.isEmpty ? null : _copyAll),
+              _act(Icons.move_to_inbox_rounded, 'All to inbox', _local.isEmpty ? null : _sendAll,
+                  key: const Key('notes-send-all')),
+            ]),
+          ),
+          if (_local.length + _elsewhere.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 2),
+              child: TextField(
+                key: const Key('notes-search'),
+                onChanged: (v) => setState(() => _query = v.trim()),
+                style: T.body2,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search notes',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  filled: true,
+                  fillColor: C.panel,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.border)),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.border)),
+                ),
+              ),
+            ),
+          if (_local.isEmpty && _elsewhere.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 24),
+              child: EmptyState(
+                'No notes yet',
+                'Open a module and tap the note button. Notes save as you type.',
+                icon: Icons.edit_note_rounded,
+              ),
+            ),
+          if (_query.isNotEmpty && shown.isEmpty && elsewhere.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: Text('No note matches "$_query".', style: T.body2.copyWith(color: C.text3)),
+            ),
+          for (final e in byCourse.entries) ...[
+            _group(_courseLabel(e.key), e.value.length),
+            for (final n in e.value) _card(n),
+          ],
+          if (elsewhere.isNotEmpty) ...[
+            _group('Written elsewhere', elsewhere.length),
+            for (final s in elsewhere)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: C.panel,
+                  borderRadius: BorderRadius.circular(14),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+                    title: Text(s.title.isEmpty ? s.file : s.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600)),
+                    subtitle: Text('${s.courseTitle} · ${s.preview}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: C.text3),
+                    onTap: () => _edit(s.course, s.file, s.title),
                   ),
                 ),
-                if (repo.waiting > 0)
-                  TextButton(
-                    onPressed: _busy ? null : _syncNow,
-                    child: _busy ? const MiniSpinner() : const Text('Sync now'),
-                  ),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _local.isEmpty ? null : _copyAll,
-                icon: const Icon(Icons.copy_all_rounded, size: 16),
-                label: const Text('Copy all'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('notes-send-all'),
-                onPressed: _local.isEmpty ? null : _sendAll,
-                icon: const Icon(Icons.move_to_inbox_rounded, size: 16),
-                label: const Text('All to inbox'),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          if (_local.isEmpty && _elsewhere.isEmpty)
-            const EmptyState(
-              'No notes yet',
-              'Open a module and tap the note button. Notes save as you type.',
-              icon: Icons.edit_note_rounded,
-            ),
-          for (final n in _local) _card(n),
-          if (_elsewhere.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('WRITTEN ELSEWHERE', style: T.label.copyWith(color: C.text3)),
-            const SizedBox(height: 8),
-            for (final s in _elsewhere)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(s.title.isEmpty ? s.file : s.title,
-                    style: T.body.copyWith(color: C.text)),
-                subtitle: Text('${s.courseTitle} · ${s.preview}',
-                    maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: T.tiny.copyWith(color: C.text3)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _edit(s.course, s.file, s.title),
               ),
           ],
         ],

@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
+import '../../data/hold_offline.dart';
 
 /// BH26101801: hold as the file manager of the Systems space. The shared search entry sits above exactly three tabs:
 /// Browse (the hold tree), Recent (what was opened, added or changed, and the uploads in flight) and Device (the
@@ -44,7 +45,8 @@ class _HoldSpaceState extends State<HoldSpace> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_api != null) return;
-    _api = widget.api ?? HttpHoldApi(AppScope.of(context).api);
+    // BI26112904: whole-file reads go through the phone's private copy (hold_offline.dart).
+    _api = widget.api ?? OfflineHoldApi(HttpHoldApi(AppScope.of(context).api), HoldOfflineStore.instance);
     _queue = widget.queue ?? UploadQueue(_api!, DbUploadStore(AppScope.of(context).db));
     if (widget.queue == null) _queue!.restore();
     _queue!.addListener(_onQueue);
@@ -335,7 +337,26 @@ Future<void> _entryActions(BuildContext context, HoldApi api, UploadQueue queue,
           }
         }, key: const Key('act-share')),
         if (!e.isFolder)
-          tile(Icons.download_rounded, 'Download to device', () async {
+          tile(
+              api is OfflineHoldApi && HoldOfflineStore.instance.isPinnedSync(e.path)
+                  ? Icons.offline_pin_rounded
+                  : Icons.download_for_offline_rounded,
+              api is OfflineHoldApi && HoldOfflineStore.instance.isPinnedSync(e.path) ? 'Stop keeping on phone' : 'Keep on phone', () async {
+            if (api is! OfflineHoldApi) return;
+            try {
+              if (HoldOfflineStore.instance.isPinnedSync(e.path)) {
+                await HoldOfflineStore.instance.setPinned(e.path, false);
+                if (context.mounted) _toast(context, '${e.name} can be cleared from the phone when space is needed.');
+              } else {
+                await api.keepOnPhone(e);
+                if (context.mounted) _toast(context, '${e.name} is kept on the phone, inside the app.');
+              }
+            } on HoldException catch (x) {
+              if (context.mounted) _toast(context, x.message);
+            }
+          }, key: const Key('act-keep')),
+        if (!e.isFolder)
+          tile(Icons.download_rounded, 'Save a copy to the device', () async {
             try {
               final b = await api.read(e.path);
               final ok = await picker.save(e.name, b);
@@ -890,7 +911,7 @@ class _DeviceTabState extends State<_DeviceTab> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('This device', style: T.w600(T.body2)),
           const SizedBox(height: 4),
-          Text('Choose files from the device\'s own storage and copy them into hold, or save a hold file back to the device. Nothing leaves hold without you choosing it.', style: T.small.copyWith(color: C.text3)),
+          Text('hold files you open are kept inside the app, apart from the device\'s own storage, so they open again with no signal. Copy files from the device into hold here, or save a copy of a hold file out to the device; nothing leaves the app without you choosing it.', style: T.small.copyWith(color: C.text3)),
         ]),
       ),
       const SizedBox(height: 12),
@@ -909,6 +930,8 @@ class _DeviceTabState extends State<_DeviceTab> {
       ),
       const SizedBox(height: 12),
       OutlinedButton.icon(key: const Key('device-download'), icon: const Icon(Icons.download_rounded), label: const Text('Save a hold file to this device'), onPressed: _fromHold),
+      const SizedBox(height: 12),
+      _KeptOnPhone(store: HoldOfflineStore.instance, api: widget.api),
     ]);
   }
 }
@@ -1768,6 +1791,81 @@ class _FreeUpSpaceSheetState extends State<_FreeUpSpaceSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// BI26112904: what the app keeps on this phone, inside its own storage.
+class _KeptOnPhone extends StatefulWidget {
+  const _KeptOnPhone({required this.store, required this.api});
+  final HoldOfflineStore store;
+  final HoldApi api;
+  @override
+  State<_KeptOnPhone> createState() => _KeptOnPhoneState();
+}
+
+class _KeptOnPhoneState extends State<_KeptOnPhone> {
+  List<HoldKept>? _kept;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final k = await widget.store.kept();
+    if (mounted) setState(() => _kept = k);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kept = _kept;
+    final total = kept?.fold<int>(0, (a, e) => a + e.bytes) ?? 0;
+    final pinned = kept?.where((e) => e.pinned).length ?? 0;
+    return Panel(
+      key: const Key('hold-kept'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('On this phone', style: T.w600(T.body2))),
+          if (kept != null && kept.any((e) => !e.pinned))
+            TextButton(
+              key: const Key('kept-clear'),
+              onPressed: () => widget.store.clearUnpinned(),
+              child: const Text('Clear the rest'),
+            ),
+        ]),
+        Text(
+          kept == null
+              ? 'Reading...'
+              : kept.isEmpty
+                  ? 'Nothing yet. Files you open are kept here; "Keep on phone" on a file keeps it for good.'
+                  : '${fmt.plural(kept.length, "file")}, ${fmt.bytesLabel(total)}, $pinned kept for good',
+          style: T.small.copyWith(color: C.text3),
+        ),
+        for (final e in (kept ?? const <HoldKept>[]).take(40))
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(e.pinned ? Icons.offline_pin_rounded : Icons.history_rounded, size: 18, color: e.pinned ? C.green : C.text3),
+            title: Text(e.path.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${fmt.bytesLabel(e.bytes)} · ${e.path}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny),
+            trailing: IconButton(
+              tooltip: e.pinned ? 'Stop keeping' : 'Keep for good',
+              icon: Icon(e.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 18),
+              onPressed: () => widget.store.setPinned(e.path, !e.pinned),
+            ),
+            onLongPress: () => widget.store.remove(e.path),
+          ),
+      ]),
     );
   }
 }
