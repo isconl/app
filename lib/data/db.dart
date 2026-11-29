@@ -70,7 +70,7 @@ class AppDb {
       // was first written (created_at). A note with updated_at > synced_at, or no
       // synced_at at all, is still to be sent, so notes written before v8 are all
       // pushed once on the first sync after the update.
-      version: 9,
+      version: 10,
       onCreate: (db, _) async {
         await db.execute('''
           CREATE TABLE snapshots (
@@ -148,6 +148,7 @@ class AppDb {
           )''');
         await ensureVaultMirrorTables(db);
         await CdmCache.createTables(db);
+        await ensureActivityColumns(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await ensureVaultMirrorTables(db);
@@ -216,6 +217,7 @@ class AppDb {
             )''');
         }
         if (oldVersion < 9) await ensureLessonNoteColumns(db);
+        if (oldVersion < 10) await ensureActivityColumns(db);
       },
     );
     return AppDb._(db);
@@ -622,6 +624,22 @@ class AppDb {
     }
   }
 
+  /// BI26112913: what a reading or listening session needs for the learning analytics.
+  static Future<void> ensureActivityColumns(DatabaseExecutor db) async {
+    for (final col in const [
+      'active_ms INTEGER NOT NULL DEFAULT 0',
+      'course TEXT',
+      'title TEXT',
+      'kind TEXT',
+      'words INTEGER',
+      'scrolls INTEGER NOT NULL DEFAULT 0',
+    ]) {
+      try {
+        await db.execute('ALTER TABLE study_sessions ADD COLUMN $col');
+      } catch (_) {}
+    }
+  }
+
   Future<void>? _noteCols;
   Future<void> _notesReady() => _noteCols ??= ensureLessonNoteColumns(_db);
 
@@ -787,6 +805,14 @@ class AppDb {
   Future<int> insertStudySession(Map<String, dynamic> row) => _db.insert('study_sessions', row);
   Future<List<Map<String, dynamic>>> getStudySessions({int limit = 100}) =>
       _db.query('study_sessions', orderBy: 'id DESC', limit: limit);
+
+  /// BI26112913: a running session is written every half minute, so the dashboard is current while reading.
+  Future<int> updateStudySession(int id, Map<String, dynamic> row) =>
+      _db.update('study_sessions', row, where: 'id = ?', whereArgs: [id]);
+
+  /// Every session since [sinceMs], oldest first.
+  Future<List<Map<String, dynamic>>> studySessionsSince(int sinceMs) =>
+      _db.query('study_sessions', where: 'started_at >= ?', whereArgs: [sinceMs], orderBy: 'started_at ASC');
   Future<int> getStudySessionCount() async {
     final r = await _db.rawQuery('SELECT COUNT(*) as c FROM study_sessions');
     return (r.first['c'] as num?)?.toInt() ?? 0;

@@ -44,6 +44,9 @@ import '../widgets/standard_tag.dart';
 import '../../services/course_standard.dart';
 import '../../util/module_standard.dart';
 import '../widgets/track_admin.dart';
+import '../../study/learning_activity.dart';
+import 'ispark_dashboard.dart';
+import 'study_notes_view.dart' show StudyNotesView;
 import 'learning_export_stub.dart'
     if (dart.library.io) 'learning_export_native.dart' as export_impl;
 
@@ -78,7 +81,9 @@ class _LearningViewState extends State<LearningView> {
   /// BI26101519: Study has three tabs, Map, Campus and Tracks, opening on Campus (what to read now). The
   /// last one chosen is remembered on the device. Each tab scrolls on its own under the fixed tab bar.
   /// BI26101802: the header is the shared SpaceView, the pattern every sub-tab space now wears.
-  static const _tabLabels = ['Map', 'Campus', 'Tracks'];
+  /// BI26112914 (Sconl, 29 Nov 2026): the rail is Overview (the iSpark dashboard), Campus, Tracks, Notes (in Map's
+  /// old place) and Activity (the study activity map and every session).
+  static const _tabLabels = ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity'];
   static const _defaultTab = 1;
 
   @override
@@ -97,7 +102,10 @@ class _LearningViewState extends State<LearningView> {
       searchKey: const Key('study-search-entry'),
       initialTab: _defaultTab,
       onSearch: (ctx) => Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const StudySearchScreen())),
-      tabs: [for (var i = 0; i < _tabLabels.length; i++) SpaceTab(_tabLabels[i], tab(i))],
+      tabs: [
+        for (var i = 0; i < _tabLabels.length; i++)
+          SpaceTab(_tabLabels[i], i == 3 ? const StudyNotesView() : tab(i)),
+      ],
     );
   }
 
@@ -153,9 +161,9 @@ class _LearningViewState extends State<LearningView> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Map tab: the study activity map.
-              if (tab == 0)
-                ContributionsCard(title: 'Study activity', loader: (_) => HubStudyExtrasApi(services.api).studyContributions()),
+              // BI26112914: Overview is the iSpark dashboard; Activity is the year map and every session.
+              if (tab == 0) IsparkDashboard(data: data),
+              if (tab == 4) StudyActivityView(data: data),
               // Campus tab: what to read right now.
               // BI26101604: the on-phone pick, offline, with its reason.
               if (tab == 1) StudyPickCard(
@@ -1725,6 +1733,7 @@ class _LessonScreenState extends State<LessonScreen> {
   bool _canUndo = false;
   Timer? _undoTimer;
   final _scroll = ScrollController();
+  LearningActivity? _activity;
   Timer? _resumeDebounce;
   bool _restoredResume = false;
 
@@ -1806,6 +1815,12 @@ class _LessonScreenState extends State<LessonScreen> {
       }
     });
     _scroll.addListener(_onScroll);
+    // BI26112913: this module's reading session starts now and is counted while he reads.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _activity = LearningActivity.of(AppScope.of(context));
+      _activity!.start(course: widget.course, file: widget.file, title: widget.title);
+    });
     ReaderPrefs.instance.addListener(_onPrefs);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ReaderPrefs.instance.ensureLoaded(AppScope.of(context).db);
@@ -1847,6 +1862,7 @@ class _LessonScreenState extends State<LessonScreen> {
     final maxExtent = _scroll.position.maxScrollExtent;
     final fraction = (maxExtent > 0 ? _scroll.position.pixels / maxExtent : 0.0)
         .clamp(0.0, 1.0);
+    _activity?.interact(fraction: fraction, scrolled: true);
 
     // BI26092613: Scrolling past 10% sets Learning (only if it was opened).
     if (fraction > 0.10 && _status.toLowerCase() == 'opened') {
@@ -2072,6 +2088,7 @@ class _LessonScreenState extends State<LessonScreen> {
 
   @override
   void dispose() {
+    _activity?.end();
     _tutorC?.dispose();
     _resumeDebounce?.cancel();
     _undoTimer?.cancel();
@@ -2159,6 +2176,7 @@ class _LessonScreenState extends State<LessonScreen> {
           widget.file,
           'done',
         );
+        _activity?.markFinished();
         // BI26100145: a finished module enters the 1, 7 and 30 day review schedule.
         SpacedReview.instance.enrol(
             course: widget.course,
@@ -2196,7 +2214,10 @@ class _LessonScreenState extends State<LessonScreen> {
     // With focus mode on, the body runs behind the bar so hiding it never shifts the text.
     final topPad = prefs.focus ? mq.padding.top + kToolbarHeight : 0.0;
 
-    return Scaffold(
+    // BI26112913: any touch on the page counts as reading.
+    return Listener(
+      onPointerDown: (_) => _activity?.interact(),
+      child: Scaffold(
       extendBodyBehindAppBar: prefs.focus,
       // BI26100405: scroll-to-top is the one primary FAB; notes is a secondary above it.
       floatingActionButton: IgnorePointer(
@@ -2298,6 +2319,9 @@ class _LessonScreenState extends State<LessonScreen> {
                 final docId = fmt.s(lessonMap['docId'] ?? lessonMap['doc_id']);
                 final docVersion = fmt.s(lessonMap['docVersion'] ?? lessonMap['doc_version']);
                 _currentContent = content;
+                // BI26112913: the session knows the module's length, for words read.
+                final words = RegExp(r'\S+').allMatches(content).length;
+                if (_activity?.current != null && _activity!.current!.words != words) _activity!.current!.words = words;
                 _maybeRestoreResume();
                 _maybeShowChanges(content);
                 final archetype = moduleArchetype(content, fmt.s(lessonMap['archetype']));
@@ -2444,7 +2468,7 @@ class _LessonScreenState extends State<LessonScreen> {
             ),
         ]),
       ),
-    );
+    ));
   }
 }
 

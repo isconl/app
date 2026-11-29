@@ -24,7 +24,7 @@ const Map<String, List<String>> spaceDestinations = {
   'corporate': ['Overview', 'Entities', 'Work', 'People', 'Activity'],
   'projects-product': ['Overview', 'Building', 'Shipped', 'Platforms', 'Activity'],
   'rhythm': ['Overview', 'Habits', 'Focus', 'Year', 'Activity'],
-  'study': ['Overview', 'Campus', 'Tracks', 'Map', 'Activity'],
+  'study': ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity'],
   'ledger': ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity'],
   'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Activity'],
   'settings': ['Overview', 'General', 'Study and notes', 'Account and sync', 'Activity'],
