@@ -170,8 +170,9 @@ class _ContextRingCardState extends State<ContextRingCard>
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            // BI26112903: the mode dots sit beside the pill, not under it.
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
@@ -190,7 +191,7 @@ class _ContextRingCardState extends State<ContextRingCard>
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(width: 8),
                                 ConsoleModeDots(mode: _mode, color: _mode == ConsoleMode.recorder ? C.red : urgency.primary),
                               ],
                             ),

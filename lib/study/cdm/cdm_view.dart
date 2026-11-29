@@ -19,6 +19,7 @@ import '../../theme.dart';
 import '../../util/markdown.dart';
 import 'cdm_cache.dart';
 import 'cdm_model.dart';
+import '../../ui/widgets/pannable_table.dart';
 
 /// Display label and colour of the twelve v3 callouts (labels as deck prints them).
 class CdmCalloutStyle {
@@ -328,20 +329,17 @@ class CdmView extends StatelessWidget {
               ),
           ],
         );
-    return Container(
+    // BI26112907: the shared pannable table (wrapping columns, visible scroll, full view).
+    return PannableTable(
       margin: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(Sz.rMd)),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          border: const TableBorder(horizontalInside: BorderSide(color: C.border)),
-          children: [
-            if (header.isNotEmpty) row(header, head: true),
-            for (final r in rows) row(r),
-          ],
-        ),
+      build: (columnWidth) => Table(
+        defaultColumnWidth: columnWidth,
+        border: const TableBorder(horizontalInside: BorderSide(color: C.border)),
+        children: [
+          if (header.isNotEmpty) row(header, head: true),
+          for (final r in rows) row(r),
+        ],
       ),
     );
   }

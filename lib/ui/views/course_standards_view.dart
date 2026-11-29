@@ -7,6 +7,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
 import 'learning.dart' show LessonScreen;
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Opens the course standards page as its own screen.
 void openCourseStandards(BuildContext context) {
@@ -114,7 +115,7 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
   }
 
   void _openArchetype(BuildContext context, StandardArchetype a) {
-    showModalBottomSheet<void>(
+    showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,

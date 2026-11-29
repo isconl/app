@@ -244,10 +244,13 @@ class AudioCacheIndex {
 
   /// Records [key] as just played (adding it if new) and returns the keys to delete to stay under the cap. The file
   /// just played is never among them, even when it alone is over the cap.
-  List<String> touch(String key, int bytes) {
+  ///
+  /// BI26112901: keys in [keep] (files in a "Keep on phone" playlist) are never dropped either.
+  List<String> touch(String key, int bytes, {Set<String> keep = const {}}) {
     _entries[key] = (bytes: bytes, played: ++_clock);
     final drop = <String>[];
-    final byAge = _entries.entries.where((e) => e.key != key).toList()..sort((a, b) => a.value.played.compareTo(b.value.played));
+    final byAge = _entries.entries.where((e) => e.key != key && !keep.contains(e.key)).toList()
+      ..sort((a, b) => a.value.played.compareTo(b.value.played));
     var total = totalBytes;
     for (final e in byAge) {
       if (total <= capBytes) break;

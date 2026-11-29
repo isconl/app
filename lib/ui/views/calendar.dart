@@ -18,6 +18,7 @@ import '../widgets/month_grid.dart';
 import '../widgets/space_header.dart';
 import '../widgets/sub_tabs.dart';
 import '../../util/tab_memory.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 import 'learning_export_stub.dart'
     if (dart.library.io) 'learning_export_native.dart' as export_impl;
 
@@ -475,7 +476,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   /// One secondary FAB above Add: a small menu with Import and Export.
   Future<void> _importExportMenu() async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showCenteredCard<String>(
       context: context,
       backgroundColor: C.panel,
       builder: (ctx) => SafeArea(
@@ -1046,7 +1047,7 @@ class _KeyDates extends StatelessWidget {
   /// Every counted date, soonest first, each with Stop counting.
   void _allDatesSheet(BuildContext context, List<Map<String, dynamic>> dates, AppServices services) {
     final all = pickKeyDates(dates, DateTime.now(), count: dates.length);
-    showModalBottomSheet<void>(
+    showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.bgRaised,

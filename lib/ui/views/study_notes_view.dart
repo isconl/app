@@ -9,6 +9,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
 import '../widgets/lesson_notes_editor.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Opens the notes list as its own screen.
 void openStudyNotes(BuildContext context) {
@@ -125,7 +126,7 @@ class _StudyNotesViewState extends State<StudyNotesView> {
   }
 
   Future<void> _edit(String course, String file, String? title) async {
-    await showModalBottomSheet(
+    await showCenteredCard(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,

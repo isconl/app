@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
+import '../services/cycle_word.dart';
 import '../util/equicycle.dart';
 import '../data/store.dart' show Snapshot;
 import '../data/sync.dart' show SyncPhase;
@@ -612,10 +613,11 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
           // (not to a second line) when there is no room.
           Expanded(
             child: ListenableBuilder(
-              listenable: services.store.state,
+              listenable: Listenable.merge([services.store.state, CycleWordService.instance]),
               builder: (context, _) {
+                CycleWordService.instance.attach(services.api);
                 final eq = fmt.m(fmt.m(services.store.state.value)['time']);
-                final line = fmt.s(eq['eqShort']);
+                final line = withCycleWord(fmt.s(eq['eqShort']), CycleWordService.instance.value);
                 return AppBarTitleRow(
                   title: title,
                   trailing: line.isEmpty && chipSource == null
@@ -802,11 +804,11 @@ class SyncIndicator extends StatelessWidget {
 /// keeps its glyph.
 @visibleForTesting
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
-      const PillNavItem(icon: Icons.bolt_rounded, label: 'Command'),
-      const PillNavItem(icon: Icons.share_rounded, label: 'Channels', svgAsset: 'assets/icons/nav/channels.svg'),
-      const PillNavItem(icon: Icons.folder_rounded, label: 'Projects', svgAsset: 'assets/icons/nav/projects.svg'),
-      const PillNavItem(icon: Icons.person_rounded, label: 'Personal', svgAsset: 'assets/icons/nav/personal.svg'),
-      PillNavItem(icon: Icons.settings_rounded, label: 'Systems', svgAsset: 'assets/icons/nav/systems.svg', badge: alerts),
+      const PillNavItem(icon: Icons.bolt_rounded, label: 'Command', initial: 'C'),
+      const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'Ch', svgAsset: 'assets/icons/nav/channels.svg'),
+      const PillNavItem(icon: Icons.folder_rounded, label: 'Projects', initial: 'P', svgAsset: 'assets/icons/nav/projects.svg'),
+      const PillNavItem(icon: Icons.person_rounded, label: 'Personal', initial: 'Pe', svgAsset: 'assets/icons/nav/personal.svg'),
+      PillNavItem(icon: Icons.settings_rounded, label: 'Systems', initial: 'S', svgAsset: 'assets/icons/nav/systems.svg', badge: alerts),
     ];
 
 /// Command · Channels · Projects · Personal · Settings — 5 true tabs.

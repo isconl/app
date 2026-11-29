@@ -5,6 +5,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/jira_compose.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Kanban, folded vertically for a phone: status sections with issue cards.
 /// Transitions are GATE-territory: online-only, always confirmed.
@@ -53,7 +54,7 @@ class JiraView extends StatelessWidget {
       toast(context, 'Every open task already has a Jira issue.');
       return;
     }
-    final id = await showModalBottomSheet<String>(
+    final id = await showCenteredCard<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
@@ -226,7 +227,7 @@ class _IssueCard extends StatelessWidget {
           error: true);
       return;
     }
-    showModalBottomSheet(
+    showCenteredCard(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(
@@ -375,7 +376,7 @@ class _IssueCard extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
-    await showModalBottomSheet(
+    await showCenteredCard(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,

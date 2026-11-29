@@ -14,6 +14,7 @@ import 'circle.dart' show PersonScreen;
 import '../../util/snooze.dart';
 import 'inbox_swipe.dart';
 import 'inbox_threads.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26092641: the Inbox is a people list, one row per person with every channel merged into one thread.
 /// Tapping a person opens [InboxThreadView], the conversation as chat bubbles. Senders with no person yet
@@ -473,7 +474,7 @@ class _UnknownTile extends StatelessWidget {
 
   Future<void> _linkSheet(BuildContext context, AppServices services, Map<String, dynamic> handle) {
     final sorted = [...people]..sort((a, b) => fmt.s(a['NAME']).compareTo(fmt.s(b['NAME'])));
-    return showModalBottomSheet<void>(
+    return showCenteredCard<void>(
       context: context,
       backgroundColor: C.panel,
       isScrollControlled: true,
@@ -709,7 +710,7 @@ class Bubble extends StatelessWidget {
   }
 
   void _actions(BuildContext context, AppServices services, String id, Map<String, dynamic> item) {
-    showModalBottomSheet(
+    showCenteredCard(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(

@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -24,6 +24,7 @@ import 'audio_backends.dart';
 import 'console_mode.dart';
 import 'console_player.dart';
 import 'console_recorder.dart';
+import 'playlists.dart';
 
 /// The snapshot table as a small key/value store.
 class SnapshotKeyValue implements ConsoleKeyValue {
@@ -58,6 +59,10 @@ class ConsoleServices {
   final ConsoleRecorder recorder;
   final ConsoleKeyValue store;
 
+  /// BI26112902: saved playlists, built with the services.
+  PlaylistStore? get playlists => _playlistsOf[this];
+  static final Expando<PlaylistStore> _playlistsOf = Expando<PlaylistStore>('PlaylistStore');
+
   /// The library source and its offline cache, set when built by [of].
   LibraryPlayback? get library => _libraryOf[this];
   static final Expando<LibraryPlayback> _libraryOf = Expando<LibraryPlayback>('LibraryPlayback');
@@ -89,6 +94,8 @@ class ConsoleServices {
     final created = ConsoleServices._(ConsoleModeController(store), player, recorder, store);
     _byApp[services] = created;
     _libraryOf[created] = library;
+    final playlists = PlaylistStore(store)..onKeepOfflineChanged = (uris) => library.keepOffline(uris);
+    _playlistsOf[created] = playlists;
     return created;
   }
 
@@ -96,6 +103,7 @@ class ConsoleServices {
   Future<void> restore() async {
     await mode.restore();
     await player.restore();
+    await playlists?.load();
   }
 
   /// Authorization headers for a hub audio URL.
@@ -125,6 +133,61 @@ class LibraryPlayback {
   AudioCacheIndex? _index;
   final Set<String> _downloading = {};
 
+  /// BI26112901: hold paths that stay on the phone (every file in a "Keep on phone" playlist).
+  Set<String> _keep = {};
+
+  /// Paths downloaded on the phone right now; the queue and playlists mark these as offline.
+  final ValueNotifier<Set<String>> cached = ValueNotifier(<String>{});
+
+  /// Paths being fetched for "Keep on phone".
+  final ValueNotifier<Set<String>> fetching = ValueNotifier(<String>{});
+
+  static String? pathOf(String uri) => uri.startsWith(mediaUriPrefix) ? uri.substring(mediaUriPrefix.length) : null;
+
+  bool isCachedUri(String uri) {
+    final p = pathOf(uri);
+    return p == null ? uri.startsWith('/') : cached.value.contains(p);
+  }
+
+  /// Bytes the audio cache holds.
+  Future<int> bytesUsed() async => (await _idx()).totalBytes;
+
+  /// Called by the playlist store: these uris stay on the phone. Missing ones are downloaded one after another.
+  Future<void> keepOffline(Set<String> uris) async {
+    _keep = {for (final u in uris) if (pathOf(u) case final String p) p};
+    final idx = await _idx();
+    _publishCached(idx);
+    for (final path in _keep) {
+      final f = await _fileFor(path);
+      if (idx.has(path) && await f.exists()) continue;
+      if (!_downloading.add(path)) continue;
+      fetching.value = {...fetching.value, path};
+      try {
+        final s = await source.streamFor(path);
+        await _cache(path, s.url, f, s.headers, true);
+      } catch (_) {
+        _downloading.remove(path);
+      } finally {
+        fetching.value = {...fetching.value}..remove(path);
+      }
+    }
+  }
+
+  /// Empties the cache except what is kept on the phone.
+  Future<void> clearUnkept() async {
+    final idx = await _idx();
+    for (final k in idx.keys) {
+      if (_keep.contains(k)) continue;
+      final f = await _fileFor(k);
+      if (await f.exists()) await f.delete();
+      idx.remove(k);
+    }
+    _publishCached(idx);
+    await _save();
+  }
+
+  void _publishCached(AudioCacheIndex idx) => cached.value = idx.keys.toSet();
+
   Future<AudioCacheIndex> _idx() async {
     if (_index != null) return _index!;
     try {
@@ -133,6 +196,7 @@ class LibraryPlayback {
     } catch (_) {
       _index = AudioCacheIndex();
     }
+    _publishCached(_index!);
     return _index!;
   }
 
@@ -157,7 +221,7 @@ class LibraryPlayback {
     final idx = await _idx();
     final f = await _fileFor(path);
     if (idx.has(path) && await f.exists()) {
-      idx.touch(path, await f.length());
+      idx.touch(path, await f.length(), keep: _keep);
       await _save();
       return ConsoleTrack(id: t.id, title: t.title, uri: f.path, isFile: true);
     }
@@ -171,18 +235,21 @@ class LibraryPlayback {
     return ConsoleTrack(id: t.id, title: t.title, uri: s.url, headers: s.headers);
   }
 
-  Future<void> _cache(String path, String url, File f, [Map<String, String>? headers]) async {
+  Future<void> _cache(String path, String url, File f, [Map<String, String>? headers, bool alreadyMarked = false]) async {
     try {
       // The same headers as the stream (BI26112001: hold's file route needs the app's session).
       final res = await http.Client().send(http.Request('GET', Uri.parse(url))..headers.addAll(headers ?? const {}));
       if (res.statusCode != 200) return;
-      final sink = f.openWrite();
+      final part = File('${f.path}.part');
+      final sink = part.openWrite();
       await res.stream.pipe(sink);
+      await part.rename(f.path);
       final idx = await _idx();
-      for (final gone in idx.touch(path, await f.length())) {
+      for (final gone in idx.touch(path, await f.length(), keep: _keep)) {
         final g = await _fileFor(gone);
         if (await g.exists()) await g.delete();
       }
+      _publishCached(idx);
       await _save();
     } catch (_) {
       // A failed cache fill only means the next play streams again.

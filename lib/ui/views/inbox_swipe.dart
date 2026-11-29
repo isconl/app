@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme.dart';
 import '../../util/snooze.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26100139: swipe right marks a thread done, swipe left snoozes it. Both
 /// need 35% of the width to act and tick the haptic once at the threshold.
@@ -70,7 +71,7 @@ class _SwipeThreadState extends State<SwipeThread> {
 
 /// The snooze sheet: the three choices with the time each one resolves to.
 Future<SnoozeChoice?> showSnoozeSheet(BuildContext context, DateTime now) {
-  return showModalBottomSheet<SnoozeChoice>(
+  return showCenteredCard<SnoozeChoice>(
     context: context,
     backgroundColor: C.panel,
     shape: const RoundedRectangleBorder(

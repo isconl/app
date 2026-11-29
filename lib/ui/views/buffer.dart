@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// The Buffer desk: which channels exist, what is queued, what went out.
 ///
@@ -384,7 +385,7 @@ class _PostTile extends StatelessWidget {
   void _actions(BuildContext context, Map<String, dynamic> p) {
     final id = fmt.s(p['id']);
     if (id.isEmpty) return;
-    showModalBottomSheet(
+    showCenteredCard(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(

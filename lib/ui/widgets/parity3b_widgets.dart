@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../app_scope.dart';
 import '../../services/parity3b.dart';
 import '../../theme.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 Parity3bApi _defaultApi(BuildContext context) => HubParity3bApi(AppScope.of(context).api);
 
@@ -12,7 +13,7 @@ Parity3bApi _defaultApi(BuildContext context) => HubParity3bApi(AppScope.of(cont
 /// it and sends it themselves, as on the console, so nothing leaves without their hand.
 Future<void> showChaseSheet(BuildContext context, String decisionId, {Parity3bApi? api}) {
   final a = api ?? _defaultApi(context);
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     builder: (_) => ChaseSheet(api: a, decisionId: decisionId),

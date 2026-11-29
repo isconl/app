@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../services/whats_new.dart';
 import '../theme.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Shows the "What's new" sheet once after an update, from the notes bundled in the build (BI26101213, on
 /// BI26100531's sheet). Never blocks startup: every failure path returns quietly, and a fresh install or a
@@ -15,7 +16,7 @@ Future<void> maybeShowWhatsNew(BuildContext context, {WhatsNew? service}) async 
     if (notes == null || !context.mounted) return;
     await wn.markShown(installed);
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
+    await showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,

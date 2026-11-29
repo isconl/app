@@ -8,6 +8,7 @@ import '../../app_scope.dart';
 import '../../services/platform.dart' show SharedFile;
 import '../../services/share_intake.dart';
 import '../../theme.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Saves through the app's own outbox: works offline, syncs later.
 class AppShareSink implements ShareSink {
@@ -38,7 +39,7 @@ class AppShareSink implements ShareSink {
 /// first), an optional note, and Save. Nothing is saved until Save is tapped.
 Future<void> showShareSheet(BuildContext context, ShareItem item, {ShareSink? sink}) {
   final s = sink ?? AppShareSink(AppScope.of(context));
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -143,7 +144,7 @@ class _ShareSheetState extends State<ShareSheet> {
 /// the inbox through the outbox (so it works offline), nothing else to choose.
 Future<void> showQuickCapture(BuildContext context, {ShareSink? sink}) {
   final s = sink ?? AppShareSink(AppScope.of(context));
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

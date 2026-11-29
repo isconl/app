@@ -6,6 +6,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/entry_actions.dart';
 import 'codex.dart' show CodexControls, codexCell, codexVisibilityOf;
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Journal: entries with mood/energy, streaks, add offline.
 class JournalView extends StatelessWidget {
@@ -257,7 +258,7 @@ class _EntryTile extends StatelessWidget {
           ),
           TextButton(
             key: const Key('journal-review'),
-            onPressed: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const ReviewSheet(kind: 'journal')),
+            onPressed: () => showCenteredCard<void>(context: context, isScrollControlled: true, builder: (_) => const ReviewSheet(kind: 'journal')),
             child: const Text('Read the whole journal'),
           ),
         ],

@@ -5,6 +5,7 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import 'common.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26100510 (groups): create, edit, archive and restore a Study track from the phone, as the console's track modal
 /// does (`POST /api/learning/group` and `POST /api/learning/group/archive`). Archiving is reversible: a restore sends
@@ -36,7 +37,7 @@ bool trackIdOk(String id) => RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$').hasMatc
 bool trackArchived(Map<String, dynamic> g) => fmt.s(g['status'] ?? g['STATUS']).toLowerCase() == 'archived';
 
 Future<void> showTrackAdmin(BuildContext context, List<Map<String, dynamic>> groups) {
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.panel,

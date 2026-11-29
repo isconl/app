@@ -5,6 +5,7 @@ import '../../app_scope.dart';
 import '../../services/rank_feedback.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// PI26101601: the drag handle, and what a drop asks. Long-press the handle to drag. A drop above another row opens one
 /// sheet with three choices; Cancel (or dismissing it) leaves the row where it was. Nothing is reordered locally:
@@ -26,7 +27,7 @@ class RankHandle extends StatelessWidget {
 /// The bottom sheet. Returns the choice, or null on Cancel.
 Future<RankAnswer?> showRankSheet(BuildContext context, {required String title}) {
   HapticFeedback.mediumImpact();
-  return showModalBottomSheet<RankAnswer>(
+  return showCenteredCard<RankAnswer>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

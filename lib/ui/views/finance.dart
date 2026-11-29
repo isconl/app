@@ -13,6 +13,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import 'ledger_tools.dart';
 import '../widgets/space_header.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Finance: KES, necessity/satisfaction scoring, recursive 50-30-20.
 /// All numbers come from the vault - this view only formats them.
@@ -425,7 +426,7 @@ class _FinanceViewState extends State<FinanceView> {
         const SizedBox(height: 2),
         Text(r.short ? 'Short by ${_money(-r.value, currency)} until ${shortDateWords(r.goodUntil)}' : 'Good until Sunday ${shortDateWords(r.goodUntil)}', style: T.monoSmall.copyWith(color: r.short ? C.red : C.text3)),
       ]),
-      onTap: () => showModalBottomSheet<void>(
+      onTap: () => showCenteredCard<void>(
         context: context,
         backgroundColor: C.panel,
         builder: (ctx) => SafeArea(
@@ -630,7 +631,7 @@ class _FinanceViewState extends State<FinanceView> {
     final pre = clip?.text?.trim() ?? '';
     if (pre.isNotEmpty) controller.text = pre;
     if (!context.mounted) return;
-    final text = await showModalBottomSheet<String>(
+    final text = await showCenteredCard<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
@@ -704,7 +705,7 @@ class _FinanceViewState extends State<FinanceView> {
   /// Camera/gallery receipt -> /api/finance/receipt (native capability).
   Future<void> _captureReceipt(BuildContext context) async {
     final services = AppScope.of(context);
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await showCenteredCard<ImageSource>(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(
@@ -1213,7 +1214,7 @@ Future<void> showTransactionSheet(BuildContext context, Tx t, String account) {
   Widget line(String k, String v) => v.isEmpty || v == '-'
       ? const SizedBox.shrink()
       : Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 92, child: Text(k, style: T.small.copyWith(color: C.text3))), Expanded(child: Text(v, style: T.small))]));
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     backgroundColor: C.panel,
     builder: (ctx) => SafeArea(

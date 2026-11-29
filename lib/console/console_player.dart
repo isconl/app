@@ -217,7 +217,80 @@ class ConsolePlayer extends ChangeNotifier {
   }
 
   Future<void> next() async {
-    if (index + 1 < queue.length) await playAt(index + 1);
+    if (index + 1 < queue.length) {
+      await playAt(index + 1);
+    } else if (repeatAll && queue.isNotEmpty) {
+      await playAt(0);
+    }
+  }
+
+  /// BI26112902: back to the start of this track when more than 3 seconds in, else the track before.
+  Future<void> previous() async {
+    if (current == null) return;
+    if (position > const Duration(seconds: 3) || index == 0) {
+      if (index == 0 && position <= const Duration(seconds: 3) && repeatAll && queue.length > 1) {
+        await playAt(queue.length - 1);
+        return;
+      }
+      await seekTo(Duration.zero);
+      return;
+    }
+    await playAt(index - 1);
+  }
+
+  bool get hasNext => index + 1 < queue.length || (repeatAll && queue.isNotEmpty);
+  bool get hasPrevious => current != null;
+
+  /// Plays from the top again when the queue ends.
+  bool repeatAll = false;
+
+  /// Where the queue came from ("Focus mix", a playlist's name), shown on the card. Null for a hand-built queue.
+  String? source;
+
+  Future<void> toggleRepeat() async {
+    repeatAll = !repeatAll;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// BI26112902: the queue becomes [tracks] (a playlist), playing from [start]. [shuffle] mixes the order, keeping
+  /// the chosen start first.
+  Future<void> replaceQueue(List<ConsoleTrack> tracks, {int start = 0, bool shuffle = false, String? source, bool autoplay = true}) async {
+    if (tracks.isEmpty) return;
+    final list = [...tracks];
+    var at = start.clamp(0, list.length - 1);
+    if (shuffle) {
+      final first = list.removeAt(at);
+      list.shuffle();
+      list.insert(0, first);
+      at = 0;
+    }
+    queue
+      ..clear()
+      ..addAll(list);
+    this.source = source;
+    notifyListeners();
+    await playAt(at, autoplay: autoplay);
+  }
+
+  /// Shuffles what is after the current track, keeping the current one playing.
+  Future<void> shuffleUpcoming() async {
+    if (index + 2 >= queue.length) return;
+    final rest = queue.sublist(index + 1)..shuffle();
+    queue
+      ..removeRange(index + 1, queue.length)
+      ..addAll(rest);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> clearQueue() async {
+    queue.clear();
+    index = -1;
+    source = null;
+    await _stopBackend();
+    notifyListeners();
+    await _persist();
   }
 
   // ---- remembering ----
@@ -239,6 +312,8 @@ class ConsolePlayer extends ChangeNotifier {
       final i = j['index'] is int ? j['index'] as int : -1;
       index = i >= 0 && i < queue.length ? i : (queue.isEmpty ? -1 : 0);
       position = Duration(milliseconds: j['positionMs'] is int ? j['positionMs'] as int : 0);
+      repeatAll = j['repeatAll'] == true;
+      source = j['source'] is String ? j['source'] as String : null;
       notifyListeners();
     } on FormatException {
       // A damaged snapshot is not worth failing the card over.
@@ -259,6 +334,8 @@ class ConsolePlayer extends ChangeNotifier {
         'index': index,
         'positionMs': position.inMilliseconds,
         'speed': speed,
+        'repeatAll': repeatAll,
+        if (source != null) 'source': source,
       }));
 
   /// Saves where playback is; called on pause and when the card goes away.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../services/cx_grants.dart';
 import '../../theme_tokens.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 String _left(Duration d) {
   if (d.inMinutes < 1) return 'under a minute left';
@@ -114,7 +115,7 @@ Future<void> showGrantRequest(BuildContext context, String id) async {
     req = await client.request(id);
   } catch (_) {}
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     builder: (_) => req == null

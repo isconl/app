@@ -7,6 +7,7 @@ import '../../data/outbox.dart' show OutboxService;
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import 'common.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26100110: module lifecycle on the phone, the same controls as the hub web console (BI26100109). A module has a
 /// lifecycle state (draft, live, superseded, retired, archived) and may be missing from disk. Live modules carry no
@@ -79,7 +80,7 @@ class LifecycleBadges extends StatelessWidget {
 /// Open the confirm sheet for [op] ('retire' or 'restore') on [lesson]. Does nothing for a lesson with no module id.
 Future<void> showModuleLifecycleSheet(BuildContext context, {required String op, required String courseId, required Map<String, dynamic> lesson}) {
   if (fmt.s(lesson['moduleId']).isEmpty) return Future.value();
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.surface,

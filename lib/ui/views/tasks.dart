@@ -7,6 +7,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/rank_drag.dart';
 import 'task_detail.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 const kStatuses = ['today', 'next', 'waiting', 'review', 'done'];
 
@@ -326,7 +327,7 @@ class TaskRowTile extends StatelessWidget {
     HapticFeedback.mediumImpact();
     final services = AppScope.of(context);
     final id = fmt.s(task['ID']);
-    showModalBottomSheet(
+    showCenteredCard(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(

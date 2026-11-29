@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../services/cycle_word.dart';
 
 import 'continue_reading.dart';
 import 'package:flutter/material.dart';
@@ -175,7 +176,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        Badge2(fmt.s(eq['eqShort']),
+                        Badge2(withCycleWord(fmt.s(eq['eqShort']), CycleWordService.instance.value),
                             color: C.greenBg,
                             textColor: C.greenBright),
                         Badge2(fmt.s(eq['sprintShort']),

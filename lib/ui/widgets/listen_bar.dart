@@ -9,6 +9,7 @@ import '../../util/markdown.dart' show ChangeNote, changeNotesOf;
 import 'common.dart';
 import 'offline_narration.dart';
 import 'reader_comfort.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// The listen control on a reading page.
 ///
@@ -305,7 +306,7 @@ class _ComfortButton extends StatelessWidget {
 Future<void> showModuleChangesSheet(BuildContext context, List<ChangeNote> notes) {
   final label = T.tiny.copyWith(color: C.text3, fontWeight: FontWeight.w700, letterSpacing: 0.9);
   final body = T.small.copyWith(color: C.text2, height: 1.5);
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

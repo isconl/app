@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
 import 'reader_prefs.dart';
+import '../ui/widgets/pannable_table.dart';
 
 /// How much room the renderer is being given.
 ///
@@ -550,20 +551,16 @@ class Markdown extends StatelessWidget {
     final rows = block.rows;
     if (rows.isEmpty) return const SizedBox.shrink();
     final cellStyle = style.copyWith(fontSize: _reading ? 13.5 : 12, height: 1.45 + (_reading ? ReaderPrefs.instance.lineBoost : 0));
-    return Container(
+    // BI26112907: columns wrap at a cap, a sideways scroll shows its bar and fade, and a full view pans freely.
+    return PannableTable(
       margin: EdgeInsets.symmetric(vertical: _reading ? 16 : 6),
-      decoration: BoxDecoration(
-        // Reading mode uses horizontal rules only - the outline and the
-        // vertical grid are what make a table read as a widget instead of
-        // part of the prose.
-        border: _reading ? null : Border.all(color: C.border),
-        borderRadius: BorderRadius.circular(Sz.rSm),
-      ),
-      clipBehavior: _reading ? Clip.none : Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
+      // Reading mode uses horizontal rules only - the outline and the vertical grid are what make a table read as a
+      // widget instead of part of the prose.
+      decoration: _reading
+          ? null
+          : BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(Sz.rSm)),
+      build: (columnWidth) => Table(
+          defaultColumnWidth: columnWidth,
           border: _reading
               ? const TableBorder(
                   horizontalInside: BorderSide(color: C.border),
@@ -601,7 +598,6 @@ class Markdown extends StatelessWidget {
               ),
           ],
         ),
-      ),
     );
   }
 

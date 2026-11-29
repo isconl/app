@@ -6,6 +6,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/entry_actions.dart';
 import 'codex.dart' show CodexControls, PromoteOutcome, codexVisibilityOf, promoteIdeaToTask;
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Spark: the idea pipeline.
 ///
@@ -331,7 +332,7 @@ class _IdeaTile extends StatelessWidget {
           ),
           TextButton(
             key: const Key('ideas-review'),
-            onPressed: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const ReviewSheet(kind: 'idea')),
+            onPressed: () => showCenteredCard<void>(context: context, isScrollControlled: true, builder: (_) => const ReviewSheet(kind: 'idea')),
             child: const Text('Read the whole pipeline'),
           ),
           const SizedBox(height: 14),

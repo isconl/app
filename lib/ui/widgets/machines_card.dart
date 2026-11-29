@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../services/slate_agents.dart';
 import '../../theme.dart';
 import 'common.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26102102: each machine slate's agent reports, with its vitals and the jobs it is watching. Offline machines stay
 /// listed (greyed, with when they were last heard from). Tap a job for its masked log tail, shown as plain text.
@@ -71,7 +72,7 @@ class _MachinesCardState extends State<MachinesCard> {
         },
       );
 
-  void _tail(BuildContext context, AgentMachine m, AgentJob j) => showModalBottomSheet<void>(
+  void _tail(BuildContext context, AgentMachine m, AgentJob j) => showCenteredCard<void>(
         context: context,
         isScrollControlled: true,
         builder: (_) => Padding(

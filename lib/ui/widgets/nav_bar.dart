@@ -30,7 +30,11 @@ class PillNavItem {
     this.restingColor,
     this.badge,
     this.svgAsset,
+    this.initial,
   });
+
+  /// BI26112906: when set, the item shows these letters in bold in place of its icon.
+  final String? initial;
 
   final IconData icon;
   final String label;
@@ -143,7 +147,18 @@ class _NavPill extends StatelessWidget {
     final resting = item.restingColor ?? C.text3;
     final tint = active ? C.greenBright : resting;
 
-    Widget icon = item.svgAsset != null
+    Widget icon = item.initial != null
+        ? SizedBox(
+            height: 21,
+            child: Center(
+              widthFactor: 1,
+              child: Text(item.initial!,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 16, height: 1, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: tint)),
+            ),
+          )
+        : item.svgAsset != null
         ? SvgPicture.asset(
             item.svgAsset!,
             width: 21,

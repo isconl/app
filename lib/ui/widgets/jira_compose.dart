@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import 'common.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BI26100504: the Jira write side on the phone, the same review-then-push gate the console has. Everything here goes
 /// through hub (`/api/jira/preview`, `/push`, `/pending`), the app never holds Jira credentials, and nothing is pushed
@@ -183,7 +184,7 @@ class _JiraPendingSectionState extends State<JiraPendingSection> {
 
 /// Open the review sheet for one task. Returns true when an issue was created.
 Future<bool?> showJiraReview(BuildContext context, String taskId) {
-  return showModalBottomSheet<bool>(
+  return showCenteredCard<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.panel,

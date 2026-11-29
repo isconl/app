@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/cycle_word.dart';
 
 import '../app_scope.dart';
 import '../theme.dart';
@@ -131,7 +132,7 @@ const List<(String, IconData, String)> kMobileOnlyItems = [
 
 /// The theme line, `Reap: Harvest, don't hoard`: the word, then the cycle's tagline when it has one.
 ({String word, String? tagline})? cycleThemeLine(dynamic stateValue, String? tagline) {
-  final eq = parseEqShort(fmt.s(fmt.m(fmt.m(stateValue)['time'])['eqShort']));
+  final eq = parseEqShort(withCycleWord(fmt.s(fmt.m(fmt.m(stateValue)['time'])['eqShort']), CycleWordService.instance.value));
   if (eq == null) return null;
   return (word: eq.theme, tagline: (tagline == null || tagline.isEmpty) ? null : tagline);
 }
@@ -247,7 +248,7 @@ class _NavMenuScreenState extends State<NavMenuScreen> with SingleTickerProvider
             if ((d.primaryVelocity ?? 0) > 300) _close();
           },
           child: ListenableBuilder(
-            listenable: Listenable.merge([store.nav, store.state]),
+            listenable: Listenable.merge([store.nav, store.state, CycleWordService.instance]),
             builder: (context, _) {
               final groups = parseNavGroups(store.nav.value);
               final state = fmt.m(store.state.value);

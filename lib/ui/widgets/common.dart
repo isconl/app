@@ -5,6 +5,7 @@ import '../../app_scope.dart';
 import '../../data/store.dart';
 import 'offline_banner.dart';
 import '../../theme.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// 1px-bordered panel card - the dashboard's base surface.
 class Panel extends StatelessWidget {
@@ -414,18 +415,18 @@ class _SnapshotViewState extends State<SnapshotView> {
   }
 }
 
-/// Bottom-sheet scaffold for forms; keyboard-safe, thumb-first.
+/// Centered card for forms (BI26112905); keyboard-safe, thumb-first.
 Future<R?> showFormSheet<R>(
   BuildContext context, {
   required String title,
   required Widget Function(BuildContext) builder,
 }) {
-  return showModalBottomSheet<R>(
+  return showCenteredCard<R>(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.panel,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(Sz.rXl)),
+      borderRadius: BorderRadius.all(Radius.circular(Sz.rXl)),
       side: BorderSide(color: C.border),
     ),
     builder: (ctx) => Padding(

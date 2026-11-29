@@ -14,6 +14,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// BH26101801: hold as the file manager of the Systems space. The shared search entry sits above exactly three tabs:
 /// Browse (the hold tree), Recent (what was opened, added or changed, and the uploads in flight) and Device (the
@@ -1104,7 +1105,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
   }
 
   Future<void> _reviewSegment(HoldUsageSegment seg) async {
-    await showModalBottomSheet<void>(
+    await showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _ReviewLargestSheet(
@@ -1121,7 +1122,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
   }
 
   Future<void> _showFreeUpSpace() async {
-    await showModalBottomSheet<void>(
+    await showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _FreeUpSpaceSheet(
@@ -1470,7 +1471,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
   }
 
   void _showEntryActions(BuildContext context, HoldEntry e) {
-    showModalBottomSheet<void>(
+    showCenteredCard<void>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(

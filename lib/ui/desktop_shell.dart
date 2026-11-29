@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/cycle_word.dart';
 
 import '../app_scope.dart';
 import '../services/alerts.dart';
@@ -212,10 +213,11 @@ class _DesktopHeader extends StatelessWidget {
             children: [
               Text(title, style: T.headline.copyWith(fontSize: 18)),
               ListenableBuilder(
-                listenable: services.store.state,
+                listenable: Listenable.merge([services.store.state, CycleWordService.instance]),
                 builder: (context, _) {
+                  CycleWordService.instance.attach(services.api);
                   final eq = fmt.m(fmt.m(services.store.state.value)['time']);
-                  final line = fmt.s(eq['eqShort']);
+                  final line = withCycleWord(fmt.s(eq['eqShort']), CycleWordService.instance.value);
                   return line.isEmpty
                       ? const SizedBox.shrink()
                       : Text(line, style: T.monoSmall);

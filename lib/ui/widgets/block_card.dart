@@ -8,6 +8,7 @@ import '../../util/fmt.dart' as fmt;
 import '../views/task_detail.dart';
 import 'common.dart';
 import 'rank_drag.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// One palette for the day blocks, ported from web's BLOCK_TONE (app.js ~9856).
 const Map<String, Color> kBlockTones = {
@@ -383,7 +384,7 @@ class _BlockItemTileState extends State<_BlockItemTile> {
     final services = AppScope.of(context);
     final why = fmt.s(widget.task['why'] ?? widget.task['WHY']);
 
-    showModalBottomSheet(
+    showCenteredCard(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,

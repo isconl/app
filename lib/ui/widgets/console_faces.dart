@@ -14,13 +14,16 @@ import '../../app_scope.dart';
 import '../../console/console_lines.dart';
 import '../../data/audio_library.dart';
 import '../../util/fmt.dart' as fmt;
-import 'common.dart' show MiniSpinner;
+import 'common.dart' show MiniSpinner, toast;
 import '../../console/console_mode.dart';
 import '../../console/console_player.dart';
 import '../../console/console_recorder.dart';
 import '../../console/console_services.dart';
 import '../../console/ring_math.dart';
 import '../../theme.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
+import '../../console/playlists.dart';
+import 'playlist_views.dart';
 
 const double kConsoleRingSize = 170;
 
@@ -182,12 +185,28 @@ class PlayerFace extends StatelessWidget {
             const SizedBox(width: 6),
             _Chip(
               key: const ValueKey('console-player-queue'),
-              label: 'Queue ${player.queue.length}',
+              label: player.queue.isEmpty ? 'Queue' : '${player.index + 1}/${player.queue.length}',
               icon: Icons.queue_music_rounded,
               onTap: () => showQueueSheet(context, services),
             ),
+            const SizedBox(width: 6),
+            _Chip(
+              key: const ValueKey('console-player-playlists'),
+              label: 'Lists',
+              icon: Icons.playlist_play_rounded,
+              onTap: () => showPlaylistsCard(context, services),
+            ),
           ]),
           extra: [
+            if (player.source != null || player.repeatAll)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  [if (player.source != null) player.source!, if (player.repeatAll) 'repeat'].join(' · '),
+                  key: const ValueKey('console-player-source'),
+                  style: T.tiny.copyWith(color: C.text3),
+                ),
+              ),
             if (player.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -209,13 +228,18 @@ class _PlayerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = player.hasTrack;
+    // BI26112902: previous, play or pause, next. The ring still scrubs; a long press on previous or next skips
+    // 15 seconds back or 30 forward.
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      _IconTap(
-        key: const ValueKey('console-player-back'),
-        icon: Icons.replay_10_rounded,
-        size: 26,
-        tooltip: 'Back 15 seconds',
-        onTap: enabled ? player.skipBackward : null,
+      GestureDetector(
+        onLongPress: enabled ? player.skipBackward : null,
+        child: _IconTap(
+          key: const ValueKey('console-player-prev'),
+          icon: Icons.skip_previous_rounded,
+          size: 28,
+          tooltip: 'Previous (hold: back 15 s)',
+          onTap: player.hasPrevious ? player.previous : null,
+        ),
       ),
       _IconTap(
         key: const ValueKey('console-player-play'),
@@ -225,12 +249,15 @@ class _PlayerControls extends StatelessWidget {
         tooltip: player.playing ? 'Pause' : 'Play',
         onTap: enabled ? player.togglePlay : null,
       ),
-      _IconTap(
-        key: const ValueKey('console-player-forward'),
-        icon: Icons.forward_30_rounded,
-        size: 26,
-        tooltip: 'Forward 30 seconds',
-        onTap: enabled ? player.skipForwardNow : null,
+      GestureDetector(
+        onLongPress: enabled ? player.skipForwardNow : null,
+        child: _IconTap(
+          key: const ValueKey('console-player-next'),
+          icon: Icons.skip_next_rounded,
+          size: 28,
+          tooltip: 'Next (hold: forward 30 s)',
+          onTap: player.hasNext ? player.next : null,
+        ),
       ),
     ]);
   }
@@ -493,7 +520,7 @@ class _RecorderFaceState extends State<RecorderFace> {
 // ---- queue ----
 
 Future<void> showQueueSheet(BuildContext context, ConsoleServices services) {
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     backgroundColor: C.panel,
     isScrollControlled: true,
@@ -531,7 +558,41 @@ class _QueueSheetState extends State<_QueueSheet> {
         child: ListenableBuilder(
           listenable: player,
           builder: (context, _) => ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
-            Text('Queue', style: T.title),
+            Row(children: [
+              Expanded(child: Text('Queue', style: T.title)),
+              IconButton(
+                key: const ValueKey('queue-shuffle'),
+                tooltip: 'Shuffle what is next',
+                icon: const Icon(Icons.shuffle_rounded, size: 20),
+                onPressed: player.queue.length > 2 ? player.shuffleUpcoming : null,
+              ),
+              IconButton(
+                key: const ValueKey('queue-repeat'),
+                tooltip: player.repeatAll ? 'Repeat is on' : 'Repeat the queue',
+                icon: Icon(Icons.repeat_rounded, size: 20, color: player.repeatAll ? C.greenBright : null),
+                onPressed: player.toggleRepeat,
+              ),
+              IconButton(
+                key: const ValueKey('queue-save'),
+                tooltip: 'Save as a playlist',
+                icon: const Icon(Icons.playlist_add_rounded, size: 20),
+                onPressed: player.queue.isEmpty || widget.services.playlists == null
+                    ? null
+                    : () async {
+                        final name = await askPlaylistName(context, title: 'Save the queue as');
+                        if (name == null) return;
+                        await widget.services.playlists!.create(name, tracks: player.queue);
+                        if (context.mounted) toast(context, 'Saved "$name"');
+                      },
+              ),
+              IconButton(
+                key: const ValueKey('queue-clear'),
+                tooltip: 'Clear the queue',
+                icon: const Icon(Icons.clear_all_rounded, size: 20),
+                onPressed: player.queue.isEmpty ? null : player.clearQueue,
+              ),
+            ]),
+            if (player.source != null) Text('From ${player.source}', style: T.tiny.copyWith(color: C.text3)),
             const SizedBox(height: 8),
             if (player.queue.isEmpty) Text('Nothing queued. Add a recording or a narration below.', style: T.body2),
             ReorderableListView(
@@ -550,11 +611,24 @@ class _QueueSheetState extends State<_QueueSheet> {
                           color: i == player.index ? C.greenBright : C.text3),
                       title: Text(player.queue[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
                       onTap: () => player.playAt(i),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        tooltip: 'Remove',
-                        onPressed: () => player.removeAt(i),
-                      ),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (widget.services.library?.isCachedUri(player.queue[i].uri) ?? false)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 4),
+                            child: Icon(Icons.offline_pin_rounded, size: 16, color: C.green),
+                          ),
+                        if (widget.services.playlists != null)
+                          IconButton(
+                            icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                            tooltip: 'Add to a playlist',
+                            onPressed: () => pickPlaylistAndAdd(context, widget.services.playlists!, player.queue[i]),
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          tooltip: 'Remove',
+                          onPressed: () => player.removeAt(i),
+                        ),
+                      ]),
                     ),
                   ),
               ],
@@ -563,7 +637,7 @@ class _QueueSheetState extends State<_QueueSheet> {
               const SizedBox(height: 16),
               Text('Library', style: T.label),
               for (final f in libraryFolders())
-                _LibraryFolderTile(key: Key('library-${f.label}'), folder: f, source: widget.services.library!.source, player: player),
+                _LibraryFolderTile(key: Key('library-${f.label}'), folder: f, source: widget.services.library!.source, player: player, playlists: widget.services.playlists),
             ],
             if (_recordings.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -610,7 +684,8 @@ class _QueueSheetState extends State<_QueueSheet> {
 
 /// BI26101807: one library folder. Opening it lists its files; tap adds to the queue, long-press plays next.
 class _LibraryFolderTile extends StatefulWidget {
-  const _LibraryFolderTile({super.key, required this.folder, required this.source, required this.player});
+  const _LibraryFolderTile({super.key, required this.folder, required this.source, required this.player, this.playlists});
+  final PlaylistStore? playlists;
   final LibraryFolder folder;
   final AudioLibrarySource source;
   final ConsolePlayer player;
@@ -662,7 +737,21 @@ class _LibraryFolderTileState extends State<_LibraryFolderTile> {
             dense: true,
             title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(fmt.bytesLabel(t.bytes), style: T.tiny),
-            trailing: const Icon(Icons.add_rounded),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                key: Key('lib-play-${t.path}'),
+                icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                tooltip: 'Play now',
+                onPressed: () => widget.player.addToQueue(_track(t), playNow: true),
+              ),
+              if (widget.playlists != null)
+                IconButton(
+                  icon: const Icon(Icons.playlist_add_rounded, size: 20),
+                  tooltip: 'Add to a playlist',
+                  onPressed: () => pickPlaylistAndAdd(context, widget.playlists!, _track(t)),
+                ),
+              const Icon(Icons.add_rounded),
+            ]),
             onTap: () => widget.player.addToQueue(_track(t)),
             onLongPress: () => widget.player.playNext(_track(t)),
           ),

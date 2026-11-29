@@ -9,12 +9,13 @@ import '../../util/markdown.dart';
 import '../widgets/parity9c_widgets.dart';
 import '../widgets/common.dart';
 import 'cover_pane.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Full-height Ask sheet - talk to the agent.
 /// Streaming over SSE; cloud providers answer in one lump (thinking shimmer),
 /// the local model streams tokens (typewriter).
 Future<void> openChatSheet(BuildContext context) {
-  return showModalBottomSheet(
+  return showCenteredCard(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -356,7 +357,7 @@ class _ChatSheetState extends State<ChatSheet> {
     final threads = services.store.chatThreads;
     threads.refresh();
 
-    await showModalBottomSheet(
+    await showCenteredCard(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
