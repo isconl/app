@@ -163,11 +163,31 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
       builder: (context, _) {
         final list = _standard.archetypes;
         if (list.isEmpty) {
-          if (_loading) return const Center(child: CircularProgressIndicator());
-          return EmptyState(
-            'No archetypes yet',
-            _problem ?? 'The course standard has not been read from the server yet. Connect once and open this page again.',
-            icon: Icons.menu_book_rounded,
+          if (_loading && _standard.current == null) return const Center(child: CircularProgressIndicator());
+          // BI26112934: never a blank page. The version when one is known, the real reason, and a way to try again.
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              key: const Key('standards-empty'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                if (_standard.current != null) ...[_header(0), const SizedBox(height: 14)],
+                EmptyState(
+                  _standard.current == null ? 'The standard has not loaded' : 'No archetypes yet',
+                  _problem ?? 'The course standard has not been read from the server yet. Pull down to load it.',
+                  icon: Icons.menu_book_rounded,
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: FilledButton.tonalIcon(
+                    key: const Key('standards-retry'),
+                    onPressed: _loading ? null : _refresh,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(_loading ? 'Loading...' : 'Try again'),
+                  ),
+                ),
+              ],
+            ),
           );
         }
         return RefreshIndicator(
