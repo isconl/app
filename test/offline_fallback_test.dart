@@ -22,6 +22,9 @@ class MemCache implements ResponseCache {
 }
 
 void main() {
+  // BI26112941: the strip is folded into the app bar cloud in the app; these tests still check its wording.
+  setUpAll(() => OfflineBanner.visible = true);
+  tearDownAll(() => OfflineBanner.visible = false);
   group('ApiClient offline fallback unit tests', () {
     // What the server does next: a JSON answer, a status, or no answer at all.
     late Future<http.Response> Function() next;
