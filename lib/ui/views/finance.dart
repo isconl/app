@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -128,65 +129,10 @@ class _FinanceViewState extends State<FinanceView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // BI26112930: QFloat's dashboard. The square is net worth, the number everything here moves, with runway
+        // beneath; beside it this month's money in and out; the strip is net flow, savings rate and the accounts held.
+        _dashboard(fin, currency, net, month, accounts),
         _safeToSpendCard(fin, currency),
-                // ---- headline numbers ----
-                Row(
-                  children: [
-                    Expanded(
-                      child: _stat('NET WORTH',
-                          fmt.money(net['net'], currency: currency, compact: true),
-                          C.greenBright),
-                    ),
-                    const SizedBox(width: Sz.gap),
-                    Expanded(
-                      child: _stat(
-                          'RUNWAY',
-                          fin['runwayMonths'] == null
-                              ? '-'
-                              : '${fmt.d(fin['runwayMonths']).toStringAsFixed(1)} mo',
-                          C.cyan),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Sz.gap),
-                Panel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('THIS MONTH · ${fmt.s(month['month'])}',
-                          style: T.label),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _flow('In', month['income'], C.green, currency),
-                          _flow('Out', month['expense'], C.red, currency),
-                          _flow('Net', month['netFlow'],
-                              fmt.d(month['netFlow']) >= 0 ? C.green : C.red,
-                              currency),
-                        ],
-                      ),
-                      if (month['savingsRate'] != null) ...[
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Text('Savings rate ',
-                                style: T.small.copyWith(color: C.text3)),
-                            Text(
-                                '${(fmt.d(month['savingsRate']) * 100).toStringAsFixed(0)}%',
-                                style: T.w600(
-                                    T.small.copyWith(color: C.greenBright))),
-                            const Spacer(),
-                            if (fmt.i(month['lowNecessity']) > 0)
-                              Badge2(
-                                  '${fmt.i(month['lowNecessity'])} low-necessity',
-                                  color: C.amberBg,
-                                  textColor: C.amber),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
         _freshnessNote(),
         _envelopesCard(fin, currency),
                 // ---- accounts ----
@@ -242,6 +188,77 @@ class _FinanceViewState extends State<FinanceView> {
                 ],
         _toolsLink(),
       ],
+    );
+  }
+
+  Widget _dashboard(Map<String, dynamic> fin, String currency, Map<String, dynamic> net, Map<String, dynamic> month,
+      List<Map<String, dynamic>> accounts) {
+    String money(double v) => fmt.money(v, currency: currency, compact: true);
+    final income = fmt.d(month['income']), expense = fmt.d(month['expense']), flow = fmt.d(month['netFlow']);
+    final runway = fin['runwayMonths'] == null ? null : fmt.d(fin['runwayMonths']);
+    final balances = {for (final a in accounts) fmt.s(a['NAME']): fmt.d(a['BALANCE'])};
+    final largest = balances.entries.isEmpty ? null : (balances.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
+    final oldest = accounts.map((a) => fmt.s(a['ASOF'])).where((x) => x.isNotEmpty).fold<String?>(null, (o, x) => o == null || x.compareTo(o) < 0 ? x : o);
+    void openTab(int i) => _tabs.select(i);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SpaceDashboard(
+        key: const Key('qfloat-dashboard'),
+        hero: DashHero(
+          main: DashStat(
+            label: 'Net worth',
+            value: fmt.d(net['net']),
+            format: money,
+            icon: Icons.account_balance_rounded,
+            sub: [
+              if (net['assets'] != null) 'assets ${money(fmt.d(net['assets']))}',
+              if (net['liabilities'] != null) 'owed ${money(fmt.d(net['liabilities']))}',
+            ].join(' · '),
+            onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const LedgerToolsScreen())),
+          ),
+          second: DashStat(
+            label: 'months of runway',
+            value: runway ?? 0,
+            format: (v) => runway == null ? '-' : v.toStringAsFixed(1),
+            icon: Icons.hourglass_bottom_rounded,
+            color: runway != null && runway < 3 ? C.red : C.cyan,
+          ),
+        ),
+        side: [
+          DashStat(label: 'In this month', value: income, format: money, icon: Icons.south_west_rounded, color: C.green,
+              sub: fmt.s(month['month']), onTap: () => openTab(1)),
+          DashStat(label: 'Out this month', value: expense, format: money, icon: Icons.north_east_rounded, color: C.red,
+              sub: fmt.i(month['lowNecessity']) > 0 ? '${fmt.i(month['lowNecessity'])} low-necessity' : null, onTap: () => openTab(1)),
+        ],
+        tri: [
+          DashStat(label: 'net this month', value: flow, format: money, color: flow >= 0 ? C.greenBright : C.red),
+          DashStat(label: 'savings rate', value: month['savingsRate'] == null ? 0 : fmt.d(month['savingsRate']) * 100,
+              format: (v) => month['savingsRate'] == null ? '-' : '${v.round()}%', color: C.amber, onTap: () => openTab(2)),
+          DashStat(label: 'accounts', value: accounts.length.toDouble(), color: const Color(0xFF58A6FF)),
+        ],
+        blocks: [
+          if (balances.isNotEmpty)
+            DashBlock(
+              title: 'Where the money sits',
+              caption: 'Balance by account.',
+              accent: C.greenBright,
+              child: DashBreakdown(items: balances, format: money),
+              pair: [
+                DashStat(label: 'Largest account', value: largest?.value ?? 0, format: money, sub: largest?.key, icon: Icons.savings_rounded),
+                DashStat(label: 'Oldest balance', value: 0, format: (_) => oldest == null ? '-' : shortDateWords(oldest),
+                    sub: 'update it to keep the numbers true', icon: Icons.update_rounded, color: C.amber),
+              ],
+            ),
+          DashBlock(
+            title: 'This month',
+            caption: 'In, out and what is left.',
+            accent: C.amber,
+            child: DashBreakdown(items: {'In': income, 'Out': expense, if (flow > 0) 'Kept': flow}, format: money,
+                colors: const [C.green, C.red, C.greenBright]),
+            onTap: () => openTab(1),
+          ),
+        ],
+      ),
     );
   }
 
@@ -593,33 +610,7 @@ class _FinanceViewState extends State<FinanceView> {
     }
   }
 
-  Widget _stat(String label, String value, Color color) {
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: T.label),
-          const SizedBox(height: 6),
-          Text(value,
-              style: T.headline.copyWith(color: color, fontSize: 17)),
-        ],
-      ),
-    );
-  }
 
-  Widget _flow(String label, dynamic value, Color color, String currency) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: T.monoSmall),
-          const SizedBox(height: 2),
-          Text(fmt.money(value, currency: currency, compact: true),
-              style: T.mono.copyWith(color: color, fontSize: 12.5)),
-        ],
-      ),
-    );
-  }
 
   /// Paste any money message - an M-Pesa text, a bank alert, a paybill
   /// confirmation - and let the agent distil it into a transaction. The parse

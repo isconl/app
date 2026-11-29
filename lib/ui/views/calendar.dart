@@ -9,6 +9,7 @@ import '../../util/day_blocks.dart';
 import '../../util/cycle_theme_bus.dart';
 import '../../util/equicycle.dart';
 import 'equicycle_grid_view.dart';
+import 'isignal_dashboard.dart';
 import '../../util/key_dates.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
@@ -78,6 +79,14 @@ class CalendarView extends StatefulWidget {
 }
 
 class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver {
+  // BI26112930: the Overview dashboard's cards open the other destinations through this.
+  final _spaceTabs = SpaceTabController();
+  static const _slots = ['Overview', 'Equicycle', 'Planner', 'Compass', 'Activity'];
+  void _openTab(String label) {
+    final i = _slots.indexOf(label);
+    if (i >= 0) _spaceTabs.select(i);
+  }
+
   late DateTime _month;
   DateTime? _selected;
   _CalMode _mode = _CalMode.equicycle;
@@ -216,6 +225,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
               SpaceView(
                 space: 'calendar',
                 showSearch: false,
+                controller: _spaceTabs,
                 tabs: [
                   SpaceTab('Overview', _calendarBody(context, null)),
                   // BI26112916 (Sconl, 29 Nov 2026): one tab for both grids, on the calendar icon; the toggle sits beside
@@ -320,7 +330,15 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (mode == null) _agenda(byDay) else _calendarGridAndDetails(context, mode, byDay),
+              if (mode == null)
+                ISignalDashboard(
+                  byDay: byDay,
+                  blocks: fmt.lm(fmt.m(services.store.dayBlock.value)['blocks']),
+                  agenda: _agenda(byDay),
+                  onOpenTab: _openTab,
+                )
+              else
+                _calendarGridAndDetails(context, mode, byDay),
             ],
           );
       },

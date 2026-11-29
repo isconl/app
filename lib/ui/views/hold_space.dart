@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -1212,9 +1213,64 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
     };
     final totalBytes = u.totalUsed > 0 ? u.totalUsed : 1;
 
+    // BI26112930: xHold's dashboard. The square is storage used against the plan, free space beneath; beside it the
+    // trash and old versions that can be cleared; the strip counts files, folders and kinds; then where the space goes.
+    String b(double v) => fmtStorageBytes(v.round());
+    final files = u.byFolder.fold<int>(0, (a, x) => a + x.files);
+    final biggest = _largest.isEmpty ? null : _largest.first;
+    final dash = SpaceDashboard(
+      key: const Key('xhold-dashboard'),
+      hero: DashHero(
+        main: DashStat(
+          label: 'Storage used',
+          value: u.totalUsed.toDouble(),
+          format: b,
+          icon: Icons.cloud_done_rounded,
+          color: u.fraction > 0.9 ? C.red : C.greenBright,
+          sub: '${(u.fraction * 100).round()}% of ${fmtStorageBytes(u.quotaBytes)}',
+        ),
+        second: DashStat(
+          label: 'free',
+          value: (u.quotaBytes - u.totalUsed).clamp(0, u.quotaBytes).toDouble(),
+          format: b,
+          icon: Icons.inventory_2_outlined,
+          color: C.cyan,
+        ),
+        footer: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(value: u.fraction, minHeight: 5, backgroundColor: C.surface, color: u.fraction > 0.9 ? C.red : C.greenBright),
+          ),
+      ),
+      side: [
+        DashStat(label: 'In the trash', value: u.trashBytes.toDouble(), format: b, icon: Icons.delete_outline_rounded, color: C.amber,
+            sub: u.trashBytes > 0 ? 'can be cleared' : 'empty'),
+        DashStat(label: 'Old versions', value: u.versionsBytes.toDouble(), format: b, icon: Icons.history_rounded, color: const Color(0xFFBC8CFF)),
+      ],
+      tri: [
+        DashStat(label: 'files', value: files.toDouble(), format: dashCompact, color: C.text),
+        DashStat(label: 'folders', value: u.byFolder.length.toDouble(), color: C.greenBright),
+        DashStat(label: 'kinds of file', value: u.byType.length.toDouble(), color: const Color(0xFF58A6FF)),
+      ],
+      blocks: [
+        DashBlock(
+          title: 'By kind',
+          caption: 'What the space holds, by file type.',
+          accent: const Color(0xFF58A6FF),
+          child: DashBreakdown(items: {for (final x in u.byType) x.label: x.bytes}, format: b),
+          pair: [
+            DashStat(label: 'Largest file', value: (biggest?.size ?? 0).toDouble(), format: b, sub: biggest?.name, icon: Icons.insert_drive_file_rounded,
+                onTap: biggest == null ? null : () => widget.onOpenEntry(biggest)),
+            DashStat(label: 'Products storing here', value: u.bySource.length.toDouble(), icon: Icons.apps_rounded, color: C.amber,
+                detail: (_) => DashBreakdown(items: {for (final x in u.bySource) x.label: x.bytes}, format: b)),
+          ],
+        ),
+      ],
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
       children: [
+        dash,
         // Headline card
         Container(
           padding: const EdgeInsets.all(16),

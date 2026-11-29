@@ -19,6 +19,7 @@
 /// Everything recomputes when a session is written (every 30 seconds while reading) and every 30 seconds while open.
 library;
 
+import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -94,7 +95,13 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
     if (a == null) return;
     _seen = a.version;
     final now = DateTime.now();
-    final sessions = await a.sessionsSince(now.subtract(const Duration(days: 366)));
+    // A database without the sessions table yet (a first launch mid-migration, a test) shows an empty year, not an error.
+    List<ActivitySession> sessions;
+    try {
+      sessions = await a.sessionsSince(now.subtract(const Duration(days: 366)));
+    } catch (_) {
+      sessions = const [];
+    }
     final data = fmt.m(widget.data);
     final groups = fmt.lm(data['groups']).map(LearningGroup.fromApi).toList();
     final tracks = {for (final g in groups) g.id: TrackInfo(g.id, g.label, g.color.toARGB32())};
@@ -265,6 +272,23 @@ class _Kpi extends StatelessWidget {
       );
 }
 
+/// The two small cards after each large iSpark card.
+class _DashPairs {
+  static List<DashStat> after30(LearningStats s) => [
+        DashStat(label: 'Last 30 days', value: s.month, format: _mins, icon: Icons.calendar_month_rounded,
+            delta: LearningStats.change(s.month, s.prevMonth), sub: 'vs the 30 before'),
+        DashStat(label: 'Reading and listening', value: s.listenMinutes, format: _mins, icon: Icons.headphones_rounded,
+            color: C.cyan, sub: '${_mins(s.readMinutes)} reading'),
+      ];
+
+  static List<DashStat> afterWhen(LearningStats s) => [
+        DashStat(label: 'Strongest hour', value: (s.peakHour ?? 0).toDouble(), format: (v) => s.peakHour == null ? '-' : '${v.round()}:00',
+            icon: Icons.schedule_rounded, color: const Color(0xFF58A6FF)),
+        DashStat(label: 'Average session', value: s.avgSessionMin, format: _mins, icon: Icons.timer_outlined, color: C.amber,
+            sub: 'longest ${_mins(s.longestSessionMin)}'),
+      ];
+}
+
 // ── the dashboard ──────────────────────────────────────────────────────────
 
 class IsparkDashboard extends StatelessWidget {
@@ -292,11 +316,13 @@ class IsparkCharts extends StatelessWidget {
           key: const Key('ispark-dashboard'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _NowCard(activity: a),
-            _kpis(s),
-            const SizedBox(height: 12),
+            // BI26112930: the shared layout on top (square hero, two rows, the three-stat strip), then iSpark's own
+            // large cards, each followed by two small ones.
+            SpaceDashboard(top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
             _last30(s),
+            _pair(_DashPairs.after30(s)),
             _whenYouLearn(s),
+            _pair(_DashPairs.afterWhen(s)),
             _whereTimeGoes(s, tracks),
             _trackRings(s, tracks),
             _finishingPace(s),
@@ -311,6 +337,56 @@ class IsparkCharts extends StatelessWidget {
         );
   }
 
+  DashHero _hero(LearningStats s) => DashHero(
+        main: DashStat(
+          label: 'Today',
+          value: s.today,
+          format: _mins,
+          icon: Icons.today_rounded,
+          color: C.greenBright,
+          sub: s.peakHour == null ? 'read or listened' : 'best at ${s.peakHour}:00',
+          detail: (_) => DashBars(values: s.minutesByDay.sublist(s.minutesByDay.length - 14), format: _mins),
+        ),
+        second: DashStat(
+          label: 'day streak',
+          value: s.currentStreak.toDouble(),
+          format: (v) => '${v.round()} d',
+          icon: Icons.local_fire_department_rounded,
+          color: C.amber,
+          sub: 'best ${s.longestStreak} d',
+        ),
+      );
+
+  List<DashStat> _side(LearningStats s) {
+    final done = s.statusCounts['done'] ?? 0;
+    final total = s.statusCounts.values.fold<int>(0, (a, b) => a + b);
+    return [
+      DashStat(label: 'This week', value: s.week, format: _mins, icon: Icons.date_range_rounded, color: const Color(0xFF58A6FF),
+          delta: LearningStats.change(s.week, s.prevWeek), sub: 'vs last week'),
+      DashStat(label: 'Modules done', value: done.toDouble(), icon: Icons.task_alt_rounded, color: const Color(0xFFBC8CFF),
+          sub: total == 0 ? null : 'of $total · ${(done * 100 / total).round()}%',
+          detail: (_) => DashBreakdown(items: {for (final e in s.statusCounts.entries) e.key: e.value})),
+    ];
+  }
+
+  List<DashStat> _tri(LearningStats s) => [
+        DashStat(label: 'sessions', value: s.sessionsCount.toDouble(), color: C.cyan,
+            detail: (_) => Text('Average ${_mins(s.avgSessionMin)}, longest ${_mins(s.longestSessionMin)}, ${s.finishedSessions} read to the end.',
+                style: T.body2.copyWith(color: C.text2))),
+        DashStat(label: 'words read', value: s.wordsRead.toDouble(), format: (v) => _compact(v.round()), color: const Color(0xFFF778BA)),
+        DashStat(label: 'active days this year', value: s.activeDays365.toDouble(), color: C.amber),
+      ];
+
+  Widget _pair(List<DashStat> two) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[0]))),
+          const SizedBox(width: 10),
+          Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[1]))),
+        ]),
+      );
+
+  // ignore: unused_element
   Widget _kpis(LearningStats s) {
     final done = s.statusCounts['done'] ?? 0;
     final total = s.statusCounts.values.fold<int>(0, (a, b) => a + b);

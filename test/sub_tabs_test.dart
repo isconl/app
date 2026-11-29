@@ -68,7 +68,7 @@ void main() {
   });
 
   group('BI26101519: Study tabs', () {
-    testWidgets('Overview, Campus, Tracks, Notes, Activity in that order, Campus selected on a fresh store, Tracks shows the track cards', (tester) async {
+    testWidgets('Overview, Campus, Tracks, Notes, Activity in that order, Overview selected on opening (BI26112930), Tracks shows the track cards', (tester) async {
       tester.view.physicalSize = const Size(900, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -93,8 +93,9 @@ void main() {
       // BI26112914: Overview (the iSpark dashboard), Campus, Tracks, Notes, Activity.
       expect(labels, ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity']);
       final bar = tester.widget<TabBar>(find.byKey(const ValueKey('study-tabs')));
-      expect(bar.controller!.index, 1);
-      // Campus is showing, so no track card yet.
+      // BI26112930: a space always lands on its dashboard.
+      expect(bar.controller!.index, 0);
+      // The dashboard is showing, so no track card yet.
       expect(find.byType(TrackCard), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('study-tab-tracks')));

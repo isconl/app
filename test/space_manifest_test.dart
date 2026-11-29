@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/dashboard/space_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 import 'package:isconl/ui/widgets/space_manifest.dart';
@@ -25,7 +26,7 @@ void main() {
   });
 
   group('fiveDestinations mapper', () {
-    test('maps calendar tabs onto five slots and adds PlannedDestination for Activity', () {
+    test('maps calendar tabs onto five slots; an empty Activity is the analytics day log (BI26112930)', () {
       final tabs = [
         const SpaceTab('Overview', SizedBox()),
         const SpaceTab('Equicycle', SizedBox()),
@@ -34,12 +35,12 @@ void main() {
       ];
       final mapped = fiveDestinations('calendar', tabs);
       expect(mapped.length, 5);
-      expect([for (final t in mapped) t.label], ['Overview', 'Equicycle', 'Month', 'Planner', 'Activity']);
-      expect(isPlannedDestination(mapped[0]), isFalse);
-      expect(isPlannedDestination(mapped[1]), isFalse);
-      expect(isPlannedDestination(mapped[2]), isFalse);
-      expect(isPlannedDestination(mapped[3]), isFalse);
-      expect(isPlannedDestination(mapped[4]), isTrue);
+      // BI26112935: Planner comes before Compass; the unslotted Month keeps its name in the free slot.
+      expect([for (final t in mapped) t.label], ['Overview', 'Equicycle', 'Planner', 'Month', 'Activity']);
+      for (var i = 0; i < 5; i++) {
+        expect(isPlannedDestination(mapped[i]), isFalse);
+      }
+      expect(mapped[4].body, isA<SpaceActivity>());
     });
 
     test('handles renames such as hub Now -> Overview', () {
@@ -59,7 +60,13 @@ void main() {
       expect(mapped[3].label, 'Services');
       expect(isPlannedDestination(mapped[3]), isFalse);
       expect(mapped[4].label, 'Activity');
-      expect(isPlannedDestination(mapped[4]), isTrue);
+      expect(isPlannedDestination(mapped[4]), isFalse, reason: 'BI26112930: the analytics day log');
+    });
+
+    test('an empty Overview is the space\'s analytics dashboard (BI26112930)', () {
+      final mapped = fiveDestinations('teams', const [SpaceTab('Health', SizedBox()), SpaceTab('People', SizedBox())]);
+      expect(mapped[0].label, 'Overview');
+      expect(mapped[0].body, isA<SpaceOverview>());
     });
 
     test('unknown space preserves its tabs unchanged', () {

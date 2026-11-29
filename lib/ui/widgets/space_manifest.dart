@@ -15,7 +15,7 @@ import 'space_header.dart';
 const Map<String, List<String>> spaceDestinations = {
   'hub': ['Overview', 'Today', 'Notices', 'Services', 'Activity'],
   'slate': ['Overview', 'Grid', 'Asks', 'Register', 'Activity'],
-  'calendar': ['Overview', 'Equicycle', 'Compass', 'Planner', 'Activity'],
+  'calendar': ['Overview', 'Equicycle', 'Planner', 'Compass', 'Activity'],
   'compass': ['Overview', 'Now', 'Next', 'Later', 'Activity'],
   'inbox': ['Overview', 'Unread', 'Waiting', 'All', 'Activity'],
   'deck': ['Overview', 'Boards', 'Drafts', 'Sent', 'Activity'],
