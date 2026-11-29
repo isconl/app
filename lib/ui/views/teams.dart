@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/dashboard/space_dashboard.dart';
 import '../../api/client.dart';
 import '../../app_scope.dart';
 import '../../services/teams_api.dart';
@@ -191,6 +192,8 @@ class _TeamsViewState extends State<TeamsView> {
             onTeam: (id) => setState(() => _teamId = id),
           ),
           tabs: [
+            // BI26112930: Teams' dashboard, from the team's own members and work.
+            SpaceTab('Overview', tab([TeamDashboard(team: team)])),
             SpaceTab(tabLabels[0], tab([_Health(team: team, org: org)])),
             SpaceTab(
               tabLabels[1],
@@ -217,11 +220,11 @@ class _TeamsViewState extends State<TeamsView> {
   /// BI26101816: the search finds a team, a member or a work item (any team the hub returned) and opens the tab that holds it.
   static List<SpaceHit> hitsFor(List<Map<String, dynamic>> teams) => [
         for (final t in teams) ...[
-          SpaceHit(title: fmt.s(t['title']), subtitle: 'team', tab: 0),
+          SpaceHit(title: fmt.s(t['title']), subtitle: 'team', tab: 1),
           for (final m in fmt.lm(t['members']))
-            if (fmt.s(m['name']).isNotEmpty) SpaceHit(title: fmt.s(m['name']), subtitle: 'member of ${fmt.s(t['title'])}', tab: 1),
+            if (fmt.s(m['name']).isNotEmpty) SpaceHit(title: fmt.s(m['name']), subtitle: 'member of ${fmt.s(t['title'])}', tab: 2),
           for (final w in fmt.lm(t['work']))
-            if (fmt.s(w['title']).isNotEmpty) SpaceHit(title: fmt.s(w['title']), subtitle: 'work in ${fmt.s(t['title'])}', tab: 2),
+            if (fmt.s(w['title']).isNotEmpty) SpaceHit(title: fmt.s(w['title']), subtitle: 'work in ${fmt.s(t['title'])}', tab: 3),
         ],
       ];
 }
@@ -582,6 +585,58 @@ class _Talk extends StatelessWidget {
       'Talk comes next',
       'Channels, threads and calls for this team arrive in phase 2, through Cover. Until then the team is reached through the Inbox or person to person in Cover.',
       icon: Icons.forum_rounded,
+    );
+  }
+}
+
+/// BI26112930: the square is the ready work the team holds, in days of the shallowest member's depth beneath; beside
+/// it the people and the late work; the strip is by status; then the work by person and by status.
+class TeamDashboard extends StatelessWidget {
+  const TeamDashboard({super.key, required this.team});
+  final Map<String, dynamic> team;
+
+  @override
+  Widget build(BuildContext context) {
+    final members = fmt.lm(team['members']).map(fmt.m).toList();
+    final work = fmt.lm(team['work']).map(fmt.m).toList();
+    final names = {for (final m in members) fmt.s(m['id']): fmt.s(m['name'])};
+    int status(String st) => work.where((w) => fmt.s(w['status']).toLowerCase() == st).length;
+    final late = work.where((w) => w['late'] == true).length;
+    final blocked = work.where((w) => fmt.s(w['blockedNote']).isNotEmpty || fmt.s(w['status']).toLowerCase() == 'blocked').length;
+    final open = work.where((w) => !['done', 'signed'].contains(fmt.s(w['status']).toLowerCase())).toList();
+    final depths = [for (final m in members) fmt.d(m['depth'])]..sort();
+    final byPerson = <String, int>{};
+    for (final w in open) {
+      final n = names[fmt.s(w['memberId'])] ?? 'Unassigned';
+      byPerson[n] = (byPerson[n] ?? 0) + 1;
+    }
+    final byStatus = <String, int>{};
+    for (final w in work) {
+      final st = fmt.s(w['status']).isEmpty ? 'open' : fmt.s(w['status']);
+      byStatus[st] = (byStatus[st] ?? 0) + 1;
+    }
+    return SpaceDashboard(
+      key: const Key('teams-dashboard'),
+      hero: DashHero(
+        main: DashStat(label: 'Open work', value: open.length.toDouble(), icon: Icons.assignment_rounded, sub: fmt.s(team['title']),
+            detail: (_) => DashBreakdown(items: byPerson)),
+        second: DashStat(label: 'days ready, shallowest', value: depths.isEmpty ? 0 : depths.first, format: (v) => v.toStringAsFixed(1),
+            icon: Icons.layers_rounded, color: depths.isNotEmpty && depths.first < 3 ? C.amber : C.cyan),
+      ),
+      side: [
+        DashStat(label: 'People', value: members.length.toDouble(), icon: Icons.groups_rounded, color: const Color(0xFF58A6FF)),
+        DashStat(label: 'Late', value: late.toDouble(), icon: Icons.schedule_rounded, color: late > 0 ? C.red : C.greenBright,
+            sub: blocked > 0 ? '$blocked blocked' : 'nothing blocked'),
+      ],
+      tri: [
+        DashStat(label: 'ready', value: status('ready').toDouble(), color: C.greenBright),
+        DashStat(label: 'in progress', value: (status('in progress') + status('doing') + status('in_progress')).toDouble(), color: const Color(0xFF58A6FF)),
+        DashStat(label: 'done', value: (status('done') + status('signed')).toDouble(), color: C.text),
+      ],
+      blocks: [
+        DashBlock(title: 'Open work by person', caption: 'What each person holds now.', child: DashBreakdown(items: byPerson, max: 8)),
+        DashBlock(title: 'All work by status', accent: C.amber, child: DashBreakdown(items: byStatus)),
+      ],
     );
   }
 }

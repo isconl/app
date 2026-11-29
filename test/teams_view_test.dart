@@ -87,7 +87,10 @@ void main() {
     await pump(tester, data);
     expect(find.byKey(const Key('teams-org')), findsOneWidget);
     expect(find.byKey(const Key('teams-team')), findsOneWidget);
-    // Health (the first tab) holds the depth chips; Work holds the lanes.
+    // BI26112930: Teams lands on its dashboard; Health holds the depth chips; Work holds the lanes.
+    expect(find.byKey(const Key('teams-dashboard')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('teams-tab-health')));
+    await tester.pumpAndSettle();
     expect(find.text('Ann 3.5d'), findsOneWidget);
     expect(find.text('Kid 0d'), findsOneWidget);
     await tester.tap(find.byKey(const Key('teams-tab-work')));
@@ -125,6 +128,9 @@ void main() {
     await tester.tap(find.byKey(const Key('teams-org')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Viva (engagement)').last);
+    await tester.pumpAndSettle();
+    // A new team opens on its dashboard; its Health says the board is Jira.
+    await tester.tap(find.byKey(const Key('teams-tab-health')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Viva is an engagement: its board is Jira'), findsOneWidget);
   });

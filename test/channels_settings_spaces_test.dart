@@ -139,8 +139,8 @@ void main() {
     expect(deck.firstWhere((h) => h.title == 'Work review: Joel').tab, 0);
     expect(deck.firstWhere((h) => h.title == 'Pricing note').tab, 1);
     expect(tools.firstWhere((h) => h.title == 'GitHub').tab, 2);
-    expect(teams.firstWhere((h) => h.title == 'Ann').tab, 1);
-    expect(teams.firstWhere((h) => h.title == 'Queued item').tab, 2);
+    expect(teams.firstWhere((h) => h.title == 'Ann').tab, 2, reason: 'after Overview (BI26112930)');
+    expect(teams.firstWhere((h) => h.title == 'Queued item').tab, 3);
     expect(filterHits(settings, 'sign-in keys').single.title, 'Passkeys');
     await end(t);
   });
