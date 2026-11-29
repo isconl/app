@@ -96,6 +96,10 @@ void main() {
     for (final l in inboxTabLabels) {
       expect(find.text(l), findsWidgets, reason: l);
     }
+    // BI26112930: Inbox lands on its dashboard; the unread thread is one tap away.
+    expect(find.byKey(const Key('inbox-dashboard')), findsOneWidget);
+    await t.tap(find.text('Unread').first);
+    await t.pumpAndSettle();
     expect(find.text('Ada Lovelace'), findsOneWidget);
     await end(t);
   });
@@ -131,7 +135,7 @@ void main() {
     expect(settings.firstWhere((h) => h.title == 'Day close').tab, 0);
     expect(settings.firstWhere((h) => h.title == 'News watch').tab, 1);
     expect(settings.firstWhere((h) => h.title == 'Passkeys').tab, 2);
-    expect(inbox.firstWhere((h) => h.title == 'Ada Lovelace').tab, 0, reason: 'it has an unread message');
+    expect(inbox.firstWhere((h) => h.title == 'Ada Lovelace').tab, 1, reason: 'it has an unread message (Unread follows Overview, BI26112930)');
     expect(deck.firstWhere((h) => h.title == 'Work review: Joel').tab, 0);
     expect(deck.firstWhere((h) => h.title == 'Pricing note').tab, 1);
     expect(tools.firstWhere((h) => h.title == 'GitHub').tab, 2);

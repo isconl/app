@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme.dart' show C;
+import '../widgets/dashboard/space_dashboard.dart';
 import 'package:slate_ui/slate_ui.dart';
 
 import '../../app_scope.dart';
@@ -62,6 +64,38 @@ class SlateOverviewTab extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
+                // BI26112930: xSlate's dashboard. The square is rows closed today (the day's output), what is in
+                // flight beneath; beside it the live sessions and the machines; the strip is pace, alerts and jobs.
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: SpaceDashboard(
+                    key: const Key('xslate-dashboard'),
+                    hero: DashHero(
+                      main: DashStat(
+                        label: 'Closed today',
+                        value: today.closedToday.toDouble(),
+                        icon: Icons.task_alt_rounded,
+                        color: today.belowPace ? C.amber : C.greenBright,
+                        delta: dashChange(today.closedToday, today.weeklyDailyAverage),
+                        sub: 'against ${today.weeklyDailyAverage.toStringAsFixed(1)} a day',
+                        onTap: () => _push(context, 'Register', const BacklogView()),
+                      ),
+                      second: DashStat(label: 'in flight', value: today.inFlight.toDouble(), icon: Icons.sync_rounded, color: const Color(0xFF58A6FF)),
+                    ),
+                    side: [
+                      DashStat(label: 'Sessions live', value: live.length.toDouble(), icon: Icons.smart_toy_rounded, color: const Color(0xFFBC8CFF),
+                          sub: '${sessions.length} known', onTap: () => _push(context, 'Command', SlateHome(client: client, commandStepUp: commandStepUp, writeStepUp: writeStepUp))),
+                      DashStat(label: 'Machines online', value: onlineMachines.toDouble(), format: (v) => '${v.round()} / ${machines.length}',
+                          icon: Icons.dns_rounded, color: onlineMachines < machines.length ? C.amber : C.cyan),
+                    ],
+                    tri: [
+                      DashStat(label: 'a day this week', value: today.weeklyDailyAverage, format: (v) => v.toStringAsFixed(1), color: C.text),
+                      DashStat(label: alerts.length == 1 ? 'alert' : 'alerts', value: alerts.length.toDouble(), color: alerts.isEmpty ? C.greenBright : C.red,
+                          detail: alerts.isEmpty ? null : (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(a))])),
+                      DashStat(label: 'jobs running', value: machines.fold<int>(0, (a, m) => a + m.jobs.length).toDouble(), color: C.amber),
+                    ],
+                  ),
+                ),
                 Text(
                   'Today: ${today.closedToday} closed against a ${today.weeklyDailyAverage.toStringAsFixed(1)} a day average, ${today.inFlight} in flight.',
                   key: const Key('overview-today'),

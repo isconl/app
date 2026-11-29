@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/dashboard/space_dashboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_scope.dart';
@@ -147,7 +148,7 @@ class _InboxViewState extends State<InboxView> {
         SpaceHit(
           title: _nameOfThread(t, personById),
           subtitle: fmt.truncate(fmt.s(t.latest['BODY']).replaceAll('\n', ' '), 90),
-          tab: t.unread > 0 ? 0 : 2,
+          tab: t.unread > 0 ? 1 : 3, // after Overview (BI26112930)
         ),
     ];
   }
@@ -162,6 +163,56 @@ class _InboxViewState extends State<InboxView> {
 
   /// Unread is open threads with unread messages; Waiting is threads snoozed until later or waiting on a
   /// reply (the newest message is one I sent); All is every thread that is not done, snoozed ones included.
+  /// BI26112930: the square is what is unread, the oldest unanswered beneath; beside it the Jira work in progress and
+  /// the next Buffer post; the strip is the week by source; then the seven days and where messages come from.
+  Widget _overview(BuildContext context, ChannelsDash d) {
+    final week = <String, int>{};
+    for (final day in d.perDay) {
+      day.forEach((k, v) => week[k] = (week[k] ?? 0) + v);
+    }
+    final perDay = [for (final day in d.perDay.reversed) day.values.fold<int>(0, (a, b) => a + b).toDouble()];
+    final total = week.values.fold<int>(0, (a, b) => a + b);
+    final old = d.oldestUnanswered;
+    String ago(Duration x) => x.inDays > 0 ? '${x.inDays} d' : (x.inHours > 0 ? '${x.inHours} h' : '${x.inMinutes} min');
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+      child: SpaceDashboard(
+        key: const Key('inbox-dashboard'),
+        hero: DashHero(
+          main: DashStat(label: 'Unread', value: d.unread.toDouble(), icon: Icons.mark_email_unread_rounded,
+              color: d.unread > 0 ? C.amber : C.greenBright, sub: d.unreadDelta == 0 ? 'no change today' : '${d.unreadDelta > 0 ? '+' : ''}${d.unreadDelta} today'),
+          second: DashStat(label: 'oldest unanswered', value: (old?.inMinutes ?? 0).toDouble(),
+              format: (_) => old == null ? '-' : ago(old), icon: Icons.hourglass_top_rounded, color: old != null && old.inDays >= 2 ? C.red : C.cyan),
+        ),
+        side: [
+          DashStat(label: 'Jira in progress', value: d.inProgress.toDouble(), icon: Icons.view_kanban_rounded, color: const Color(0xFF58A6FF),
+              detail: (_) => DashBreakdown(items: d.kanban)),
+          DashStat(label: 'Next Buffer post', value: d.bufferNext.length.toDouble(),
+              format: (_) => d.bufferNext.isEmpty ? 'none' : d.bufferNext.first.when, sub: d.bufferNext.isEmpty ? null : d.bufferNext.first.title,
+              icon: Icons.schedule_send_rounded, color: const Color(0xFFBC8CFF)),
+        ],
+        tri: [
+          DashStat(label: 'messages this week', value: total.toDouble(), color: C.text),
+          DashStat(label: 'from mail', value: (week['Mail'] ?? 0).toDouble(), color: C.greenBright),
+          DashStat(label: 'from Teams', value: (week['Teams'] ?? 0).toDouble(), color: const Color(0xFF58A6FF)),
+        ],
+        blocks: [
+          DashBlock(
+            title: 'Last 7 days',
+            caption: 'Messages in per day; today in amber.',
+            accent: const Color(0xFF58A6FF),
+            child: DashBars(values: perDay, color: const Color(0xFF58A6FF)),
+            pair: [
+              DashStat(label: 'From SMS', value: (week['SMS'] ?? 0).toDouble(), icon: Icons.sms_rounded, color: C.amber),
+              DashStat(label: 'From Jira', value: (week['Jira'] ?? 0).toDouble(), icon: Icons.bug_report_rounded, color: C.red),
+            ],
+          ),
+          DashBlock(title: 'Where messages come from', caption: 'This week, by source.', accent: C.amber, child: DashBreakdown(items: week)),
+        ],
+      ),
+    );
+  }
+
   Widget _part(BuildContext context, int part) {
     final services = AppScope.of(context);
     return SnapshotView(
@@ -259,7 +310,14 @@ class _InboxViewState extends State<InboxView> {
           space: 'inbox',
           searchHint: 'Search messages and people',
           hits: hitsFor,
-          tabs: [for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i))],
+          tabs: [
+            // BI26112930: Inbox's dashboard is its Overview.
+            SpaceTab('Overview', ListenableBuilder(
+              listenable: Listenable.merge([services.store.state, services.store.jira, services.store.buffer]),
+              builder: (context, _) => _overview(context, _dash(services, fmt.lm(fmt.m(services.store.state.value)['feed']))),
+            )),
+            for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i)),
+          ],
         ),
         Positioned(
           top: 0,
