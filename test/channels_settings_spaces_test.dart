@@ -138,7 +138,7 @@ void main() {
     expect(inbox.firstWhere((h) => h.title == 'Ada Lovelace').tab, 1, reason: 'it has an unread message (Unread follows Overview, BI26112930)');
     expect(deck.firstWhere((h) => h.title == 'Work review: Joel').tab, 0);
     expect(deck.firstWhere((h) => h.title == 'Pricing note').tab, 1);
-    expect(tools.firstWhere((h) => h.title == 'GitHub').tab, 2);
+    expect(tools.firstWhere((h) => h.title == 'GitHub').tab, 3, reason: 'after Overview (BI26112930)');
     expect(teams.firstWhere((h) => h.title == 'Ann').tab, 2, reason: 'after Overview (BI26112930)');
     expect(teams.firstWhere((h) => h.title == 'Queued item').tab, 3);
     expect(filterHits(settings, 'sign-in keys').single.title, 'Passkeys');

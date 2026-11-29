@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 
+import '../widgets/dashboard/space_dashboard.dart';
+import 'channels_dash_model.dart' show ChannelsDash;
 import '../../app_scope.dart';
 import '../../data/db.dart';
 import '../../theme.dart';
@@ -99,9 +101,18 @@ class ToolsPrefs extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// BI26112930: a link that names a tool opens it once; otherwise Tools lands on its dashboard.
+  String? openNext;
+  String? takeOpenNext() {
+    final v = openNext;
+    openNext = null;
+    return v;
+  }
+
   Future<void> select(String view, {AppDb? db}) async {
     if (!toolViews.contains(view)) return;
     selected = view;
+    openNext = view;
     notifyListeners();
     if (db != null) {
       try {
@@ -124,11 +135,12 @@ class ToolsView extends StatelessWidget {
 
   /// What the three tabs hold, for the search: each tool and the things it contains.
   static const searchTable = <(String, String, int)>[
-    ('Jira', 'Kanban: issues and transitions', 0),
-    ('Kanban', 'Jira issues by status', 0),
-    ('Social', 'Buffer: queued posts and the desk', 1),
-    ('Buffer', 'scheduled posts', 1),
-    ('GitHub', 'contributions and repositories', 2),
+    // After Overview (BI26112930).
+    ('Jira', 'Kanban: issues and transitions', 1),
+    ('Kanban', 'Jira issues by status', 1),
+    ('Social', 'Buffer: queued posts and the desk', 2),
+    ('Buffer', 'scheduled posts', 2),
+    ('GitHub', 'contributions and repositories', 3),
   ];
 
   static List<SpaceHit> hitsFor(BuildContext context) => [for (final (t, sub, tab) in searchTable) SpaceHit(title: t, subtitle: sub, tab: tab)];
@@ -137,12 +149,14 @@ class ToolsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = prefs ?? ToolsPrefs.instance;
     if (prefs == null) p.ensureLoaded(AppScope.of(context).db);
+    final open = p.takeOpenNext();
     return SpaceView(
       space: 'tools',
       searchHint: 'Search Jira, Social and GitHub',
       hits: hitsFor,
-      initialTab: toolViews.indexOf(p.selected).clamp(0, 2),
+      openTab: open == null ? null : toolViews.indexOf(open) + 1,
       tabs: const [
+        SpaceTab('Overview', ToolsDashboard()),
         SpaceTab('Jira', JiraView()),
         SpaceTab('Social', SocialView()),
         SpaceTab('GitHub', _GithubScroll()),
@@ -420,6 +434,73 @@ class DeckDraftScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 56),
         builder: (context, data) => ReadingSurface(children: [ReadingBody(fmt.s(fmt.m(data)['content']))]),
       ),
+    );
+  }
+}
+
+/// BI26112930: Tools' dashboard. The square is Jira work open, overdue beneath; beside it GitHub notifications and
+/// repositories; the strip is Jira by state; then issues by status and repositories by language.
+class ToolsDashboard extends StatelessWidget {
+  const ToolsDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context).store;
+    return ListenableBuilder(
+      listenable: Listenable.merge([store.jira, store.github]),
+      builder: (context, _) {
+        final issues = fmt.lm(fmt.m(store.jira.value)['issues']);
+        final gh = fmt.m(store.github.value);
+        final repos = fmt.lm(gh['repos']);
+        final notes = fmt.lm(gh['notifications']);
+        final today = fmt.isoDate(DateTime.now());
+        String statusOf(Map<String, dynamic> i) => ChannelsDash.statusOf(i);
+        final byStatus = <String, int>{};
+        for (final i in issues) {
+          final st = statusOf(i);
+          byStatus[st] = (byStatus[st] ?? 0) + 1;
+        }
+        bool isDone(Map<String, dynamic> i) => statusOf(i).toLowerCase().contains('done');
+        final open = issues.where((i) => !isDone(i)).toList();
+        String due(Map<String, dynamic> i) => fmt.s(fmt.m(i['fields'])['duedate']).isNotEmpty ? fmt.s(fmt.m(i['fields'])['duedate']) : fmt.s(i['duedate']);
+        final overdue = open.where((i) => due(i).isNotEmpty && due(i).compareTo(today) < 0).length;
+        final langs = <String, int>{};
+        for (final r in repos) {
+          final l = fmt.s(r['language']).isNotEmpty ? fmt.s(r['language']) : fmt.s(fmt.m(r['primaryLanguage'])['name']);
+          if (l.isEmpty) continue;
+          langs[l] = (langs[l] ?? 0) + 1;
+        }
+        int st(String w) => byStatus.entries.where((e) => e.key.toLowerCase().contains(w)).fold(0, (a, e) => a + e.value);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          child: SpaceDashboard(
+            key: const Key('tools-dashboard'),
+            hero: DashHero(
+              main: DashStat(label: 'Jira open', value: open.length.toDouble(), icon: Icons.bug_report_rounded, color: const Color(0xFF58A6FF),
+                  sub: '${issues.length} on the board', detail: (_) => DashBreakdown(items: byStatus)),
+              second: DashStat(label: 'overdue', value: overdue.toDouble(), icon: Icons.event_busy_rounded, color: overdue > 0 ? C.red : C.greenBright),
+            ),
+            side: [
+              DashStat(label: 'GitHub notifications', value: notes.length.toDouble(), icon: Icons.notifications_rounded, color: const Color(0xFFBC8CFF),
+                  detail: notes.isEmpty ? null : (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final n in notes.take(20))
+                          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(fmt.s(fmt.m(n['subject'])['title']).isEmpty ? fmt.s(n['title']) : fmt.s(fmt.m(n['subject'])['title']))),
+                      ])),
+              DashStat(label: 'Repositories', value: repos.length.toDouble(), icon: Icons.folder_copy_rounded, color: C.greenBright,
+                  sub: '${repos.where((r) => r['isPrivate'] == true).length} private'),
+            ],
+            tri: [
+              DashStat(label: 'to do', value: st('to do').toDouble(), color: C.text),
+              DashStat(label: 'in progress', value: st('progress').toDouble(), color: const Color(0xFF58A6FF)),
+              DashStat(label: 'done', value: st('done').toDouble(), color: C.greenBright),
+            ],
+            blocks: [
+              DashBlock(title: 'Jira by status', accent: const Color(0xFF58A6FF), child: DashBreakdown(items: byStatus)),
+              DashBlock(title: 'Repositories by language', accent: C.amber, child: DashBreakdown(items: langs)),
+            ],
+          ),
+        );
+      },
     );
   }
 }

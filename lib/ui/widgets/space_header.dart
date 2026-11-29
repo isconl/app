@@ -213,6 +213,7 @@ class SpaceView extends StatefulWidget {
     this.top,
     this.showSearch = true,
     this.controller,
+    this.openTab,
   }) : assert(tabs.length >= 2 && tabs.length <= spaceMaxTabs, 'a space has two to $spaceMaxTabs destinations');
 
   /// Stable id for the key prefix and the remembered tab.
@@ -233,6 +234,9 @@ class SpaceView extends StatefulWidget {
   final bool showSearch;
   final SpaceTabController? controller;
 
+  /// BI26112930: a link that names a destination (a slot index) opens it this once instead of the dashboard.
+  final int? openTab;
+
   @override
   State<SpaceView> createState() => _SpaceViewState();
 }
@@ -243,7 +247,7 @@ class _SpaceViewState extends State<SpaceView> {
   // BI26112930 (Sconl, 29 Nov 2026: "whenever i open a subtab, the landing view must always be the dashboard view,
   // even if i was previously in another view"): a space on the five-slot list always opens on Overview, its
   // dashboard. A space outside the list keeps its own first tab.
-  late int _tab = spaceDestinations.containsKey(widget.space) ? 0 : widget.initialTab;
+  late int _tab = widget.openTab ?? (spaceDestinations.containsKey(widget.space) ? 0 : widget.initialTab);
   int _restored = 0;
   bool _read = false;
 
