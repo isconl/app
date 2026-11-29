@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../services/parity3b.dart' show HubParity3bApi;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,6 @@ import '../../util/key_dates.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
-import '../widgets/parity3b_widgets.dart';
 import '../widgets/month_grid.dart';
 import '../widgets/space_header.dart';
 import '../widgets/sub_tabs.dart';
@@ -355,6 +355,21 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (mode != _CalMode.planner) _cycleHeader(),
+        // BI26112935: in the Gregorian month the same round icon switches back to the Equicycle grid.
+        if (mode == _CalMode.gregorian)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: EqIconToggle(
+                key: const Key('eq-to-equicycle'),
+                icon: Icons.swap_horiz_rounded,
+                tip: 'Equicycle grid',
+                on: true,
+                onTap: () => setState(() => _eqGregorian = false),
+              ),
+            ),
+          ),
         if (mode == _CalMode.gregorian)
           Panel(
             padding: const EdgeInsets.all(8),
@@ -588,23 +603,6 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
             },
           ),
         ),
-        const SizedBox(width: 8),
-        SegmentedButton<bool>(
-          key: const Key('cal-grid-toggle'),
-          showSelectedIcon: false,
-          style: ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
-            textStyle: WidgetStatePropertyAll(T.tiny.copyWith(fontWeight: FontWeight.w600)),
-          ),
-          segments: const [
-            ButtonSegment(value: false, label: Text('EQ'), tooltip: 'Equicycle'),
-            ButtonSegment(value: true, label: Text('GR'), tooltip: 'Gregorian'),
-          ],
-          selected: {_eqGregorian},
-          onSelectionChanged: (v) => setState(() => _eqGregorian = v.first),
-        ),
       ]),
     );
   }
@@ -627,6 +625,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           byDay: byDay,
           selected: _selected,
           onSelect: (d) => setState(() => _selected = d),
+          onGregorian: () => setState(() => _eqGregorian = true),
         ),
       ],
     );
@@ -923,6 +922,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
   Future<void> _addDateSheet(BuildContext context) {
     final title = TextEditingController();
     final who = TextEditingController();
+    final note = TextEditingController();
     var kind = 'birthday';
     var recurs = true;
     var noYear = false;
@@ -1001,6 +1001,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   Switch(key: const Key('date-no-year'), value: noYear, onChanged: (v) => setSheet(() => noYear = v)),
                 ]),
               Field(label: 'Whose (optional)', controller: who, hint: 'leave blank for your own'),
+              // BI26112935: a line or two on what the date is, shown under its name on the card.
+              Field(key: const Key('date-note'), label: 'What it is (optional)', controller: note, hint: 'a line or two, shown under its name'),
               if (kind != 'birthday' && kind != 'anniversary')
                 Row(children: [
                   Expanded(child: Text('Repeats every year', style: T.body2)),
@@ -1031,6 +1033,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                           'kind': kind,
                           'recurs': recurs,
                           if (who.text.trim().isNotEmpty) 'who': who.text.trim(),
+                          if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
                         });
                         if (!context.mounted) return;
                         if (!res.ok) {
@@ -1062,8 +1065,51 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 /// back against the full `dates` list (also returned by the same snapshot)
 /// to find each milestone's KIND, same information web's server-composed
 /// card already has for free.
-class _KeyDates extends StatelessWidget {
+/// BI26112935: the stopped key dates, kept in the snapshot table.
+StoppedKeyDates? _stopped;
+Future<StoppedKeyDates> stoppedKeyDates(AppServices services) async {
+  final s = _stopped ??= StoppedKeyDates(
+    () async {
+      final v = (await services.db.getSnapshot('keydates.stopped'))?.$1;
+      return v is String ? v : null;
+    },
+    (v) => services.db.putSnapshot('keydates.stopped', v),
+  );
+  await s.load();
+  return s;
+}
+
+class _KeyDates extends StatefulWidget {
   const _KeyDates({required this.onAdd});
+  final VoidCallback onAdd;
+
+  @override
+  State<_KeyDates> createState() => _KeyDatesState();
+}
+
+class _KeyDatesState extends State<_KeyDates> {
+  StoppedKeyDates? _stop;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stop == null) {
+      try {
+        stoppedKeyDates(AppScope.of(context)).then((s) {
+          if (mounted) setState(() => _stop = s);
+        });
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _KeyDatesBody(onAdd: widget.onAdd, stopped: _stop, onStopped: () => setState(() {}));
+}
+
+class _KeyDatesBody extends StatelessWidget {
+  const _KeyDatesBody({required this.onAdd, required this.stopped, required this.onStopped});
+  final StoppedKeyDates? stopped;
+  final VoidCallback onStopped;
 
   final VoidCallback onAdd;
 
@@ -1089,7 +1135,8 @@ class _KeyDates extends StatelessWidget {
       listenable: services.store.dates,
       builder: (context, _) {
         final value = fmt.m(services.store.dates.value);
-        final dates = fmt.lm(value['dates']);
+        final all = fmt.lm(value['dates']);
+        final dates = stopped == null ? all : stopped!.visible(all);
         // BI26111595: three, chosen on the phone each day (works offline): the most relevant wide, two side by side.
         // BI26112918 (Sconl, 29 Nov 2026): five, the most significant wide, then four square in two rows.
         final picked = pickKeyDates(dates, DateTime.now(), count: 5);
@@ -1166,11 +1213,8 @@ class _KeyDates extends StatelessWidget {
                   trailing: TextButton(
                     key: Key('stop-counting-${k.id}'),
                     onPressed: () async {
-                      final ok = await confirmDeleteDate(ctx, k.id, k.title);
-                      if (ok) {
-                        services.store.dates.refresh();
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      }
+                      final ok = await _stop(ctx, services, k.id, k.title);
+                      if (ok && ctx.mounted) Navigator.pop(ctx);
                     },
                     child: const Text('Stop counting'),
                   ),
@@ -1217,6 +1261,12 @@ class _KeyDates extends StatelessWidget {
     final titleW = Text(k.title,
         maxLines: 2, overflow: TextOverflow.ellipsis, style: (wide ? T.body : T.body2).copyWith(fontWeight: FontWeight.w700, color: C.text, height: 1.2));
     final dateW = Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3));
+    // BI26112935: two small lines under the name saying what the date is.
+    final about = keyDateDescription(d);
+    final aboutW = about.isEmpty
+        ? null
+        : Text(about, key: Key('key-date-about-$id'), maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: T.tiny.copyWith(color: C.text2, height: 1.35, fontSize: 10.5));
     final milestoneW = milestone == null
         ? null
         : Text(milestone, key: Key('key-date-milestone-$id'), maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1224,16 +1274,13 @@ class _KeyDates extends StatelessWidget {
     final close = InkWell(
       key: Key('delete-date-$id'),
       borderRadius: BorderRadius.circular(12),
-      onTap: () async {
-        final ok = await confirmDeleteDate(context, id, k.title);
-        if (ok) services.store.dates.refresh();
-      },
+      onTap: () => _stop(context, services, id, k.title),
       child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.close_rounded, size: 13, color: C.text3)),
     );
 
     return Container(
       key: Key('key-date-card-$id'),
-      padding: EdgeInsets.fromLTRB(14, wide ? 12 : 10, 8, wide ? 14 : 12),
+      padding: EdgeInsets.fromLTRB(14, wide ? 15 : 10, 8, wide ? 17 : 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1253,12 +1300,13 @@ class _KeyDates extends StatelessWidget {
                   numberW,
                 ]),
               ),
-              Container(width: 1, height: 58, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
+              Container(width: 1, height: 66, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Row(children: [Expanded(child: kindW), close]),
                   const SizedBox(height: 2),
                   titleW,
+                  if (aboutW != null) ...[const SizedBox(height: 3), aboutW],
                   const SizedBox(height: 4),
                   dateW,
                   if (milestoneW != null) ...[const SizedBox(height: 3), milestoneW],
@@ -1278,6 +1326,32 @@ class _KeyDates extends StatelessWidget {
               if (milestoneW != null) ...[const SizedBox(height: 2), milestoneW],
             ]),
     );
+  }
+
+  /// BI26112935: hides the date at once and for good, whatever the server answers.
+  Future<bool> _stop(BuildContext context, AppServices services, String id, String title) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Stop counting this date?'),
+        content: Text('$title\n\nThe counter disappears from the calendar. Nothing else is touched.', key: const Key('date-warning')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
+          FilledButton(key: const Key('date-delete-confirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Stop counting')),
+        ],
+      ),
+    );
+    if (sure != true) return false;
+    // Hidden on the phone first and for good; the server is told after, and a refusal or no network changes nothing
+    // here (it stays hidden until the server stops listing it).
+    final s = stopped ?? await stoppedKeyDates(services);
+    await s.stop(id);
+    onStopped();
+    try {
+      await HubParity3bApi(services.api).deleteDate(id);
+    } catch (_) {}
+    services.store.dates.refresh();
+    return true;
   }
 
   static String _thousandsOf(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');

@@ -9,12 +9,12 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../../services/weather.dart';
 
-/// Calendar > Equicycle on the phone (BI26100135): a cycle as 4 rows of 7 (D01 always a Sunday), sprint A and B shaded, today
+/// Calendar > Equicycle on the phone (BI26100135): a cycle as 4 rows of 7 (D01 always a Sunday), sprints I and II told apart by a faint tint, today
 /// lit, the Gregorian date small in every cell; a season band; the Stillweek as its own band in a long year; sun events on their
 /// day; moon and rains overlays that can be switched off; and a year view with all 13 cycles in a scrolling column. Everything
 /// comes from the calendar service through [EquicycleGrids]; nothing here does calendar arithmetic.
 class EquicycleGridView extends StatefulWidget {
-  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage});
+  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage, this.onGregorian});
 
   /// Events by `YYYY-MM-DD`, for the dot on a day that has any.
   final Map<String, List<Map<String, dynamic>>> byDay;
@@ -27,6 +27,9 @@ class EquicycleGridView extends StatefulWidget {
   /// Where to open instead of today's cycle (tests, deep links).
   final int? startYear;
   final int? startPage;
+
+  /// BI26112935: the fifth toggle switches the calendar to the Gregorian month. Null hides nothing; it does nothing.
+  final VoidCallback? onGregorian;
 
   @override
   State<EquicycleGridView> createState() => _EquicycleGridViewState();
@@ -66,16 +69,59 @@ IconData eqMarkIcon(String kind) => switch (kind) {
       _ => Icons.circle,
     };
 
-/// Sprint A and B, told apart by a slim marker beside their rows instead of shading every cell.
+/// Sprint I and II (the data says A and B). BI26112935 (Sconl, 29 Nov 2026): no marker column at the side any more; the
+/// grid is split in two, each half under a very faint tint of its colour, a hairline between them.
 const eqSprintA = Color(0xFF3FB950);
 const eqSprintB = Color(0xFF58A6FF);
+
+/// The name a sprint is shown by: I for the first, II for the second, whatever the data spells it as.
+String eqSprintName(Object? s) => switch ('$s'.trim().toUpperCase()) {
+      'A' || '1' || 'I' => 'I',
+      'B' || '2' || 'II' => 'II',
+      final x => x,
+    };
+
+/// BI26112935: one round icon toggle, the five of them in one row above the grid.
+class EqIconToggle extends StatelessWidget {
+  const EqIconToggle({super.key, required this.icon, required this.tip, required this.on, required this.onTap});
+  final IconData icon;
+  final String tip;
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: Semantics(
+          button: true,
+          toggled: on,
+          label: tip,
+          child: InkResponse(
+            onTap: onTap,
+            radius: 22,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? NavTint.bg : Colors.transparent,
+                border: Border.all(color: on ? NavTint.border : Colors.transparent),
+              ),
+              child: Icon(icon, size: 18, color: on ? NavTint.fg : C.text3),
+            ),
+          ),
+        ),
+      );
+}
 
 class _EquicycleGridViewState extends State<EquicycleGridView> {
   int? _year;
   int _page = 1;
   bool _yearView = false;
   bool _moon = true;
-  bool _rains = true;
+  // BI26112935: one weather switch (the forecast on each day and the rains), in place of the rains alone.
+  bool _weather = true;
 
   EquicycleGrids get _store => widget.grids ?? EquicycleGrids.instance;
 
@@ -172,30 +218,39 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
   }
 
   Widget _controlsWrap(EqGrid grid, int page) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
         if (!_yearView) ...[
           IconButton(key: const Key('eq-prev'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _step(-1)),
-          Text('${grid.year} · ${page == 14 ? 'Stillweek' : 'C${page.toString().padLeft(2, '0')}'} of ${grid.yearLabel}',
-              key: const Key('eq-where'), style: T.w600(T.small)),
+          Flexible(
+            child: Text('${grid.year} · ${page == 14 ? 'Stillweek' : 'C${page.toString().padLeft(2, '0')}'} of ${grid.yearLabel}',
+                key: const Key('eq-where'), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small)),
+          ),
           IconButton(key: const Key('eq-next'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _step(1)),
         ] else
-          Text('Year ${grid.yearLabel}: ${_short(grid.start)} ${grid.start.substring(0, 4)} to ${_short(grid.end)} ${grid.end.substring(0, 4)}', style: T.w600(T.small)),
+          Flexible(
+            child: Text('Year ${grid.yearLabel}: ${_short(grid.start)} ${grid.start.substring(0, 4)} to ${_short(grid.end)} ${grid.end.substring(0, 4)}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small)),
+          ),
+        const Spacer(),
         TextButton(key: const Key('eq-today'), onPressed: () => setState(() => _year = null), child: const Text('Today')),
-        ChoiceChip(key: const Key('eq-view-cycle'), label: const Text('Cycle'), selected: !_yearView, onSelected: (_) => setState(() => _yearView = false)),
-        ChoiceChip(key: const Key('eq-view-year'), label: const Text('Year'), selected: _yearView, onSelected: (_) => setState(() => _yearView = true)),
-        FilterChip(key: const Key('eq-moon'), label: const Text('Moon'), selected: _moon, onSelected: (v) => setState(() => _moon = v)),
-        FilterChip(
-          key: const Key('eq-rains'),
-          label: Text(grid.rainsLocation.isEmpty ? 'Rains' : 'Rains (${grid.rainsLocation})'),
-          selected: _rains,
-          onSelected: (v) => setState(() => _rains = v),
+      ]),
+      // BI26112935 (Sconl, 29 Nov 2026): the toggles are five minimal icons in one row: cycle, year, moon, weather, and
+      // the switch to the Gregorian month (it used to be a pill beside the cycle word, which needs the room).
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        EqIconToggle(key: const Key('eq-view-cycle'), icon: Icons.view_week_rounded, tip: 'Cycle', on: !_yearView, onTap: () => setState(() => _yearView = false)),
+        EqIconToggle(key: const Key('eq-view-year'), icon: Icons.calendar_view_month_rounded, tip: 'Year', on: _yearView, onTap: () => setState(() => _yearView = true)),
+        EqIconToggle(key: const Key('eq-moon'), icon: Icons.nightlight_round, tip: 'Moon', on: _moon, onTap: () => setState(() => _moon = !_moon)),
+        EqIconToggle(
+          key: const Key('eq-weather'),
+          icon: Icons.wb_cloudy_rounded,
+          tip: grid.rainsLocation.isEmpty ? 'Weather' : 'Weather and the rains (${grid.rainsLocation})',
+          on: _weather,
+          onTap: () => setState(() => _weather = !_weather),
         ),
-      ],
-    );
+        EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian),
+      ]),
+    ]);
   }
 
   Widget _legend() {
@@ -203,11 +258,11 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     Widget bar(Color c) => Container(width: 3, height: 11, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)));
     Widget dot(String kind) => Icon(eqMarkIcon(kind), size: 11, color: eqMarkColor(kind));
     return Wrap(spacing: 12, runSpacing: 4, children: [
-      item(bar(eqSprintA), 'sprint A'),
-      item(bar(eqSprintB), 'sprint B'),
+      item(bar(eqSprintA), 'sprint I'),
+      item(bar(eqSprintB), 'sprint II'),
       item(dot('event'), 'event'),
       item(const Icon(Icons.wb_cloudy_rounded, size: 11, color: Color(0xFFE3B341)), 'weather'),
-      if (_rains) item(dot('rains'), 'rains'),
+      if (_weather) item(dot('rains'), 'rains'),
       item(dot('solstice'), 'solstice'),
       item(dot('equinox'), 'equinox'),
       if (_moon) ...[item(dot('new-moon'), 'new moon'), item(dot('full-moon'), 'full moon')],
@@ -215,7 +270,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
   }
 
   Widget _weekdays() => Row(children: [
-        const SizedBox(width: 12),
+        const SizedBox(width: 3),
         for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
       ]);
 
@@ -239,31 +294,19 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     for (var w = 0; w * 7 < days.length; w++) {
       final week = days.skip(w * 7).take(7).toList();
       final sprint = week.first.sprint;
-      final firstOfSprint = sprint != lastSprint;
+      final changed = lastSprint != null && sprint != lastSprint;
       lastSprint = sprint;
-      final sc = sprint == 'B' ? eqSprintB : sprint == 'A' ? eqSprintA : C.border;
-      rows.add(IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // BI26112919: the sprint is a slim coloured marker at the row's side, lettered on its first row only.
-          SizedBox(
-            key: Key('eq-sprint-${week.first.date}'),
-            width: small ? 6 : 12,
-            child: Column(children: [
-              if (firstOfSprint && !small && sprint.isNotEmpty)
-                Text(sprint, style: T.tiny.copyWith(fontSize: 8, color: sc, fontWeight: FontWeight.w700)),
-              Expanded(
-                child: Center(
-                  child: Container(
-                    width: 2.5,
-                    margin: const EdgeInsets.symmetric(vertical: 2),
-                    decoration: BoxDecoration(color: sc.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-          for (final c in week) Expanded(child: _cell(c, grid, todayKey, small)),
-        ]),
+      final sc = sprint == 'B' ? eqSprintB : sprint == 'A' ? eqSprintA : Colors.transparent;
+      // BI26112935: a hairline where sprint II begins, and each half under a faint tint of its colour.
+      if (changed) rows.add(Container(height: 0.8, margin: const EdgeInsets.symmetric(vertical: 1.5), color: C.borderMid));
+      rows.add(Container(
+        key: Key('eq-sprint-${week.first.date}'),
+        decoration: BoxDecoration(color: sc.withValues(alpha: sprint == 'B' ? 0.07 : 0.045), borderRadius: BorderRadius.circular(5)),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final c in week) Expanded(child: _cell(c, grid, todayKey, small)),
+          ]),
+        ),
       ));
     }
     return Container(
@@ -290,13 +333,13 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     final items = widget.byDay[c.date] ?? const [];
     final past = c.date.compareTo(todayKey) < 0;
     final date = DateTime.parse(c.date);
-    final weather = WeatherService.instance.dayOf(c.date);
+    final weather = _weather ? WeatherService.instance.dayOf(c.date) : null;
     final dots = <String>{
       if (items.any((e) => fmt.s(e['source']) != 'microsoft' && fmt.s(e['source']) != 'keydate')) 'event',
       // BI26111595: a key date wears its kind's colour (birthday violet, deadline amber, ...).
       for (final e in items.where((e) => fmt.s(e['source']) == 'keydate')) 'kd:${fmt.s(e['kind'])}',
       if (items.any((e) => fmt.s(e['source']) == 'microsoft')) 'event-microsoft',
-      for (final m in grid.marksFor(c.date, rains: _rains, moon: _moon)) m.kind,
+      for (final m in grid.marksFor(c.date, rains: _weather, moon: _moon)) m.kind,
     };
     return GestureDetector(
       key: Key('eq-cell-${c.date}'),
