@@ -17,6 +17,7 @@ import '../data/db.dart';
 import '../util/day_blocks.dart';
 import '../util/fmt.dart' as fmt;
 import 'alerts.dart';
+import 'alerts_worker.dart';
 import 'day_close_planner.dart';
 import 'notify_plans.dart';
 import 'notify_prefs.dart';
@@ -38,7 +39,10 @@ class NotifyCenter {
   Future<void> start(AppServices s) async {
     if (_s != null) return;
     _s = s;
-    await _prefs.attach(SnapshotKeyValue(s.db));
+    final kv = SnapshotKeyValue(s.db);
+    await _prefs.attach(kv);
+    AlertService.instance.memory = kv;
+    unawaited(syncAlertsSchedule());
     _lastUseLocation = _prefs.useLocation;
     _prefs.addListener(_onPrefs);
     _weather.locate = _locate;
@@ -73,11 +77,15 @@ class NotifyCenter {
 
   void _planWeather() {
     final now = DateTime.now();
+    // The background check reads the place from here, so rain coming follows you with the app closed.
+    final s = _s;
+    if (s != null) unawaited(s.db.putSnapshot(weatherPlaceKey, placeJson(_weather.place)));
     unawaited(AlertService.instance
         .scheduleMorningWeather(planMorningWeather(_weather.days, now, _prefs.weatherMorningMin, _weather.place.name)));
     final rain = rainComing(_weather.hours, now, threshold: _prefs.rainThreshold);
     if (rain != null && (_lastRain == null || now.difference(_lastRain!) > const Duration(hours: 3))) {
       _lastRain = now;
+      if (s != null) unawaited(s.db.putSnapshot(rainAtKey, now.toIso8601String()));
       unawaited(AlertService.instance.showRainComing(rain.text, _weather.place.name == 'Your location' ? 'where you are' : 'in ${_weather.place.name}'));
     }
   }

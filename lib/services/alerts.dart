@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -7,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../util/fmt.dart' as fmt;
+import '../console/console_mode.dart' show ConsoleKeyValue;
 import '../data/analytics.dart';
 import 'close_feed.dart' show CloseNotice;
 import 'notify_plans.dart' show PlannedNotice;
@@ -52,7 +54,7 @@ class AlertService {
     return on;
   }
 
-  Future<void> init() async {
+  Future<void> init({bool askPermission = true}) async {
     if (_ready || kIsWeb) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     tzdata.initializeTimeZones();
@@ -67,15 +69,39 @@ class AlertService {
         if (p == blocksPayload || p == weatherPayload) onOpen?.call(p);
       },
     );
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    if (askPermission) {
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    }
     _ready = true;
   }
 
-  Future<void> showAgentAlerts(List<Map<String, dynamic>> fresh) async {
+  /// BI26112929 (Sconl: the notifications must reach his watch): which agent alerts were already raised, kept on the
+  /// phone so the app and the background task never raise the same one twice, across launches.
+  ConsoleKeyValue? memory;
+  static const _notifiedKey = 'alerts.notified';
+
+  Future<List<Map<String, dynamic>>> _unraised(List<Map<String, dynamic>> fresh) async {
+    final m = memory;
+    if (m == null) return fresh;
+    List<String> done;
+    try {
+      final raw = await m.read(_notifiedKey);
+      done = raw == null ? <String>[] : (jsonDecode(raw) as List).map((e) => '$e').toList();
+    } catch (_) {
+      done = <String>[];
+    }
+    final out = [for (final n in fresh) if (!done.contains(fmt.s(n['ID']))) n];
+    done.addAll(out.map((n) => fmt.s(n['ID'])));
+    await m.write(_notifiedKey, jsonEncode(done.length > 500 ? done.sublist(done.length - 500) : done));
+    return out;
+  }
+
+  Future<void> showAgentAlerts(List<Map<String, dynamic>> all) async {
     if (!_ready || !_on(NotifyKind.agentAlerts)) return;
+    final fresh = await _unraised(all);
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         'isconl_alerts',
@@ -230,17 +256,18 @@ class AlertService {
         category: AndroidNotificationCategory.reminder,
       ),
     );
+    // Exact, so a block's notice comes on the minute (and on the watch with it); inexact if exact alarms are refused.
+    var mode = AndroidScheduleMode.exactAllowWhileIdle;
     var i = 0;
     for (final n in plan.take(_blockSlots)) {
-      await _plugin.zonedSchedule(
-        _blockBase + i++,
-        n.title,
-        n.body,
-        tz.TZDateTime.from(n.at.toUtc(), tz.UTC),
-        details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: blocksPayload,
-      );
+      final id = _blockBase + i++;
+      final at = tz.TZDateTime.from(n.at.toUtc(), tz.UTC);
+      try {
+        await _plugin.zonedSchedule(id, n.title, n.body, at, details, androidScheduleMode: mode, payload: blocksPayload);
+      } catch (_) {
+        mode = AndroidScheduleMode.inexactAllowWhileIdle;
+        await _plugin.zonedSchedule(id, n.title, n.body, at, details, androidScheduleMode: mode, payload: blocksPayload);
+      }
     }
   }
 

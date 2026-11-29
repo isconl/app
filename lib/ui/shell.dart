@@ -805,6 +805,10 @@ class SyncIndicator extends StatelessWidget {
   }
 }
 
+/// Where each tab (0 Command, 1 Inbox, 2 Work, 3 Life, 4 Systems) sits on the bar, and back: Life shows before Work.
+const navSlotOfTab = [0, 1, 3, 2, 4];
+const navTabOfSlot = [0, 1, 3, 2, 4];
+
 /// BI26101809: the five bottom tabs. Channels, Projects, Personal and Systems wear Sconl's own icons (single-path SVGs
 /// traced from his PNGs, under assets/icons/nav/), tinted by the nav: dim at rest, the nav green when selected. Command
 /// keeps its glyph.
@@ -812,8 +816,9 @@ class SyncIndicator extends StatelessWidget {
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
       const PillNavItem(icon: Icons.bolt_rounded, label: 'Command', initial: 'C'),
       const PillNavItem(icon: Icons.share_rounded, label: 'Inbox', initial: 'I', svgAsset: 'assets/icons/nav/channels.svg'),
-      const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
+      // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
       const PillNavItem(icon: Icons.person_rounded, label: 'Life', initial: 'L', svgAsset: 'assets/icons/nav/personal.svg'),
+      const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
       PillNavItem(icon: Icons.settings_rounded, label: 'Systems', initial: 'S', svgAsset: 'assets/icons/nav/systems.svg', badge: alerts),
     ];
 
@@ -838,8 +843,8 @@ class _BottomBar extends StatelessWidget {
       builder: (context, _) {
         final n = services.sync.newAlerts;
         return PillNavBar(
-          index: tab,
-          onSelect: onTab,
+          index: navSlotOfTab[tab],
+          onSelect: (slot) => onTab(navTabOfSlot[slot]),
           items: bottomNavItems(alerts: n > 0 ? _AlertCount(n) : null),
         );
       },

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'alerts_worker.dart' show alertsTaskName, runAlertsBackground;
 import 'dart:io' show Platform;
 
 import 'package:battery_plus/battery_plus.dart';
@@ -60,6 +61,8 @@ void prefetchDispatcher() {
     if (task == closeFeedTaskName) return runCloseFeedBackground();
     // BI26112302: notes and the outbox leave the phone whenever it has a network, app open or not.
     if (task == notesSyncTaskName) return runNotesSyncBackground();
+    // BI26112929: agent alerts and rain coming reach the phone (and its watch) with the app closed.
+    if (task == alertsTaskName) return runAlertsBackground();
     try {
       final db = await AppDb.open();
       final session = SessionService();

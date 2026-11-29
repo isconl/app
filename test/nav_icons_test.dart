@@ -11,12 +11,15 @@ import 'package:isconl/ui/widgets/nav_bar.dart';
 void main() {
   test('Channels, Projects, Personal and Systems use the new assets; Command keeps its glyph', () {
     final items = bottomNavItems();
-    expect(items.map((i) => i.label), ['Command', 'Inbox', 'Work', 'Life', 'Systems']);
+    // Sconl, 29 Nov 2026: Life before Work on the bar; the tab numbers behind them do not move.
+    expect(items.map((i) => i.label), ['Command', 'Inbox', 'Life', 'Work', 'Systems']);
+    expect([for (var t = 0; t < 5; t++) navTabOfSlot[navSlotOfTab[t]]], [0, 1, 2, 3, 4]);
+    expect(items[navSlotOfTab[3]].label, 'Life');
     expect(items[0].svgAsset, isNull);
     expect(items.sublist(1).map((i) => i.svgAsset), [
       'assets/icons/nav/channels.svg',
-      'assets/icons/nav/projects.svg',
       'assets/icons/nav/personal.svg',
+      'assets/icons/nav/projects.svg',
       'assets/icons/nav/systems.svg',
     ]);
   });
