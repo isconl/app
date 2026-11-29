@@ -32,23 +32,20 @@ void main() {
     expect(File('assets/icons/nav_projects.svg').existsSync(), isFalse, reason: 'the old icon is gone');
   });
 
-  testWidgets('the bar draws the four SVGs, dim at rest and the nav green when selected', (t) async {
+  testWidgets('BI26112906: the bar draws bold initials, dim at rest and the nav green when selected', (t) async {
     Future<void> pump(int index) => t.pumpWidget(MaterialApp(
           home: Scaffold(bottomNavigationBar: PillNavBar(index: index, onSelect: (_) {}, items: bottomNavItems())),
         ));
     await pump(0);
-    final pics = find.byType(SvgPicture);
-    expect(pics, findsNWidgets(4));
-    ColorFilter? filterOf(int i) => t.widget<SvgPicture>(pics.at(i)).colorFilter;
-    final dim = ColorFilter.mode(C.text3, BlendMode.srcIn);
-    final green = ColorFilter.mode(C.greenBright, BlendMode.srcIn);
-    // at rest: dim
-    for (var i = 0; i < 4; i++) {
-      expect(filterOf(i), dim, reason: 'tab ${i + 1} at rest');
+    expect(find.byType(SvgPicture), findsNothing);
+    Color? colourOf(String initial) => t.widget<Text>(find.text(initial)).style?.color;
+    for (final i in ['Ch', 'P', 'Pe', 'S']) {
+      expect(colourOf(i), C.text3, reason: '$i at rest');
+      expect(t.widget<Text>(find.text(i)).style?.fontWeight, FontWeight.w800);
     }
     await pump(1);
     await t.pump();
-    expect(filterOf(0), green, reason: 'Channels selected');
-    expect(filterOf(1), dim);
+    expect(colourOf('Ch'), C.greenBright, reason: 'Channels selected');
+    expect(colourOf('P'), C.text3);
   });
 }

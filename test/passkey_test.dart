@@ -144,7 +144,8 @@ void main() {
     }
     expect(find.text('Passkey rejected'), findsOneWidget);
     expect(find.text('QUICK PIN'), findsOneWidget);
-    expect(find.byKey(const Key('login-passkey')), findsNothing);
+    // BI26112910: the passkey stays on offer beside the code forms, so a second try needs no extra tap.
+    expect(find.byKey(const Key('login-passkey')), findsOneWidget);
   });
 
   testWidgets('with no passkey on the server, or an unsupported phone, there is no passkey button', (tester) async {

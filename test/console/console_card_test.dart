@@ -105,17 +105,18 @@ void main() {
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
     });
 
-    testWidgets('skip buttons move 15 s back and 30 s forward', (tester) async {
+    testWidgets('a long press on previous and next moves 15 s back and 30 s forward', (tester) async {
       await pumpPlayer(tester);
       await tester.runAsync(() async {
         audio.pos.add(const Duration(minutes: 2));
         await Future<void>.delayed(Duration.zero);
       });
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('console-player-forward')));
+      // BI26112902: the ring's buttons are previous and next; a long press on each skips 15 s back or 30 s forward.
+      await tester.longPress(find.byKey(const ValueKey('console-player-next')));
       await tester.pump();
       expect(audio.seeks.last, const Duration(minutes: 2, seconds: 30));
-      await tester.tap(find.byKey(const ValueKey('console-player-back')));
+      await tester.longPress(find.byKey(const ValueKey('console-player-prev')));
       await tester.pump();
       expect(audio.seeks.last, const Duration(minutes: 2, seconds: 15));
     });

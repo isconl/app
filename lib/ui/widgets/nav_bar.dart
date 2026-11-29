@@ -153,6 +153,7 @@ class _NavPill extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Text(item.initial!,
+                  semanticsLabel: '',
                   maxLines: 1,
                   style: TextStyle(
                       fontSize: 16, height: 1, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: tint)),

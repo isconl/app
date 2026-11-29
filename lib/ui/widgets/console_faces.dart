@@ -231,15 +231,13 @@ class _PlayerControls extends StatelessWidget {
     // BI26112902: previous, play or pause, next. The ring still scrubs; a long press on previous or next skips
     // 15 seconds back or 30 forward.
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      GestureDetector(
+      _IconTap(
+        key: const ValueKey('console-player-prev'),
+        icon: Icons.skip_previous_rounded,
+        size: 28,
+        label: 'Previous, hold to go back 15 seconds',
+        onTap: player.hasPrevious ? player.previous : null,
         onLongPress: enabled ? player.skipBackward : null,
-        child: _IconTap(
-          key: const ValueKey('console-player-prev'),
-          icon: Icons.skip_previous_rounded,
-          size: 28,
-          tooltip: 'Previous (hold: back 15 s)',
-          onTap: player.hasPrevious ? player.previous : null,
-        ),
       ),
       _IconTap(
         key: const ValueKey('console-player-play'),
@@ -249,15 +247,13 @@ class _PlayerControls extends StatelessWidget {
         tooltip: player.playing ? 'Pause' : 'Play',
         onTap: enabled ? player.togglePlay : null,
       ),
-      GestureDetector(
+      _IconTap(
+        key: const ValueKey('console-player-next'),
+        icon: Icons.skip_next_rounded,
+        size: 28,
+        label: 'Next, hold to go forward 30 seconds',
+        onTap: player.hasNext ? player.next : null,
         onLongPress: enabled ? player.skipForwardNow : null,
-        child: _IconTap(
-          key: const ValueKey('console-player-next'),
-          icon: Icons.skip_next_rounded,
-          size: 28,
-          tooltip: 'Next (hold: forward 30 s)',
-          onTap: player.hasNext ? player.next : null,
-        ),
       ),
     ]);
   }
@@ -784,15 +780,34 @@ class _Chip extends StatelessWidget {
 }
 
 class _IconTap extends StatelessWidget {
-  const _IconTap({super.key, required this.icon, required this.size, required this.onTap, this.color, this.tooltip});
+  const _IconTap({super.key, required this.icon, required this.size, required this.onTap, this.color, this.tooltip, this.onLongPress, this.label});
   final IconData icon;
   final double size;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Color? color;
   final String? tooltip;
 
+  /// A screen-reader label for a button whose long press does something else (a tooltip would take the long press).
+  final String? label;
+
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => onLongPress != null
+      ? Semantics(
+          button: true,
+          label: label,
+          child: InkResponse(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            radius: (size + 8) / 2,
+            child: SizedBox(
+              width: size + 8,
+              height: size + 8,
+              child: Icon(icon, size: size, color: onTap == null ? C.text3 : (color ?? C.text)),
+            ),
+          ),
+        )
+      : IconButton(
         onPressed: onTap,
         tooltip: tooltip,
         padding: EdgeInsets.zero,
