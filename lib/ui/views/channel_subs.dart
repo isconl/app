@@ -12,6 +12,7 @@ import '../widgets/space_header.dart';
 import 'github.dart';
 import 'jira.dart';
 import 'social.dart';
+import '../widgets/tenant_link.dart';
 
 /// BI26092637: the Channels sub-tabs come from `/api/nav`, never from a list in
 /// the app. Mobile shows Inbox (landing), Deck, Teams and Tools; the nav views
@@ -48,13 +49,13 @@ List<ChannelSub> channelPlan(dynamic navValue) {
       final kind = _kindOf(item.view);
       if (kind == null) continue;
       if (out.any((s) => s.kind == kind)) continue;
-      out.add(ChannelSub(kind, kind == ChannelKind.tools ? 'Tools' : item.label));
+      out.add(ChannelSub(kind, switch (kind) { ChannelKind.tools => 'Tools', ChannelKind.deck => 'QDeck', _ => item.label }));
     }
   }
   if (out.isEmpty) {
     return const [
       ChannelSub(ChannelKind.inbox, 'Inbox'),
-      ChannelSub(ChannelKind.deck, 'Deck'),
+      ChannelSub(ChannelKind.deck, 'QDeck'),
       ChannelSub(ChannelKind.teams, 'Teams'),
       ChannelSub(ChannelKind.tools, 'Tools'),
     ];
@@ -214,7 +215,7 @@ class DeckChannelView extends StatelessWidget {
     ];
   }
 
-  static const _empty = EmptyState('Deck is not connected yet', 'Boards and drafts appear here once the hub serves the studio.', icon: Icons.dashboard_customize_rounded);
+  static const _empty = EmptyState('QDeck is not connected yet', 'Boards and drafts appear here once the hub serves the studio.', icon: Icons.dashboard_customize_rounded);
 
   Widget _studioTab(BuildContext context, {required bool boards}) {
     final services = AppScope.of(context);
@@ -299,7 +300,7 @@ class DeckChannelView extends StatelessWidget {
       searchHint: 'Search boards, drafts and sent documents',
       hits: hitsFor,
       tabs: [
-        SpaceTab(tabLabels[0], _studioTab(context, boards: true)),
+        SpaceTab(tabLabels[0], withTenantLink('deck', '/api/deck/studio', _studioTab(context, boards: true))),
         SpaceTab(tabLabels[1], _studioTab(context, boards: false)),
         SpaceTab(tabLabels[2], _sentTab(context)),
       ],

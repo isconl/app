@@ -32,7 +32,7 @@ void main() {
       {'key': 'x', 'label': 'X', 'children': [{'view': '', 'label': 'bad'}, {'view': 'ops', 'label': 'Ops'}]},
     ]);
     expect(g.map((e) => e.label), ['COMMAND', 'PROJECTS', 'X']);
-    expect(g[0].items.map((e) => e.label), ['Hub', 'Slate']);
+    expect(g[0].items.map((e) => e.label), ['Hub', 'xSlate']);
     expect(g[2].items.single.view, 'ops');
     expect(parseNavGroups({'groups': navFixture}).length, 2);
     expect(parseNavGroups(null), isEmpty);
@@ -74,7 +74,7 @@ void main() {
     expect(tester.getTopLeft(find.byType(NavMenuScreen)).dx, 0);
     expect(find.byKey(const Key('nav-close')), findsOneWidget);
     expect(find.textContaining('Dig'), findsWidgets);
-    final ys = [for (final l in ['Hub', 'Slate', 'Products', 'Codex']) tester.getTopLeft(find.text(l)).dy];
+    final ys = [for (final l in ['Hub', 'xSlate', 'Products', 'Codex']) tester.getTopLeft(find.text(l)).dy];
     expect(ys, [...ys]..sort());
     await tester.tap(find.byKey(const Key('nav-close')));
     await tester.pumpAndSettle();
