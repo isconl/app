@@ -84,7 +84,7 @@ void main() {
       ),
     ));
     await t.pump();
-    for (final k in ['eq-view-cycle', 'eq-view-year', 'eq-moon', 'eq-rains']) {
+    for (final k in ['eq-view-cycle', 'eq-view-year', 'eq-moon', 'eq-weather', 'eq-to-gregorian']) {
       final chip = find.byKey(Key(k));
       expect(chip, findsOneWidget, reason: k);
       final theme = Theme.of(t.element(chip)).chipTheme;

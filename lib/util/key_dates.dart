@@ -208,3 +208,66 @@ String? keyDateMilestone(KeyDate k, DateTime today, {int within = 45}) {
   final ms = m.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
   return left == 0 ? '$ms days today' : '$ms days in $left ${left == 1 ? 'day' : 'days'}';
 }
+
+/// BI26112935: what a key date is, in a sentence or two, for the line under its name. The date's own NOTE wins; the
+/// major public dates carry a written description so the card is never bare.
+const Map<String, String> keyDateDescriptions = {
+  "new year's day": 'The first day of the Gregorian year, a public holiday in Kenya.',
+  'good friday': 'The Friday before Easter, marking the crucifixion; a public holiday in Kenya.',
+  'easter monday': 'The day after Easter Sunday, a public holiday in Kenya.',
+  'labour day': "International Workers' Day, honouring workers and the labour movement.",
+  'madaraka day': 'Kenya gained internal self-rule on 1 June 1963, the first step to independence.',
+  'eid al-fitr': 'The end of Ramadan, the month of fasting; a public holiday in Kenya.',
+  'idd ul-fitr': 'The end of Ramadan, the month of fasting; a public holiday in Kenya.',
+  'utamaduni day': "A day for Kenya's many cultures and heritage, once Moi Day.",
+  'mashujaa day': "Heroes' Day: honouring those who fought for Kenya's independence.",
+  'jamhuri day': 'Kenya became independent on 12 December 1963 and a republic a year later, on the same day.',
+  'christmas day': 'The Christian feast of the birth of Jesus, a public holiday.',
+  'boxing day': 'The day after Christmas, a public holiday in Kenya.',
+  "valentine's day": 'A day for the people you love.',
+  "mother's day": 'A day to honour mothers, the second Sunday of May.',
+  "father's day": 'A day to honour fathers, the third Sunday of June.',
+};
+
+/// The description shown under a key date's name: its NOTE, else the written one for a major date, else empty.
+String keyDateDescription(Map<String, dynamic> d) {
+  final note = fmt.s(d['NOTE']).trim();
+  if (note.isNotEmpty && note != '-') return note;
+  return keyDateDescriptions[fmt.s(d['TITLE']).trim().toLowerCase()] ?? '';
+}
+
+/// BI26112935 (Sconl, 29 Nov 2026: "when i click the x to stop counting, it should actually stop counting"): the ids
+/// stopped on this phone. A stopped date is hidden at once and stays hidden across restarts, even while the server
+/// has not yet answered (offline) or still lists it; it is dropped from the set once the server no longer has it.
+class StoppedKeyDates {
+  StoppedKeyDates(this._read, this._write);
+  final Future<String?> Function() _read;
+  final Future<void> Function(String) _write;
+  final Set<String> ids = {};
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final raw = await _read();
+      if (raw != null && raw.isNotEmpty) ids.addAll(raw.split(',').where((x) => x.isNotEmpty));
+    } catch (_) {}
+  }
+
+  Future<void> stop(String id) async {
+    ids.add(id);
+    await _write(ids.join(','));
+  }
+
+  /// The dates still counted. Ids the server no longer lists are forgotten, so the set never grows without end.
+  List<Map<String, dynamic>> visible(List<Map<String, dynamic>> dates) {
+    final present = {for (final d in dates) fmt.s(d['ID'])};
+    final gone = ids.where((i) => !present.contains(i)).toList();
+    if (gone.isNotEmpty) {
+      ids.removeAll(gone);
+      _write(ids.join(','));
+    }
+    return [for (final d in dates) if (!ids.contains(fmt.s(d['ID']))) d];
+  }
+}
