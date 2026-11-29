@@ -17,7 +17,9 @@ import 'services/branding.dart';
 import 'services/clock.dart';
 import 'services/close_feed.dart';
 import 'services/day_close_planner.dart';
+import 'services/passcode.dart' show PasscodeResult;
 import 'services/platform.dart';
+import 'services/session.dart' show SessionService;
 import 'services/prefetch.dart';
 import 'services/notes_sync_worker.dart';
 import 'services/prefetch_worker.dart';
@@ -35,6 +37,7 @@ import 'ui/login.dart';
 import 'ui/views/day_close.dart';
 import 'readiness/readiness_host.dart';
 import 'ui/widgets/journal_access.dart';
+import 'ui/widgets/passcode_setup.dart';
 import 'ui/widgets/common.dart';
 import 'ui/widgets/space_header.dart' show SpaceNavMode;
 
@@ -374,29 +377,53 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _tryUnlock() async {
-    if (_authInFlight) return;
+  /// Fingerprint first. Returns false when the sensor said no or is not there, so the lock screen can offer the
+  /// passcode (BI26112910). With no passcode set, a phone with no working sensor still fails open as before.
+  Future<bool> _tryUnlock() async {
+    if (_authInFlight) return false;
     _authInFlight = true;
+    final session = AppScope.of(context).session;
     try {
       final auth = LocalAuthentication();
       final can =
           await auth.canCheckBiometrics || await auth.isDeviceSupported();
       if (!can) {
-        setState(() => _unlocked = true);
-        return;
+        if (!session.hasPasscode && mounted) setState(() => _unlocked = true);
+        return !session.hasPasscode;
       }
       final ok = await auth.authenticate(
         localizedReason: 'Unlock iSconl',
         options: const AuthenticationOptions(stickyAuth: true),
       );
-      if (ok && mounted) setState(() => _unlocked = true);
+      if (ok) {
+        await session.passcode.resetAttempts();
+        if (mounted) setState(() => _unlocked = true);
+      }
+      return ok;
     } catch (_) {
-      // Sensor unavailable: fail open on the user's own device rather than
-      // locking him out of his own brain. The vault token stays encrypted.
-      if (mounted) setState(() => _unlocked = true);
+      // Sensor unavailable: with no passcode, fail open on his own device rather than lock him out of his own
+      // brain (the vault token stays encrypted). With a passcode, the passcode is the way in.
+      if (!session.hasPasscode && mounted) setState(() => _unlocked = true);
+      return !session.hasPasscode;
     } finally {
       _authInFlight = false;
     }
+  }
+
+  void _unlockWithPasscode() {
+    if (mounted) setState(() => _unlocked = true);
+  }
+
+  /// BI26112910: after a sign-in on a phone with no passcode yet, offer to set one, once, on a centred card.
+  bool _passcodeOfferChecked = false;
+  Future<void> _maybeOfferPasscode(SessionService session) async {
+    if (_passcodeOfferChecked || kIsWeb) return;
+    _passcodeOfferChecked = true;
+    if (session.hasPasscode || await session.passcode.offered) return;
+    await session.passcode.markOffered();
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await showPasscodeSetup(ctx, session, firstTime: true);
   }
 
   @override
@@ -411,6 +438,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         }
         if (!session.authenticated) {
           _unlocked = false;
+          _passcodeOfferChecked = false;
           return LoginScreen(onAuthenticated: () {
             final share = _pendingShare;
             _pendingShare = null;
@@ -421,12 +449,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         // _armBiometricsIfUnchosen guards on kIsWeb) but the check is
         // repeated here so this gate doesn't depend on that invariant holding.
         if (session.biometricLock && !_unlocked && !kIsWeb) {
-          return _LockScreen(onUnlock: _tryUnlock);
+          return _LockScreen(
+              onUnlock: _tryUnlock, onPasscodeOk: _unlockWithPasscode);
         }
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _startWidgetSync(services);
           _startCloseFeed(services);
           _startClock(services);
+          _maybeOfferPasscode(session);
         });
         return const AdaptiveShell();
       },
@@ -435,45 +465,134 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 }
 
 class _LockScreen extends StatefulWidget {
-  const _LockScreen({required this.onUnlock});
-  final Future<void> Function() onUnlock;
+  const _LockScreen({required this.onUnlock, required this.onPasscodeOk});
+  final Future<bool> Function() onUnlock;
+  final VoidCallback onPasscodeOk;
 
   @override
   State<_LockScreen> createState() => _LockScreenState();
 }
 
 class _LockScreenState extends State<_LockScreen> {
+  final _code = TextEditingController();
+  bool _showPasscode = false;
+  bool _checking = false;
+  String? _error;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onUnlock());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fingerprint());
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fingerprint() async {
+    final ok = await widget.onUnlock();
+    if (!ok && mounted && AppScope.of(context).session.hasPasscode) {
+      setState(() => _showPasscode = true);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_checking) return;
+    final session = AppScope.of(context).session;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    final r = await session.passcode.verify(_code.text);
+    if (!mounted) return;
+    switch (r) {
+      case PasscodeResult.ok:
+      case PasscodeResult.notSet:
+        widget.onPasscodeOk();
+      case PasscodeResult.wrong:
+        final left = await session.passcode.attemptsLeft;
+        if (!mounted) return;
+        HapticFeedback.heavyImpact();
+        _code.clear();
+        setState(() => _error = 'Not that one. $left ${left == 1 ? 'try' : 'tries'} left before sign-out.');
+      case PasscodeResult.lockedOut:
+        await session.passcode.resetAttempts();
+        await session.logout();
+    }
+    if (mounted) setState(() => _checking = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasPasscode = AppScope.of(context).session.hasPasscode;
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Orbiting, because this screen is an active wait rather than an
-            // idle one - the agent is there, the door is not open yet.
-            const BrandMark(size: 44, motion: BrandMotion.working),
-            const SizedBox(height: 18),
-            Text('Welcome back', style: T.title),
-            const SizedBox(height: 6),
-            // Not "Locked / Biometric unlock required". This is the everyday
-            // door now, not an error state - the copy should read like being
-            // let in, because that is what is happening. The session is still
-            // signed in behind this screen; the fingerprint is the only step.
-            Text('Unlock with your fingerprint', style: T.small),
-            const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: widget.onUnlock,
-              icon: const Icon(Icons.fingerprint_rounded, size: 18),
-              label: const Text('Unlock'),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Orbiting, because this screen is an active wait rather than an
+                // idle one - the agent is there, the door is not open yet.
+                const Center(child: BrandMark(size: 44, motion: BrandMotion.working)),
+                const SizedBox(height: 18),
+                Center(child: Text('Welcome back', style: T.title)),
+                const SizedBox(height: 6),
+                // Not "Locked / Biometric unlock required". This is the everyday door, so it reads like being let in.
+                Center(
+                  child: Text(
+                      _showPasscode ? 'Enter your passcode' : 'Unlock with your fingerprint',
+                      style: T.small),
+                ),
+                const SizedBox(height: 22),
+                if (_showPasscode) ...[
+                  TextField(
+                    key: const Key('lock-passcode'),
+                    controller: _code,
+                    autofocus: true,
+                    obscureText: true,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontFamily: 'JetBrains Mono', fontSize: 22, letterSpacing: 8, color: C.text),
+                    decoration: const InputDecoration(hintText: 'passcode'),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _checking ? null : _submit,
+                    child: _checking ? const MiniSpinner() : const Text('Unlock'),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(_error!, style: T.small.copyWith(color: C.red), textAlign: TextAlign.center),
+                  ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _fingerprint,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                    label: const Text('Use fingerprint'),
+                  ),
+                ] else ...[
+                  OutlinedButton.icon(
+                    onPressed: _fingerprint,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                    label: const Text('Unlock'),
+                  ),
+                  if (hasPasscode)
+                    TextButton(
+                      key: const Key('lock-use-passcode'),
+                      onPressed: () => setState(() => _showPasscode = true),
+                      child: Text('Use passcode', style: T.small.copyWith(color: C.text3)),
+                    ),
+                ],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

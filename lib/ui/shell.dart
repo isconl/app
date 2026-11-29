@@ -275,7 +275,8 @@ class _ShellState extends State<Shell> {
     _SubTab('Rhythm',    RhythmView(onOpenSub: _switchSub)),
     const _SubTab('iSpark', LearningView()),
     const _SubTab('QFloat',   FinanceView()),
-    const _SubTab('Codex',   CodexView()),
+    // BI26112912: Codex moves to the drawer only; his files and media take the sub-tab (Sconl, 29 Nov 2026).
+    const _SubTab('xHold',   HoldSpace()),
   ];
 
   List<_SubTab> _subsFor(int tab) => switch (tab) {

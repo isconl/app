@@ -167,7 +167,7 @@ void main() {
 
       // Landing sub-tab is Inbox (index 0, uppercase section title; BI26092606)
       expect(find.text('INBOX'), findsOneWidget);
-      expect(find.text('Deck'), findsOneWidget);
+      expect(find.text('QDeck'), findsOneWidget);
       expect(find.text('Teams'), findsOneWidget);
       expect(find.text('Tools'), findsOneWidget);
 
@@ -190,7 +190,7 @@ void main() {
       // Left 1: Inbox -> Deck, still on Channels
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('Deck'), C.greenBg);
+      expect(tileColor('QDeck'), C.greenBg);
 
       // Left 2: Deck -> Teams
       await swipe(-500);

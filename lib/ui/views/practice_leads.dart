@@ -59,7 +59,7 @@ class _PracticeLeadsState extends State<PracticeLeads> {
     try {
       final r = fmt.m(await api.postJson('/api/practice/leads/$what', {'kind': fmt.s(lead['kind']), 'id': fmt.s(lead['id']), 'status': ?status}));
       if (r['ok'] != true) throw ApiException(0, fmt.s(r['error']).isEmpty ? 'refused' : fmt.s(r['error']));
-      messenger.showSnackBar(SnackBar(content: Text(what == 'convert' ? 'Proposal drafted in Deck' : 'Marked $status')));
+      messenger.showSnackBar(SnackBar(content: Text(what == 'convert' ? 'Proposal drafted in QDeck' : 'Marked $status')));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {

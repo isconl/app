@@ -22,7 +22,7 @@ void main() {
     test('order and labels follow the nav; Kanban, Buffer and GitHub fold into one Tools tab', () {
       final plan = channelPlan(nav([('inbox', 'Inbox'), ('canvas', 'Canvas'), ('teams', 'Teams'), ('jira', 'Kanban'), ('social', 'Buffer'), ('github', 'GitHub')]));
       expect(plan.map((p) => p.kind), [ChannelKind.inbox, ChannelKind.deck, ChannelKind.teams, ChannelKind.tools]);
-      expect(plan.map((p) => p.label), ['Inbox', 'Canvas', 'Teams', 'Tools']);
+      expect(plan.map((p) => p.label), ['Inbox', 'QDeck', 'Teams', 'Tools']);
     });
 
     test('Tools sits where the first tool is, and a reordered nav reorders the tabs', () {
@@ -37,14 +37,14 @@ void main() {
 
     test('no nav yet falls back to Inbox, Deck, Teams, Tools', () {
       for (final v in [null, <dynamic>[], {'groups': []}]) {
-        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'Deck', 'Teams', 'Tools']);
+        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'QDeck', 'Teams', 'Tools']);
       }
     });
 
     test("hub's CHANNELS (Inbox, iSocial, QCove, Deck, Tools) gives the phone those tabs in that order (BI26111597)", () {
       final plan = channelPlan(nav([('inbox', 'Inbox'), ('circle', 'iSocial'), ('cove', 'QCove'), ('deck', 'Deck'), ('tools', 'Tools')]));
       expect(plan.map((p) => p.kind), [ChannelKind.inbox, ChannelKind.circle, ChannelKind.cove, ChannelKind.deck, ChannelKind.tools]);
-      expect(plan.map((p) => p.label), ['Inbox', 'iSocial', 'QCove', 'Deck', 'Tools']);
+      expect(plan.map((p) => p.label), ['Inbox', 'iSocial', 'QCove', 'QDeck', 'Tools']);
       expect(toolViewsIn(nav([('inbox', 'Inbox'), ('tools', 'Tools')])), ['jira', 'social', 'github'], reason: 'with no individual tool items, all three are on offer');
     });
 

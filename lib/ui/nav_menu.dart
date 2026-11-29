@@ -43,7 +43,7 @@ List<NavGroupDef> parseNavGroups(dynamic json) {
     final items = <NavItemDef>[];
     for (final c in fmt.lm(g['children'])) {
       final view = fmt.s(c['view']);
-      final itemLabel = fmt.s(c['label']);
+      final itemLabel = productLabel(view, fmt.s(c['label']));
       if (view.isEmpty || itemLabel.isEmpty) continue;
       final attrs = <String, String>{for (final e in fmt.m(c['attrs']).entries) e.key: fmt.s(e.value)};
       items.add(NavItemDef(view: view, label: itemLabel, attrs: attrs, routed: c['routed'] != false));
@@ -324,4 +324,14 @@ class _NavMenuScreenState extends State<NavMenuScreen> with SingleTickerProvider
       ),
     );
   }
+}
+
+/// BI26112911: the printed product names, whatever an older nav on the server still says (Sconl, 29 Nov 2026: the
+/// deck label "still shows just 'deck'"). Deck is QDeck, the slate view is xSlate.
+String productLabel(String view, String label) {
+  final v = view.toLowerCase();
+  final l = label.trim();
+  if ((v == 'deck' || v == 'canvas') && (l.toLowerCase() == 'deck' || l.toLowerCase() == 'canvas')) return 'QDeck';
+  if ((v == 'slate' || v == 'tasks' || v == 'backlog') && l.toLowerCase() == 'slate') return 'xSlate';
+  return label;
 }

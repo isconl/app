@@ -7,6 +7,7 @@ import '../../app_scope.dart';
 import '../../util/fmt.dart' as fmt;
 import '../../services/slate_hub_client.dart';
 import 'slate_tabs.dart';
+import '../widgets/tenant_link.dart';
 
 /// BS26102104: Slate is three tabs on the phone: Overview (the dashboard), Grid (projects by type, a cell opens its rows)
 /// and Asks (decisions, manual activities, blockers, runbook approvals). Sessions and commands, Tasks and the Register
@@ -59,12 +60,13 @@ class SlateView extends StatelessWidget {
       initialTab: remembered.index,
       hits: hitsFor,
       tabs: [
-        SpaceTab(label(SlateTab.overview), SlateOverviewTab(
+        // BI26112911: says whether this is reaching his slate, through hub's relay.
+        SpaceTab(label(SlateTab.overview), withTenantLink('slate', '/api/slate/sessions', SlateOverviewTab(
           client: client,
           agents: null,
           commandStepUp: passkeyStepUp(app.api, app.session.passkeys),
           writeStepUp: write,
-        )),
+        ))),
         SpaceTab(label(SlateTab.grid), SlateGridTab(client: client, writeStepUp: write)),
         SpaceTab(label(SlateTab.asks), SlateAsksTab(client: client, writeStepUp: write)),
       ],

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
 
@@ -19,6 +20,7 @@ import '../widgets/widget_settings_card.dart';
 import '../../services/cx_grants.dart';
 import '../widgets/news_watch_card.dart';
 import '../widgets/passkeys_card.dart';
+import '../widgets/passcode_setup.dart';
 import '../widgets/status_briefs_card.dart';
 import '../../services/day_close_planner.dart';
 import '../../util/day_close.dart';
@@ -206,10 +208,43 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                         Switch(
                           value: session.biometricLock,
-                          onChanged: (v) => session.setBiometricLock(v),
+                          // BI26112910: with a passcode set the lock stays on.
+                          onChanged: session.hasPasscode ? null : (v) => session.setBiometricLock(v),
                         ),
                       ],
                     ),
+                    if (!kIsWeb) ...[
+                      const Divider(),
+                      Row(
+                        children: [
+                          const Icon(Icons.password_rounded, size: 20, color: C.text2),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Passcode', style: T.body2),
+                                Text(
+                                    session.hasPasscode
+                                        ? 'Set. Fingerprint first, the passcode when the sensor cannot.'
+                                        : 'Not set. Set one to open the app with your fingerprint and no codes.',
+                                    style: T.tiny),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            key: const Key('settings-passcode'),
+                            onPressed: () => showPasscodeSetup(context, session),
+                            child: Text(session.hasPasscode ? 'Change' : 'Set up'),
+                          ),
+                          if (session.hasPasscode)
+                            TextButton(
+                              onPressed: () => session.clearPasscode(),
+                              child: Text('Remove', style: T.small.copyWith(color: C.text3)),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
