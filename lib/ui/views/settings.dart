@@ -10,6 +10,7 @@ import '../update_flow.dart';
 import '../widgets/apk_link_button.dart';
 import '../widgets/parity9c_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/dashboard/space_overview.dart';
 import '../widgets/slate_closes_card.dart';
 import '../widgets/standard_tag.dart';
 import '../widgets/integrations_section.dart';
@@ -87,7 +88,8 @@ class _SettingsViewState extends State<SettingsView> {
   ];
 
   static List<SpaceHit> hitsFor(BuildContext context) => [
-        for (final (title, sub, tab) in searchTable) SpaceHit(title: title, subtitle: sub, tab: tab),
+        // BI26112930: Overview is tab 0, so each section's tab moves one along.
+        for (final (title, sub, tab) in searchTable) SpaceHit(title: title, subtitle: sub, tab: tab + 1),
       ];
 
   @override
@@ -96,7 +98,11 @@ class _SettingsViewState extends State<SettingsView> {
       space: 'settings',
       searchHint: 'Search settings',
       hits: hitsFor,
-      tabs: [for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i))],
+      tabs: [
+        // BI26112930: Settings lands on the shared Overview built from its own use (time, opens, changes made).
+        const SpaceTab('Overview', SpaceOverview(space: 'settings', title: 'Settings')),
+        for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i)),
+      ],
     );
   }
 

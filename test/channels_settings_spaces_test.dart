@@ -86,6 +86,9 @@ void main() {
     for (final l in settingsTabLabels) {
       expect(find.text(l), findsWidgets, reason: l);
     }
+    // BI26112930: Settings lands on its Overview; General is one tap away.
+    await t.tap(find.text('General').first);
+    await t.pumpAndSettle();
     expect(find.text('DAY CLOSE'), findsOneWidget);
     await end(t);
   });
@@ -132,9 +135,10 @@ void main() {
       return const SizedBox();
     })));
     expect(rhythm.firstWhere((h) => h.title == 'Walk after lunch').tab, 1);
-    expect(settings.firstWhere((h) => h.title == 'Day close').tab, 0);
-    expect(settings.firstWhere((h) => h.title == 'News watch').tab, 1);
-    expect(settings.firstWhere((h) => h.title == 'Passkeys').tab, 2);
+    // Overview is Settings' tab 0 (BI26112930), so General is 1.
+    expect(settings.firstWhere((h) => h.title == 'Day close').tab, 1);
+    expect(settings.firstWhere((h) => h.title == 'News watch').tab, 2);
+    expect(settings.firstWhere((h) => h.title == 'Passkeys').tab, 3);
     expect(inbox.firstWhere((h) => h.title == 'Ada Lovelace').tab, 1, reason: 'it has an unread message (Unread follows Overview, BI26112930)');
     expect(deck.firstWhere((h) => h.title == 'Work review: Joel').tab, 0);
     expect(deck.firstWhere((h) => h.title == 'Pricing note').tab, 1);
