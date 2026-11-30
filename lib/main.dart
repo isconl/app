@@ -226,7 +226,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     // BI26112930: the analytics log, on the phone, from the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(Analytics.instance.attach(SnapshotKeyValue(AppScope.of(context).db)));
+      unawaited(Analytics.instance.attach(SnapshotKeyValue(AppScope.of(context).db)).then((_) => _analyticsSync()));
       Analytics.instance.count('app.open');
       Analytics.instance.start('app.time');
     });
@@ -284,14 +284,26 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 
   /// BI26101529: the live close poll runs while the app is in front; the 15-minute background task covers the rest.
+  /// BI26112933: this phone's analytics days go to the server and every other device's come back. Best effort: when
+  /// the server cannot take them yet, they stay on the phone and go next time.
+  void _analyticsSync() {
+    if (!mounted) return;
+    final api = AppScope.of(context).api;
+    unawaited(Analytics.instance.sync(
+      get: (p) => api.getJson(p, stored: false),
+      post: (p, b) => api.postJson(p, b, queueIfOffline: false),
+    ));
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // BI26112930: app opens and time in front, by the second; timers stop and the day is written as it goes away.
     if (state == AppLifecycleState.resumed) {
       Analytics.instance.count('app.open');
       Analytics.instance.start('app.time');
+      _analyticsSync();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      unawaited(Analytics.instance.pauseAll());
+      unawaited(Analytics.instance.pauseAll().then((_) => _analyticsSync()));
     }
     // BI26101528: taps queued by the tile and widget while the app was away are taken over each time it is in front.
     if (state == AppLifecycleState.resumed) _runClockPass();

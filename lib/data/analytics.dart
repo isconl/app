@@ -4,16 +4,24 @@
 /// even offline". Every space keeps counters and timers here: how often it is opened and which destination, how long
 /// it is on screen (by the second), what was done in it (each write, sent or queued offline), notifications raised by
 /// kind, minutes listened, app opens and foreground time, and an hour-of-day profile. One record per day, kept on the
-/// device in the snapshot table (400 days), so every dashboard reads them with no network. Nothing leaves the phone
-/// from here; the hub ingestion is its own row.
+/// device in the snapshot table (400 days), so every dashboard reads them with no network.
+///
+/// BI26112933: never lost. Each phone has a stable device id; the days it changed are pushed to hub (signal's
+/// /analytics/days, append-only, merged by max per device, day and key), and every other device's days are pulled
+/// back, so a new phone sees its whole history and the totals are this phone's days plus the others'. A day pushed
+/// twice can never count twice: within a day each value only grows, and the server keeps the largest.
 library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter/widgets.dart';
 
 import '../console/console_mode.dart' show ConsoleKeyValue;
+
+/// BI26112933: the other devices' share of a day, summed, as pulled from the server.
+String analyticsRemoteKey(DateTime d) => analyticsDayKey(d).replaceFirst('analytics.day.', 'analytics.remote.');
 
 String analyticsDayKey(DateTime d) =>
     'analytics.day.${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -236,6 +244,9 @@ class Analytics extends ChangeNotifier {
         if (i > 0) _cache[key] = stored; // past days do not change
       }
       final d = AnalyticsDay(date)..merge(stored);
+      // BI26112933: the other devices' share of the day, as pulled from the server.
+      final remote = await _readRemote(date);
+      if (remote != null) d.merge(remote);
       final p = _pending[key];
       if (p != null) d.merge(p);
       if (i == 0) {
@@ -258,6 +269,20 @@ class Analytics extends ChangeNotifier {
     }
   }
 
+  Future<AnalyticsDay?> _readRemote(DateTime date) async {
+    final key = analyticsRemoteKey(date);
+    if (_remoteCache.containsKey(key)) return _remoteCache[key];
+    AnalyticsDay? d;
+    try {
+      final raw = await _store?.read(key);
+      if (raw != null) d = AnalyticsDay.fromJson(date, jsonDecode(raw));
+    } catch (_) {}
+    _remoteCache[key] = d;
+    return d;
+  }
+
+  final Map<String, AnalyticsDay?> _remoteCache = {};
+
   /// Writes what is pending into its day.
   Future<void> flush() async {
     final store = _store;
@@ -270,9 +295,98 @@ class Analytics extends ChangeNotifier {
       try {
         await store.write(e.key, jsonEncode(day.toJson()));
         _cache.remove(e.key);
+        await _markDirty(e.key.substring('analytics.day.'.length));
       } catch (_) {
         _pending.putIfAbsent(e.key, () => AnalyticsDay(e.value.date)).merge(e.value);
       }
+    }
+  }
+
+  // ---- BI26112933: sync with the server ----
+
+  static const _deviceKey = 'analytics.device';
+  static const _dirtyKey = 'analytics.dirty';
+  static const _pulledKey = 'analytics.pulledAt';
+
+  /// This phone's id: random, made once, kept with the analytics.
+  Future<String> deviceId() async {
+    final store = _store;
+    final have = await store?.read(_deviceKey);
+    if (have != null && have.isNotEmpty) return have;
+    final rnd = Random.secure();
+    final id = 'd${List.generate(12, (_) => rnd.nextInt(36).toRadixString(36)).join()}';
+    await store?.write(_deviceKey, id);
+    return id;
+  }
+
+  Future<Set<String>> _dirty() async {
+    try {
+      final raw = await _store?.read(_dirtyKey);
+      return raw == null ? <String>{} : (jsonDecode(raw) as List).map((e) => '$e').toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> _markDirty(String day) async {
+    final d = await _dirty();
+    if (d.add(day)) await _store?.write(_dirtyKey, jsonEncode(d.toList()..sort()));
+  }
+
+  bool _syncing = false;
+
+  /// Push this phone's changed days, then pull every other device's days. [get] and [post] are hub's JSON calls.
+  /// Returns false (and keeps everything for next time) when the server cannot take it yet.
+  Future<bool> sync({
+    required Future<dynamic> Function(String path) get,
+    required Future<dynamic> Function(String path, Map<String, dynamic> body) post,
+  }) async {
+    final store = _store;
+    if (store == null || _syncing) return false;
+    _syncing = true;
+    try {
+      await flush();
+      final device = await deviceId();
+      final dirty = await _dirty();
+      if (dirty.isNotEmpty) {
+        final days = <String, dynamic>{};
+        for (final day in dirty) {
+          final date = DateTime.tryParse(day);
+          if (date == null) continue;
+          days[day] = (await _read(analyticsDayKey(date), date)).toJson();
+        }
+        final res = await post('/api/analytics/days', {'device': device, 'days': days});
+        if (res is! Map || res['ok'] != true || res['queued'] == true) return false;
+        // Days written again while the push was in flight are marked again by flush, so nothing is dropped.
+        final still = await _dirty()..removeAll(dirty);
+        await store.write(_dirtyKey, jsonEncode(still.toList()..sort()));
+      }
+      final now = _clock();
+      final last = DateTime.tryParse(await store.read(_pulledKey) ?? '');
+      final since = (last == null ? now.subtract(const Duration(days: keepDays)) : last.subtract(const Duration(days: 2)));
+      final sinceDay = analyticsDayKey(since).substring('analytics.day.'.length);
+      final got = await get('/api/analytics/days?since=$sinceDay');
+      if (got is! Map || got['devices'] is! Map) return false;
+      final others = <String, AnalyticsDay>{};
+      (got['devices'] as Map).forEach((dev, days) {
+        if (dev == device || days is! Map) return;
+        days.forEach((day, rec) {
+          final date = DateTime.tryParse('$day');
+          if (date == null) return;
+          others.putIfAbsent('$day', () => AnalyticsDay(date)).merge(AnalyticsDay.fromJson(date, rec));
+        });
+      });
+      for (final e in others.entries) {
+        await store.write(analyticsRemoteKey(e.value.date), jsonEncode(e.value.toJson()));
+      }
+      _remoteCache.clear();
+      await store.write(_pulledKey, now.toIso8601String());
+      if (others.isNotEmpty) notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _syncing = false;
     }
   }
 
@@ -280,6 +394,7 @@ class Analytics extends ChangeNotifier {
   void resetForTest() {
     _pending.clear();
     _cache.clear();
+    _remoteCache.clear();
     _running.clear();
     _space = null;
     _spaceTab = null;
