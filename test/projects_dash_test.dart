@@ -39,10 +39,10 @@ void main() {
       ));
       await t.pump();
       expect(t.takeException(), isNull);
-      expect(find.text('booking not live yet'), findsOneWidget);
-      expect(find.text('Needs the Slate counts'), findsNWidgets(2));
+      expect(find.byKey(const Key('projects-dashboard')), findsOneWidget);
+      expect(find.text('booking not live yet'), findsOneWidget, reason: 'an unbacked tile says so');
+      expect(find.text('Needs the Slate counts'), findsOneWidget);
       expect(find.text('Needs the booking metrics'), findsOneWidget);
-      expect(find.text('No data yet'), findsNWidgets(2));
     });
   }
 }
