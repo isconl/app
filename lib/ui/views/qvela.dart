@@ -20,6 +20,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
 import '../widgets/centered_card.dart';
+import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/common.dart' show MiniSpinner, toast;
 
 /// The vela API base.
@@ -247,33 +248,44 @@ class _QVelaViewState extends State<QVelaView> {
     );
   }
 
+  /// BI26112930: QVela opens on the shared dashboard. The square is what answers, down beneath; beside it the
+  /// average response time and the slowest host; the strip is sites, portals and not yet checked; then hosts by engine
+  /// and response time by host.
   Widget _summary(int total, int up, int checked) {
+    final sites = _sites ?? const <VelaSite>[];
     final down = checked - up;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: C.border),
-        gradient: LinearGradient(colors: [C.green.withValues(alpha: 0.12), C.panel], begin: Alignment.topLeft, end: Alignment.bottomRight),
+    final last = {for (final s in sites) if (_checks[s.host]?.isNotEmpty ?? false) s.host: _checks[s.host]!.last};
+    final answered = last.values.where((c) => c.up).toList();
+    final avgMs = answered.isEmpty ? 0.0 : answered.fold<int>(0, (a, c) => a + c.ms) / answered.length;
+    final slowest = last.entries.where((e) => e.value.up).fold<MapEntry<String, SiteCheck>?>(null, (m, e) => m == null || e.value.ms > m.value.ms ? e : m);
+    final byEngine = <String, int>{};
+    for (final s in sites) {
+      byEngine[s.engine] = (byEngine[s.engine] ?? 0) + 1;
+    }
+    final ms = {for (final e in last.entries) if (e.value.up) e.key: e.value.ms};
+    return SpaceDashboard(
+      key: const Key('qvela-dashboard'),
+      hero: DashHero(
+        main: DashStat(label: 'answering', value: up.toDouble(), icon: Icons.public_rounded, color: C.greenBright, sub: '$total sites and portals'),
+        second: DashStat(label: 'down', value: down < 0 ? 0 : down.toDouble(), icon: Icons.cloud_off_rounded, color: down > 0 ? C.red : C.greenBright),
       ),
-      child: Row(children: [
-        _stat('$total', 'sites and portals', C.text),
-        _stat('$up', 'answering', C.greenBright),
-        _stat('$down', down == 1 ? 'down' : 'down', down > 0 ? C.red : C.text3),
-      ]),
+      side: [
+        DashStat(label: 'average response', value: avgMs, format: (v) => answered.isEmpty ? '-' : '${v.round()} ms', icon: Icons.speed_rounded,
+            color: const Color(0xFF58A6FF)),
+        DashStat(label: 'slowest', value: (slowest?.value.ms ?? 0).toDouble(), format: (v) => slowest == null ? '-' : '${v.round()} ms',
+            icon: Icons.hourglass_bottom_rounded, color: C.amber, sub: slowest?.key),
+      ],
+      tri: [
+        DashStat(label: 'sites', value: sites.where((s) => !s.isPortal).length.toDouble(), color: C.text),
+        DashStat(label: 'portals', value: sites.where((s) => s.isPortal).length.toDouble(), color: const Color(0xFFBC8CFF)),
+        DashStat(label: 'not checked', value: (total - checked).toDouble(), color: C.text3),
+      ],
+      blocks: [
+        DashBlock(title: 'Hosts by engine', accent: C.greenBright, child: DashBreakdown(items: byEngine)),
+        DashBlock(title: 'Response time, ms', accent: C.amber, child: DashBreakdown(items: ms, max: 8)),
+      ],
     );
   }
-
-  Widget _stat(String n, String label, Color c) => Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: double.tryParse(n) ?? 0),
-            duration: const Duration(milliseconds: 700),
-            builder: (_, v, _) => Text('${v.round()}', style: T.headline.copyWith(fontSize: 24, fontWeight: FontWeight.w800, color: c)),
-          ),
-          Text(label, style: T.tiny.copyWith(color: C.text3)),
-        ]),
-      );
 
   Widget _siteCard(VelaSite s) {
     final checks = _checks[s.host] ?? const <SiteCheck>[];
