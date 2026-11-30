@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
 import 'reader_prefs.dart';
+import 'study_search.dart' show glossaryLookup;
 import '../ui/widgets/pannable_table.dart';
 
 /// How much room the renderer is being given.
@@ -980,11 +981,33 @@ class Markdown extends StatelessWidget {
       } else if (match.group(15) != null) {
         spans.add(_externalLinkSpan(match.group(16)!, match.group(17)!));
       } else if (match.group(18) != null) {
-        // §12.1 bare `[[term]]`: the app has no glossary lookup, so it
-        // degrades to the plain term (the standard's own fallback).
-        spans.add(TextSpan(
-            text: match.group(19)!.trim(),
-            style: TextStyle(color: C.violet, fontWeight: FontWeight.w500)));
+        // §12.1 bare `[[term]]`: BI26112939, resolved against the module's own markers and every module saved on
+        // the phone, so it opens the same pop-up as a defined term. With no definition anywhere it stays the plain
+        // violet word (the standard's own fallback).
+        final term = match.group(19)!.trim();
+        final found = glossaryLookup(term, source: source);
+        spans.add(found != null
+            ? _jargonTermSpan(term, found.definition, style)
+            : WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: Builder(
+                  builder: (context) => GestureDetector(
+                    key: const Key('jargon-bare'),
+                    // The study index may finish building after this paragraph drew: look again on tap.
+                    onTap: () {
+                      final late = glossaryLookup(term, source: source);
+                      if (late != null) {
+                        showJargonDefinition(context, term, late.definition);
+                      } else {
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            SnackBar(content: Text('No module saved on this phone defines "$term" yet.')));
+                      }
+                    },
+                    child: Text(term, style: style.copyWith(color: C.violet, fontWeight: FontWeight.w500)),
+                  ),
+                ),
+              ));
       } else if (match.group(20) != null) {
         // BI26112305: a bare URL (a reference line's source) is a citation: the site's short name, smaller, blue and
         // tappable, set apart from the sentence, never the whole address printed raw. Trailing punctuation stays text.

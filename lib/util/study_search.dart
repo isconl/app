@@ -208,3 +208,31 @@ class StudyIndex extends ChangeNotifier {
     }
   }
 }
+
+/// BI26112939: the definition for a bare `[[term]]` marker (course standard §12.1: a term defined elsewhere). The module's
+/// own `[[term|definition]]` markers first, then every module saved on this phone (the study index). Case and a plain
+/// plural do not matter ("Proliferation", "proliferations"). Null when no module defines it.
+GlossTerm? glossaryLookup(String term, {String? source, List<ModuleDoc>? docs}) {
+  String key(String t) {
+    var k = t.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    if (k.endsWith('ies') && k.length > 4) return '${k.substring(0, k.length - 3)}y';
+    if (k.endsWith('es') && RegExp(r'(s|x|z|ch|sh)es$').hasMatch(k)) return k.substring(0, k.length - 2);
+    if (k.endsWith('s') && !k.endsWith('ss') && k.length > 3) return k.substring(0, k.length - 1);
+    return k;
+  }
+
+  final want = key(term);
+  if (want.isEmpty) return null;
+  if (source != null && source.isNotEmpty) {
+    for (final m in _jargon.allMatches(source)) {
+      if (key(m[1]!) == want) return GlossTerm(m[1]!.trim(), plain(m[2]!));
+    }
+  }
+  for (final d in docs ?? StudyIndex.instance.docs) {
+    for (final t in d.terms) {
+      if (key(t.term) == want) return t;
+    }
+  }
+  return null;
+}
+

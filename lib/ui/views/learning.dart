@@ -10,6 +10,7 @@ import '../../services/audio_downloads.dart' show prettyBytes;
 import '../../services/course_offline.dart';
 import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
+import '../../util/study_search.dart' show StudyIndex;
 import '../../util/markdown.dart' show MarkdownAnchors, ModuleLink, ParagraphHook, changeNotesOf;
 import '../widgets/recall_card.dart';
 import '../../data/modules.dart';
@@ -1822,6 +1823,8 @@ class _LessonScreenState extends State<LessonScreen> {
       final lib = AppScope.of(context).modules;
       // BI26100140: opening a prefetched module makes it the reader's own, so eviction never takes it.
       unawaited(markPrefetchOpened(DbPrefetchStore(AppScope.of(context).db), widget.course, widget.file));
+      // BI26112939: the glossary for bare [[term]] markers is every saved module's terms; build it if it is not yet.
+      unawaited(StudyIndex.instance.ensureBuilt(AppScope.of(context).db));
       final st = lib.status(widget.course, widget.file);
       if (st.state == ModuleState.stale) {
         await lib.download(widget.course, widget.file);
