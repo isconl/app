@@ -43,7 +43,7 @@ Widget _host(Widget child, {double keyboard = 0}) => MaterialApp(
 void main() {
   final clock = DateTime.utc(2026, 11, 26, 18, 30);
 
-  testWidgets('with the keyboard up the card sits just above it, Save, Sync, New and All in one row', (t) async {
+  testWidgets('with the keyboard up the card sits just above it; Add, All notes and Save & close share the bottom row, sync stays on top', (t) async {
     t.view.physicalSize = const Size(400, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -53,8 +53,14 @@ void main() {
     final card = t.getRect(find.byKey(const Key('note-card')));
     expect(card.bottom, lessThanOrEqualTo(800 - 300));
     expect(card.bottom, greaterThan(800 - 300 - 40), reason: 'the lower edge rides just above the keyboard');
-    final ys = ['note-save', 'note-sync', 'note-new', 'note-all'].map((k) => t.getCenter(find.byKey(Key(k))).dy).toSet();
-    expect(ys.length, 1, reason: 'the four actions share one row');
+    final ys = ['note-save', 'note-new', 'note-all'].map((k) => t.getCenter(find.byKey(Key(k))).dy).toSet();
+    expect(ys.length, 1, reason: 'the three actions share one row (BI26112940)');
+    final field = t.getRect(find.byKey(const Key('note-field')));
+    expect(ys.single, greaterThan(field.bottom), reason: 'the actions sit below the text, within thumb reach');
+    expect(t.getCenter(find.byKey(const Key('note-sync'))).dy, lessThan(field.top), reason: 'only the sync status stays on top');
+    expect(t.getCenter(find.byKey(const Key('note-new'))).dx, lessThan(t.getCenter(find.byKey(const Key('note-save'))).dx),
+        reason: 'Add on the left, Save & close on the right');
+    expect(find.text('Save & close'), findsOneWidget);
   });
 
   testWidgets('two paragraphs keep separate notes, each entry timed', (t) async {

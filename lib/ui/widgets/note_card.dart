@@ -35,8 +35,7 @@ Future<void> showNoteCard(
     barrierLabel: 'Close notes',
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (ctx, _, _) => NoteCard(
-        course: course, file: file, title: title, anchor: anchor, quote: quote, repository: repository),
+    pageBuilder: (ctx, _, _) => NoteCard(course: course, file: file, title: title, anchor: anchor, quote: quote, repository: repository),
     transitionBuilder: (ctx, a, _, child) => FadeTransition(
       opacity: a,
       child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(a), child: child),
@@ -113,9 +112,11 @@ class _NoteCardState extends State<NoteCard> {
       _applyField();
       final text = serializeNoteEntries(_entries);
       if (text != _savedText) {
-        unawaited(repo
-            .saveNote(course: widget.course, file: widget.file, text: text, anchor: _anchor, title: widget.title)
-            .catchError((_) => MutationResult.queued()));
+        unawaited(
+          repo
+              .saveNote(course: widget.course, file: widget.file, text: text, anchor: _anchor, title: widget.title)
+              .catchError((_) => MutationResult.queued()),
+        );
       } else if (_state == NoteCardState.savedLocal) {
         unawaited(repo.pushOne(course: widget.course, file: widget.file).catchError((_) => MutationResult.queued()));
       }
@@ -239,79 +240,161 @@ class _NoteCardState extends State<NoteCard> {
   }
 
   ({IconData icon, String tip, Color color}) get _syncLook => switch (_state) {
-        NoteCardState.synced => (icon: Icons.cloud_done_outlined, tip: 'Synced', color: C.greenBright),
-        NoteCardState.sending => (icon: Icons.cloud_upload_outlined, tip: 'Sending', color: C.text2),
-        NoteCardState.waiting => (icon: Icons.cloud_off_outlined, tip: 'On this phone, waiting for a connection', color: C.text2),
-        NoteCardState.refused => (icon: Icons.error_outline, tip: 'The server refused it; tap to try again', color: Colors.orangeAccent),
-        NoteCardState.savedLocal || NoteCardState.typing => (icon: Icons.sync, tip: 'Saved on this phone; tap to send now', color: C.text2),
-        _ => (icon: Icons.sync, tip: 'Sync', color: C.text3),
-      };
+    NoteCardState.synced => (icon: Icons.cloud_done_outlined, tip: 'Synced', color: C.greenBright),
+    NoteCardState.sending => (icon: Icons.cloud_upload_outlined, tip: 'Sending', color: C.text2),
+    NoteCardState.waiting => (icon: Icons.cloud_off_outlined, tip: 'On this phone, waiting for a connection', color: C.text2),
+    NoteCardState.refused => (icon: Icons.error_outline, tip: 'The server refused it; tap to try again', color: Colors.orangeAccent),
+    NoteCardState.savedLocal || NoteCardState.typing => (icon: Icons.sync, tip: 'Saved on this phone; tap to send now', color: C.text2),
+    _ => (icon: Icons.sync, tip: 'Sync', color: C.text3),
+  };
 
+  /// The top of the card: what the note is on, and the sync state (BI26112940: only the sync status stays up here).
   Widget _bar() {
     final sync = _syncLook;
     final heading = (widget.title ?? '').trim().isEmpty ? 'Notes' : widget.title!.trim();
     final sub = _anchor == null ? 'Whole module' : (_quote.isEmpty ? 'Paragraph ${_anchor! + 1}' : '¶ ${_anchor! + 1} · "$_quote"');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 4),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(heading, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
-            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
-          ]),
-        ),
-        IconButton(key: const Key('note-save'), tooltip: 'Save', icon: const Icon(Icons.check), color: C.greenBright, onPressed: _send),
-        IconButton(key: const Key('note-sync'), tooltip: sync.tip, icon: Icon(sync.icon), color: sync.color, onPressed: _send),
-        IconButton(key: const Key('note-new'), tooltip: 'New note', icon: const Icon(Icons.add), color: C.text2, onPressed: _newNote),
-        PopupMenuButton<Object>(
-          key: const Key('note-all'),
-          tooltip: 'All notes',
-          icon: const Icon(Icons.notes, color: C.text2),
-          color: C.panel,
-          onSelected: (v) {
-            if (v == 'all') {
-              Navigator.of(context).pop();
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyNotesView()));
-            } else if (v is NoteEntry) {
-              _goTo(v.anchor, v.quote);
-            }
-          },
-          itemBuilder: (_) {
-            final byAnchor = <int?, NoteEntry>{};
-            for (final e in _entries) {
-              if (e.id != 'legacy') byAnchor[e.anchor] = e;
-            }
-            return [
-              for (final e in byAnchor.values)
-                PopupMenuItem<Object>(
-                  value: e,
-                  child: Text(e.anchor == null ? 'Whole module' : '¶ ${e.anchor! + 1}${e.quote.isEmpty ? '' : ' · ${e.quote}'}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  heading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600),
                 ),
-              if (byAnchor.isNotEmpty) const PopupMenuDivider(),
-              PopupMenuItem<Object>(value: 'all', child: Text('All my notes', style: T.small)),
-            ];
-          },
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.tiny.copyWith(color: C.text3),
+                ),
+              ],
+            ),
+          ),
+          IconButton(key: const Key('note-sync'), tooltip: sync.tip, icon: Icon(sync.icon), color: sync.color, onPressed: _send),
+        ],
+      ),
+    );
+  }
+
+  /// Save, then close the card, unless the server refused it (then the card stays open with the reason).
+  Future<void> _saveAndClose() async {
+    await _send();
+    if (!mounted || _state == NoteCardState.refused) return;
+    await Navigator.of(context).maybePop();
+  }
+
+  /// The bottom of the card, within thumb reach (BI26112940): Add at the far left, All notes beside it, Save and close
+  /// at the far right. Regular buttons with an icon and a label.
+  Widget _actions() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
+      // Fits on any phone; on a very narrow screen or with large text the row scales down rather than overflowing.
+      child: LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      key: const Key('note-new'),
+                      onPressed: _newNote,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add'),
+                      style: TextButton.styleFrom(foregroundColor: C.text2),
+                    ),
+                    PopupMenuButton<Object>(
+                      key: const Key('note-all'),
+                      tooltip: 'All notes',
+                      color: C.panel,
+                      onSelected: (v) {
+                        if (v == 'all') {
+                          Navigator.of(context).pop();
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyNotesView()));
+                        } else if (v is NoteEntry) {
+                          _goTo(v.anchor, v.quote);
+                        }
+                      },
+                      itemBuilder: (_) {
+                        final byAnchor = <int?, NoteEntry>{};
+                        for (final e in _entries) {
+                          if (e.id != 'legacy') byAnchor[e.anchor] = e;
+                        }
+                        return [
+                          for (final e in byAnchor.values)
+                            PopupMenuItem<Object>(
+                              value: e,
+                              child: Text(
+                                e.anchor == null ? 'Whole module' : '¶ ${e.anchor! + 1}${e.quote.isEmpty ? '' : ' · ${e.quote}'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: T.small,
+                              ),
+                            ),
+                          if (byAnchor.isNotEmpty) const PopupMenuDivider(),
+                          PopupMenuItem<Object>(
+                            value: 'all',
+                            child: Text('All my notes', style: T.small),
+                          ),
+                        ];
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.notes, size: 18, color: C.text2),
+                            const SizedBox(width: 6),
+                            Text('All notes', style: T.small.copyWith(color: C.text2)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                FilledButton.icon(
+                  key: const Key('note-save'),
+                  onPressed: _saveAndClose,
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('Save & close'),
+                  style: FilledButton.styleFrom(backgroundColor: C.greenBright, foregroundColor: Colors.black),
+                ),
+              ],
+            ),
+          ),
         ),
-      ]),
+      ),
     );
   }
 
   Widget _entry(NoteEntry e) {
-    final head = [
-      if (e.created != null) noteTime(e.created!) else 'earlier',
-      if (e.edited != null) 'edited',
-    ].join(' · ');
+    final head = [if (e.created != null) noteTime(e.created!) else 'earlier', if (e.edited != null) 'edited'].join(' · ');
     return InkWell(
       onTap: () => _edit(e),
       borderRadius: BorderRadius.circular(Sz.rMd),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(head, style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.3)),
-          const SizedBox(height: 2),
-          Text(e.text, style: T.body.copyWith(color: C.text, fontSize: 14, height: 1.5)),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(head, style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.3)),
+            const SizedBox(height: 2),
+            Text(e.text, style: T.body.copyWith(color: C.text, fontSize: 14, height: 1.5)),
+          ],
+        ),
       ),
     );
   }
@@ -335,45 +418,58 @@ class _NoteCardState extends State<NoteCard> {
               key: const Key('note-card'),
               color: C.panel,
               elevation: 12,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sz.rXl), side: const BorderSide(color: C.border)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Sz.rXl),
+                side: const BorderSide(color: C.border),
+              ),
               clipBehavior: Clip.antiAlias,
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _bar(),
-                const Divider(height: 1, color: C.border),
-                Flexible(
-                  child: _state == NoteCardState.loading
-                      ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-                      : ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                          children: [
-                            for (final e in others) _entry(e),
-                            if (current.isNotEmpty && current.first.created != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _bar(),
+                  const Divider(height: 1, color: C.border),
+                  Flexible(
+                    child: _state == NoteCardState.loading
+                        ? const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            children: [
+                              for (final e in others) _entry(e),
+                              if (current.isNotEmpty && current.first.created != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
                                     [noteTime(current.first.created!), if (current.first.edited != null) 'edited'].join(' · '),
-                                    style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.3)),
+                                    style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.3),
+                                  ),
+                                ),
+                              TextField(
+                                key: const Key('note-field'),
+                                controller: _controller,
+                                focusNode: _focus,
+                                minLines: 3,
+                                maxLines: 10,
+                                textCapitalization: TextCapitalization.sentences,
+                                style: T.body.copyWith(fontSize: 15, height: 1.6, color: C.text),
+                                decoration: InputDecoration(
+                                  hintText: _currentId == null ? 'A new note on this paragraph' : null,
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                ),
                               ),
-                            TextField(
-                              key: const Key('note-field'),
-                              controller: _controller,
-                              focusNode: _focus,
-                              minLines: 3,
-                              maxLines: 10,
-                              textCapitalization: TextCapitalization.sentences,
-                              style: T.body.copyWith(fontSize: 15, height: 1.6, color: C.text),
-                              decoration: InputDecoration(
-                                hintText: _currentId == null ? 'A new note on this paragraph' : null,
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                            if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
-                          ],
-                        ),
-                ),
-              ]),
+                              if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
+                            ],
+                          ),
+                  ),
+                  const Divider(height: 1, color: C.border),
+                  _actions(),
+                ],
+              ),
             ),
           ),
         ),
