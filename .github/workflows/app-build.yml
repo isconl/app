@@ -58,6 +58,7 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
       date: ${{ steps.read.outputs.date }}
+      released: ${{ steps.released.outputs.released }}
     steps:
       - name: Checkout app repo
         uses: actions/checkout@v4
@@ -75,12 +76,28 @@ jobs:
           echo "version=$(node tool/bump_version.js --print)" >> "$GITHUB_OUTPUT"
           echo "date=$(date +%Y%m%d)" >> "$GITHUB_OUTPUT"
 
+      # BI26112937: a version built and published on Sconl's machine (tool/release_local.sh) already has its APK on the
+      # release; then this run builds nothing, so the push costs a few seconds of Actions instead of ten minutes.
+      - name: Is this version already released here
+        id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: apk-v${{ steps.read.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG already carries its APK (built locally); skipping the build"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Created here, exactly once, before any build runs. Three matrix jobs
       # racing to create-or-upload the same release is how you get two releases
       # or a lost artefact. The agent skips `apk-v*` releases that carry no
       # .apk, so this empty release is invisible to the phone until Android
       # finishes uploading into it.
       - name: Open the release
+        if: steps.released.outputs.released != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: apk-v${{ steps.read.outputs.version }}
@@ -96,6 +113,7 @@ jobs:
 
   build:
     needs: version
+    if: needs.version.outputs.released != 'true'
     # Actions minutes (8 Oct 2026, Sconl: "we are running low on build
     # minutes"): a dev push builds Android only, because the phone's update
     # path is the one thing a dev release must deliver. Windows (billed at 2x)
@@ -281,6 +299,7 @@ jobs:
   # "latest" release that hides the real one.
   publish:
     needs: [version, verify]
+    if: needs.version.outputs.released != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release
@@ -309,7 +328,7 @@ jobs:
   # fails the run loudly instead of leaving a half-published release behind.
   verify:
     needs: [version, build]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.version.outputs.released != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Assert the Android artefact reached the release
