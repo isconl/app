@@ -4,6 +4,7 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/space_header.dart';
 import 'ideas.dart';
 import 'journal.dart';
@@ -15,7 +16,7 @@ import 'journal.dart';
 class CodexView extends StatelessWidget {
   const CodexView({super.key});
 
-  static const tabs = ['Journals', 'Ideas', 'Scans'];
+  static const tabs = ['Overview', 'Journals', 'Ideas', 'Scans'];
 
   /// BI26101802: the search finds a journal entry or an idea and sends Codex to the tab that holds it.
   static List<SpaceHit> hitsFor(BuildContext context) {
@@ -25,13 +26,13 @@ class CodexView extends StatelessWidget {
         SpaceHit(
           title: fmt.s(e['BODY']).split('\n').first,
           subtitle: [fmt.s(e['DATE']), fmt.s(e['AI_NOTE'])].where((x) => x.isNotEmpty).join(' · '),
-          tab: 0,
+          tab: 1,
         ),
       for (final i in fmt.lm(fmt.m(store.ideas.value)['ideas']))
         SpaceHit(
           title: fmt.s(i['TITLE']),
           subtitle: [fmt.s(i['BODY']), fmt.s(i['NOTE']), fmt.s(i['TAGS'])].where((x) => x.isNotEmpty).join(' · '),
-          tab: 1,
+          tab: 2,
         ),
     ];
   }
@@ -45,10 +46,73 @@ class CodexView extends StatelessWidget {
       subtitleKey: const ValueKey('codex-subtitle'),
       hits: hitsFor,
       tabs: const [
+        // BI26112930: Codex lands on its dashboard.
+        SpaceTab('Overview', CodexDashboard()),
         SpaceTab('Journals', JournalView()),
         SpaceTab('Ideas', IdeasView()),
         SpaceTab('Scans', CodexScansView()),
       ],
+    );
+  }
+}
+
+/// BI26112930: Codex's dashboard. The square is journal entries, this month beneath; beside it ideas and the ones
+/// acted on; the strip is the last 7 days, 30 days and ideas still open; then ideas by stage and entries by month.
+class CodexDashboard extends StatelessWidget {
+  const CodexDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context).store;
+    return ListenableBuilder(
+      listenable: Listenable.merge([store.journal, store.ideas]),
+      builder: (context, _) {
+        final entries = fmt.lm(fmt.m(store.journal.value)['entries']);
+        final ideas = fmt.lm(fmt.m(store.ideas.value)['ideas']).where((i) => fmt.s(i['STATUS']) != 'dropped').toList();
+        final now = DateTime.now();
+        String day(Map<String, dynamic> e) => fmt.s(e['DATE']);
+        bool within(Map<String, dynamic> e, int days) {
+          final d = DateTime.tryParse(day(e));
+          return d != null && now.difference(d).inDays < days;
+        }
+
+        final month = fmt.isoDate(now).substring(0, 7);
+        final byMonth = <String, int>{};
+        for (final e in entries) {
+          final m = day(e).length >= 7 ? day(e).substring(0, 7) : '';
+          if (m.isNotEmpty) byMonth[m] = (byMonth[m] ?? 0) + 1;
+        }
+        final byStage = <String, int>{};
+        for (final i in ideas) {
+          final st = fmt.s(i['STAGE']).isEmpty ? 'new' : fmt.s(i['STAGE']);
+          byStage[st] = (byStage[st] ?? 0) + 1;
+        }
+        final acted = byStage.entries.where((e) => e.key.toLowerCase().contains('act')).fold(0, (a, e) => a + e.value);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          child: SpaceDashboard(
+            key: const Key('codex-dashboard'),
+            hero: DashHero(
+              main: DashStat(label: 'journal entries', value: entries.length.toDouble(), icon: Icons.menu_book_rounded,
+                  color: const Color(0xFFBC8CFF), sub: '${byMonth[month] ?? 0} this month', detail: (_) => DashBreakdown(items: byMonth, max: 12)),
+              second: DashStat(label: 'this week', value: entries.where((e) => within(e, 7)).length.toDouble(), icon: Icons.edit_note_rounded),
+            ),
+            side: [
+              DashStat(label: 'Ideas', value: ideas.length.toDouble(), icon: Icons.lightbulb_rounded, color: C.amber, detail: (_) => DashBreakdown(items: byStage)),
+              DashStat(label: 'acted on', value: acted.toDouble(), icon: Icons.task_alt_rounded, color: C.greenBright),
+            ],
+            tri: [
+              DashStat(label: 'entries, 7 days', value: entries.where((e) => within(e, 7)).length.toDouble(), color: C.text),
+              DashStat(label: 'entries, 30 days', value: entries.where((e) => within(e, 30)).length.toDouble(), color: const Color(0xFFBC8CFF)),
+              DashStat(label: 'ideas open', value: (ideas.length - acted).toDouble(), color: C.amber),
+            ],
+            blocks: [
+              DashBlock(title: 'Ideas by stage', accent: C.amber, child: DashBreakdown(items: byStage)),
+              DashBlock(title: 'Entries by month', accent: const Color(0xFFBC8CFF), child: DashBreakdown(items: byMonth, max: 6)),
+            ],
+          ),
+        );
+      },
     );
   }
 }

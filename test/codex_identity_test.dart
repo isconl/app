@@ -49,14 +49,17 @@ void main() {
   });
 
   group('Codex', () {
-    testWidgets('three tabs under the web subtitle; Journals first, Ideas and Scans one tap away', (tester) async {
+    testWidgets('lands on its dashboard; Journals, Ideas and Scans one tap away (BI26112930)', (tester) async {
       final s = await services(tester);
       await tester.pumpWidget(host(s, const CodexView()));
       await settle(tester);
       expect(find.text('what you thought, and what you did about it'), findsOneWidget);
-      for (final t in ['Journals', 'Ideas', 'Scans']) {
+      for (final t in ['Overview', 'Journals', 'Ideas', 'Scans']) {
         expect(find.descendant(of: find.byKey(const ValueKey('codex-tabs')), matching: find.text(t)), findsOneWidget);
       }
+      expect(find.byKey(const Key('codex-dashboard')), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('codex-tabs')), matching: find.text('Journals')));
+      await settle(tester);
       expect(find.byType(JournalView), findsOneWidget);
       await tester.tap(find.descendant(of: find.byKey(const ValueKey('codex-tabs')), matching: find.text('Ideas')));
       await settle(tester);
