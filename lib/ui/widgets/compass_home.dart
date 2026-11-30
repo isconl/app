@@ -7,6 +7,7 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import 'common.dart';
+import 'dashboard/space_dashboard.dart';
 
 /// BI26100915: the Compass home on the phone, the same three parts the web console draws (BI26092644): Focus (the
 /// season line, the 60/30/10 mix with its prompts, the keystone habits by slot), Horizons (the goals, passed in) and
@@ -293,3 +294,102 @@ class _CompassFocusState extends State<CompassFocus> {
     );
   }
 }
+
+/// BI26112936: Compass reimagined in the shared dashboard style (BI26112930). The hero is the cycle's primary word
+/// and its share of the mix, the sprint beneath; beside it today's keystone habits and the goals in play now; the strip
+/// is goals Now, Next and Later; then the mix and habits by stage. It reads the same sources as [CompassFocus] (hub's
+/// calendar and cycle theme, the rhythm and plans snapshots), so the word is never worked out on the phone
+/// (BI26112932). Choosing the next cycle's word stays in [CompassFocus] below, one scroll away.
+class CompassDashboard extends StatefulWidget {
+  const CompassDashboard({super.key, this.today, this.goalsByTab});
+
+  /// YYYY-MM-DD for tests.
+  final String? today;
+
+  /// Goals counted Now, Next and Later, from the plans the view already holds.
+  final List<int>? goalsByTab;
+
+  @override
+  State<CompassDashboard> createState() => _CompassDashboardState();
+}
+
+class _CompassDashboardState extends State<CompassDashboard> {
+  Map<String, dynamic> _eq = const {};
+  Map<String, dynamic> _cycle = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    final api = AppScope.of(context).api;
+    try {
+      final eq = fmt.m(await api.getJson('/api/calendar/eq?date=${widget.today ?? _today()}'));
+      if (!mounted) return;
+      setState(() => _eq = eq);
+      final key = cycleKeyOf(eq);
+      if (key == null || eq['stillweek'] == true) return;
+      final c = fmt.m(await api.getJson('/api/cycle-theme?cycleKey=${Uri.encodeQueryComponent(key)}&resolve=1'));
+      if (mounted) setState(() => _cycle = c);
+    } catch (_) {
+      // Offline or not served: the cards show what they have.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rhythm = AppScope.of(context).store.rhythm;
+    return ListenableBuilder(
+      listenable: rhythm,
+      builder: (context, _) {
+        final mix = fmt.m(_cycle['mix']).isNotEmpty ? fmt.m(_cycle['mix']) : _cycle;
+        final parts = mixParts(mix);
+        final primary = parts.isEmpty ? null : parts.first;
+        final r = fmt.m(rhythm.value);
+        final date = widget.today ?? _today();
+        final habits = fmt.lm(r['habits']);
+        final log = fmt.m(fmt.m(r['logs'])[date]);
+        final done = habits.where((h) => fmt.b(log[fmt.s(h['id'])])).length;
+        final byStage = {for (final g in habitsByStage(habits)) g.stage: g.habits.length};
+        final goals = widget.goalsByTab ?? const [0, 0, 0];
+        return SpaceDashboard(
+          key: const Key('compass-dashboard'),
+          hero: DashHero(
+            main: DashStat(
+              label: primary?.word ?? 'cycle word',
+              value: (primary?.weight ?? 0).toDouble(),
+              format: (v) => primary == null ? '-' : '${v.round()}%',
+              icon: Icons.explore_rounded,
+              color: C.greenBright,
+              sub: [for (final p in parts.skip(1)) '${p.word} ${p.weight}%'].join(' · ').isEmpty
+                  ? (_eq.isEmpty ? 'the cycle loads from hub' : eqHeaderLine(_eq))
+                  : [for (final p in parts.skip(1)) '${p.word} ${p.weight}%'].join(' · '),
+              detail: parts.isEmpty ? null : (_) => DashBreakdown(items: {for (final p in parts) p.word: p.weight}, format: (v) => '${v.round()}%'),
+            ),
+            second: DashStat(label: 'sprint', value: (fmt.i(_eq['sprint'])).toDouble(), icon: Icons.directions_run_rounded,
+                format: (v) => _eq['sprint'] == null ? '-' : '${v.round()}', color: const Color(0xFF58A6FF)),
+          ),
+          side: [
+            DashStat(label: 'habits today', value: done.toDouble(), icon: Icons.bolt_rounded, color: C.amber,
+                sub: '${habits.length} keystone', detail: byStage.isEmpty ? null : (_) => DashBreakdown(items: byStage)),
+            DashStat(label: 'goals now', value: goals[0].toDouble(), icon: Icons.flag_rounded, color: const Color(0xFFBC8CFF),
+                sub: _eq.isEmpty ? null : 'cycle ${fmt.s(_eq['cycle'])}'),
+          ],
+          tri: [
+            DashStat(label: 'now', value: goals[0].toDouble(), color: C.greenBright),
+            DashStat(label: 'next', value: goals[1].toDouble(), color: const Color(0xFF58A6FF)),
+            DashStat(label: 'later', value: goals[2].toDouble(), color: C.text3),
+          ],
+          blocks: [
+            DashBlock(title: 'The mix', accent: C.greenBright, child: DashBreakdown(items: {for (final p in parts) p.word: p.weight}, format: (v) => '${v.round()}%')),
+            DashBlock(title: 'Keystone habits by stage', accent: C.amber, child: DashBreakdown(items: byStage)),
+          ],
+        );
+      },
+    );
+  }
+}
+

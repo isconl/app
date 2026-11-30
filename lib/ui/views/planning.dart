@@ -121,6 +121,11 @@ class _PlanningViewState extends State<PlanningView> {
         _tab(
           context,
           (plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // BI26112936: Compass opens on its dashboard, then the Now / Next / Later switch.
+            CompassDashboard(goalsByTab: [
+              for (var t = 0; t < 3; t++) plans.where((p) => compassTabOf(fmt.s(p['HORIZON'])) == t).length,
+            ]),
+            const SizedBox(height: 14),
             Center(
               child: SegmentedButton<int>(
                 key: const Key('compass-horizon'),

@@ -112,6 +112,19 @@ void main() {
     },
   };
 
+  testWidgets('BI26112936: the Compass dashboard leads with the primary word and its share, the sprint, today\'s habits and goals by horizon', (tester) async {
+    await pump(tester, const CompassDashboard(today: '2026-10-12', goalsByTab: [3, 2, 1]), {
+      '/api/calendar/eq': eq(),
+      '/api/cycle-theme': cycle(),
+      '/api/personal/rhythm': rhythm,
+    });
+    expect(find.byKey(const Key('compass-dashboard')), findsOneWidget);
+    expect(find.text('Leverage'), findsWidgets);
+    expect(find.textContaining('Health 30%'), findsOneWidget);
+    expect(find.text('habits today'), findsOneWidget);
+    expect(find.text('goals now'), findsOneWidget);
+  });
+
   testWidgets('Focus shows the season line, the mix with its source, and the habits by slot, ticked as logged', (tester) async {
     final api = await pump(tester, const CompassFocus(today: '2026-10-12'), {
       '/api/calendar/eq': eq(),
