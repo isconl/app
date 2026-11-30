@@ -430,10 +430,13 @@ class SubTabBar extends StatelessWidget {
         final feed = fmt.lm(state['feed']);
         final unread = feed.where((m) => fmt.s(m['STATUS']) == 'new').length;
         return unread > 0 ? unread : null;
-      case 2: // Projects -> Practice: number of practice entries in portfolio
-        final portfolio = fmt.m(services.store.portfolio.value);
-        final items = fmt.lm(portfolio['items']);
-        return items.isNotEmpty ? items.length : null;
+      case 2: // Work -> Docket: the corporate engagements running now (BI26112931; it counted portfolio entries before)
+        final engagements = fmt.lm(fmt.m(services.store.corporate.value)['engagements']);
+        final active = engagements.where((e) {
+          final st = fmt.s(e['status']).toLowerCase();
+          return st.isEmpty || st == 'active' || st == 'live' || st == 'ongoing';
+        }).length;
+        return active > 0 ? active : null;
       case 3: // Personal -> Rhythm: today's day blocks
         final dayData = fmt.m(services.store.day.value);
         final blocks = fmt.l(dayData['blocks']);

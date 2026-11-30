@@ -297,15 +297,15 @@ void main() {
       // Tab 1: Channels -> Inbox (2 unread items with STATUS == 'new')
       expect(SubTabBar.countFor(1, services), 2);
 
-      // Tab 2: Projects -> Practice (items in portfolio)
-      services.store.portfolio.value = {
-        'items': [
-          {'title': 'CV 1'},
-          {'title': 'CV 2'},
-          {'title': 'CV 3'},
+      // Tab 2: Work -> Docket (corporate engagements running now, BI26112931)
+      services.store.corporate.value = {
+        'engagements': [
+          {'name': 'Viva', 'status': 'active'},
+          {'name': 'WABBA'},
+          {'name': 'Old', 'status': 'closed'},
         ],
       };
-      expect(SubTabBar.countFor(2, services), 3);
+      expect(SubTabBar.countFor(2, services), 2);
 
       // Tab 3: Personal -> Rhythm (blocks in day)
       services.store.day.value = {
@@ -337,9 +337,9 @@ void main() {
           {'ID': 'm3', 'STATUS': 'new', 'TITLE': 'Msg 3', 'RECEIVED': '2026-09-27T08:10:00Z'},
         ],
       };
-      services.store.portfolio.value = {
-        'items': [
-          {'title': 'Resume', 'url': 'http://resume'},
+      services.store.corporate.value = {
+        'engagements': [
+          {'name': 'WABBA', 'status': 'active'},
         ],
       };
       services.store.day.value = {
