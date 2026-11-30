@@ -103,6 +103,7 @@ class ReadingHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.kicker,
+    this.kickerNumber,
     this.meta,
     this.trailing,
     this.titleBadge,
@@ -121,6 +122,9 @@ class ReadingHeader extends StatelessWidget {
   /// Small uppercase line above the title - the course, the space, the source.
   final String? kicker;
 
+  /// BI26113001: the module's number, two digits, set after the kicker in a lighter grey ("SCONL LEVERAGE PLAN  02").
+  final String? kickerNumber;
+
   /// One quiet line under the title: word count, reading time, status.
   final String? meta;
 
@@ -134,7 +138,14 @@ class ReadingHeader extends StatelessWidget {
       children: [
         const SizedBox(height: 18),
         if (kicker != null && kicker!.isNotEmpty) ...[
-          Text(kicker!.toUpperCase(), style: T.label.copyWith(color: C.green)),
+          Text.rich(
+            key: const Key('reading-kicker'),
+            TextSpan(children: [
+              TextSpan(text: kicker!.toUpperCase(), style: T.label.copyWith(color: C.green)),
+              if (kickerNumber != null && kickerNumber!.isNotEmpty)
+                TextSpan(text: '  $kickerNumber', style: T.label.copyWith(color: C.text3, fontWeight: FontWeight.w400)),
+            ]),
+          ),
           const SizedBox(height: 9),
         ],
         SelectionArea(

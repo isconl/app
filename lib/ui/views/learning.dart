@@ -1701,6 +1701,26 @@ class ReadingBar extends StatelessWidget {
   }
 }
 
+/// BI26113001: the module's number as the module list prints it (two digits), for the reader's header. The list's own
+/// position field first (as LessonRow reads it, never the sort key, BI26111897), then the `module_NN` in the file name,
+/// then the module's place in the course's list. Null when none is known.
+String? moduleDisplayNumber(String file, Map<String, dynamic> lesson, List<Map<String, dynamic>> allLessons) {
+  int? posOf(Map<String, dynamic> l) {
+    final p = l['position'] ?? l['SEQ'] ?? l['seq'] ?? l['order'];
+    return p == null ? null : int.tryParse('$p');
+  }
+
+  int? n;
+  final i = allLessons.indexWhere((l) => '${l['file'] ?? ''}' == file);
+  if (i >= 0) n = posOf(allLessons[i]) ?? i + 1;
+  if (n == null) {
+    final m = RegExp(r'module_(\d{1,3})(?:_|\.|$)').firstMatch(file.split('/').last);
+    if (m != null) n = int.parse(m.group(1)!);
+  }
+  n ??= posOf(lesson);
+  return n == null ? null : n.toString().padLeft(2, '0');
+}
+
 class LessonScreen extends StatefulWidget {
   const LessonScreen({
     super.key,
@@ -2349,6 +2369,7 @@ class _LessonScreenState extends State<LessonScreen> {
                     ReadingHeader(
                       title: heading,
                       kicker: widget.course,
+                      kickerNumber: moduleDisplayNumber(widget.file, lessonMap, widget.allLessons),
                       meta: content.isEmpty
                           ? null
                           : readingMeta(
