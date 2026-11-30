@@ -10,6 +10,7 @@ import '../widgets/incident_cards.dart';
 import 'ops_model.dart';
 import '../../services/ops_machines.dart';
 import '../widgets/space_header.dart';
+import '../widgets/dashboard/space_dashboard.dart';
 
 /// OpSec: the live control surface for the fleet + the OCI VM (BI26090502),
 /// mobile port of the web's renderOps()/loadOpsStatus(). Status/VM-stats/
@@ -246,10 +247,12 @@ class _OpsViewState extends State<OpsView> {
       hits: (_) => [
         for (final g in _groups.values)
           for (final svc in g)
-            SpaceHit(title: fmt.s(svc['service']), subtitle: '${fmt.s(svc['group'])} · ${opsServiceState(svc)}', tab: 1),
-        for (final svc in _ungrouped) SpaceHit(title: fmt.s(svc['service']), subtitle: opsServiceState(svc), tab: 1),
+            SpaceHit(title: fmt.s(svc['service']), subtitle: '${fmt.s(svc['group'])} · ${opsServiceState(svc)}', tab: 2),
+        for (final svc in _ungrouped) SpaceHit(title: fmt.s(svc['service']), subtitle: opsServiceState(svc), tab: 2),
       ],
       tabs: [
+        // BI26112930: OpSec lands on its dashboard.
+        SpaceTab('Overview', scroll([_overview()])),
         SpaceTab('Health', scroll([
           if (_error != null) ErrorRetry(_error!, onRetry: _load),
           const IncidentCards(),
@@ -276,6 +279,46 @@ class _OpsViewState extends State<OpsView> {
           const SizedBox(height: 10),
           _securityCard(),
         ])),
+      ],
+    );
+  }
+
+  /// BI26112930: OpSec's dashboard. The square is services up, down beneath; beside it the server's CPU and memory;
+  /// the strip is running, restarting and stopped; then services by group and disks by how full they are.
+  Widget _overview() {
+    final all = [for (final g in _groups.values) ...g, ..._ungrouped];
+    final states = <String, int>{};
+    for (final svc in all) {
+      final st = opsServiceState(svc).split(' · ').first;
+      states[st] = (states[st] ?? 0) + 1;
+    }
+    final up = states['running'] ?? 0;
+    final down = all.length - up - (states['finished'] ?? 0) - (states['not deployed'] ?? 0);
+    final vm = _vm;
+    final groups = {for (final e in _groups.entries) e.key: e.value.length, if (_ungrouped.isNotEmpty) 'ungrouped': _ungrouped.length};
+    final disks = {for (final d in vm?.disks ?? const <OpsDisk>[]) d.mount: d.usedPct};
+    return SpaceDashboard(
+      key: const Key('opsec-dashboard'),
+      hero: DashHero(
+        main: DashStat(label: 'services up', value: up.toDouble(), icon: Icons.dns_rounded, color: C.greenBright,
+            sub: '${all.length} on $_machineName', detail: (_) => DashBreakdown(items: states)),
+        second: DashStat(label: 'down or restarting', value: down < 0 ? 0 : down.toDouble(), icon: Icons.report_rounded,
+            color: down > 0 ? C.red : C.greenBright),
+      ),
+      side: [
+        DashStat(label: 'CPU', value: vm?.cpuPct ?? 0, format: (v) => vm?.cpuPct == null ? '-' : '${v.round()}%', icon: Icons.memory_rounded,
+            color: const Color(0xFF58A6FF), sub: vm == null ? 'no reading' : 'load ${vm.load1.toStringAsFixed(2)} · ${vm.cpuCount} cores'),
+        DashStat(label: 'memory', value: vm?.memUsedPct ?? 0, format: (v) => vm == null ? '-' : '${v.round()}%', icon: Icons.storage_rounded,
+            color: (vm?.memUsedPct ?? 0) > 85 ? C.amber : const Color(0xFFBC8CFF), sub: vm == null ? null : 'swap ${vm.swapUsedPct.round()}%'),
+      ],
+      tri: [
+        DashStat(label: 'running', value: up.toDouble(), color: C.greenBright),
+        DashStat(label: 'restarting', value: (states['restarting'] ?? 0).toDouble(), color: C.amber),
+        DashStat(label: 'polls failed', value: _failed.length.toDouble(), color: _failed.isEmpty ? C.text : C.red),
+      ],
+      blocks: [
+        DashBlock(title: 'Services by group', accent: C.greenBright, child: DashBreakdown(items: groups)),
+        DashBlock(title: 'Disks, % used', accent: C.amber, child: DashBreakdown(items: disks, format: (v) => '${v.round()}%')),
       ],
     );
   }
