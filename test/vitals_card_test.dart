@@ -100,6 +100,9 @@ void main() {
         vitals(60, [check('a', 'warn', fix: {'label': 'Back up now', 'action': 'POST /backup/run'})]),
         () => const VitalsView(),
       );
+      // BI26112930: the dashboard sits above the checks, so the fix may be below the fold.
+      await tester.ensureVisible(find.byKey(const Key('vitals-fix-a')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('vitals-fix-a')));
       await tester.pump();
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 80)));

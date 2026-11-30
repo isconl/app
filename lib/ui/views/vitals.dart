@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/dashboard/space_dashboard.dart';
 import '../shell.dart' show openNavRoute;
 import '../widgets/common.dart';
 
@@ -128,23 +129,44 @@ class VitalsView extends StatelessWidget {
             final d = worstOf(a).compareTo(worstOf(b));
             return d != 0 ? d : a.compareTo(b);
           });
+        // BI26112930: Vitals opens on the shared dashboard: the score, what is critical and what wants a look, checks
+        // by area; the full list of checks follows beneath.
+        final checks = [for (final k in names) ...fmt.lm(areas[k])];
+        int withStatus(String st) => checks.where((c) => fmt.s(c['status']) == st).length;
+        final badByArea = {
+          for (final k in names) k: fmt.lm(areas[k]).where((c) => fmt.s(c['status']) != 'ok').length,
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Panel(
-              child: Row(
-                children: [
-                  Text('$score', style: T.headline.copyWith(color: vitalsToneColor(score))),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      measured.isEmpty ? 'every engine reports its own checks' : 'measured ${fmt.ago(measured)}',
-                      style: T.small.copyWith(color: C.text3),
-                    ),
-                  ),
-                ],
+            SpaceDashboard(
+              key: const Key('vitals-dashboard'),
+              hero: DashHero(
+                main: DashStat(
+                  label: 'vitals score',
+                  value: score.toDouble(),
+                  icon: Icons.monitor_heart_rounded,
+                  color: vitalsToneColor(score),
+                  sub: measured.isEmpty ? 'every engine reports its own checks' : 'measured ${fmt.ago(measured)}',
+                ),
+                second: DashStat(label: 'critical', value: withStatus('critical').toDouble(), icon: Icons.error_rounded,
+                    color: withStatus('critical') > 0 ? C.red : C.greenBright),
               ),
+              side: [
+                DashStat(label: 'need a look', value: withStatus('warn').toDouble(), icon: Icons.warning_amber_rounded, color: C.amber),
+                DashStat(label: 'areas', value: names.length.toDouble(), icon: Icons.grid_view_rounded, color: const Color(0xFF58A6FF),
+                    sub: '${checks.length} checks'),
+              ],
+              tri: [
+                DashStat(label: 'ok', value: withStatus('ok').toDouble(), color: C.greenBright),
+                DashStat(label: 'warn', value: withStatus('warn').toDouble(), color: C.amber),
+                DashStat(label: 'critical', value: withStatus('critical').toDouble(), color: C.red),
+              ],
+              blocks: [
+                DashBlock(title: 'Issues by area', accent: C.amber, child: DashBreakdown(items: badByArea)),
+              ],
             ),
+            const SizedBox(height: 12),
             for (final name in names) ...[
               SectionLabel(name),
               Panel(
