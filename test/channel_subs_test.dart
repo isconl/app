@@ -104,9 +104,14 @@ void main() {
     };
     await t.pumpWidget(AppScope(services: services, child: const MaterialApp(home: Scaffold(body: DeckChannelView()))));
     await t.pump();
+    // BI26112930: Deck lands on its dashboard; Boards is one tap away.
+    expect(find.byKey(const Key('deck-dashboard')), findsOneWidget);
+    expect(find.text('Search boards, drafts and sent documents'), findsOneWidget);
+    await t.tap(find.byKey(const Key('deck-tab-boards')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
     expect(find.text('Work review: Joel'), findsOneWidget);
     expect(find.text('4 staged'), findsOneWidget);
-    expect(find.text('Search boards, drafts and sent documents'), findsOneWidget);
     await t.tap(find.byKey(const Key('deck-tab-drafts')));
     await t.pump();
     await t.pump(const Duration(seconds: 1));

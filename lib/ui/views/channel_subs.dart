@@ -222,11 +222,62 @@ class DeckChannelView extends StatelessWidget {
     final store = AppScope.of(context).store;
     final studio = DeckStudio.parse(store.deckStudio.value);
     return [
-      for (final b in studio.boards) SpaceHit(title: b.title, subtitle: '${b.staged} staged', tab: 0),
-      for (final d in studio.drafts) SpaceHit(title: d.title, subtitle: 'draft', tab: 1),
+      for (final b in studio.boards) SpaceHit(title: b.title, subtitle: '${b.staged} staged', tab: 1),
+      for (final d in studio.drafts) SpaceHit(title: d.title, subtitle: 'draft', tab: 2),
       for (final x in fmt.lm(fmt.m(store.detail('deckpublished', 'all', _publishedPath).value)['documents']))
-        if (fmt.s(x['title']).isNotEmpty) SpaceHit(title: fmt.s(x['title']), subtitle: [fmt.s(x['space']), fmt.s(x['version'])].where((e) => e.isNotEmpty).join(' · '), tab: 2),
+        if (fmt.s(x['title']).isNotEmpty) SpaceHit(title: fmt.s(x['title']), subtitle: [fmt.s(x['space']), fmt.s(x['version'])].where((e) => e.isNotEmpty).join(' · '), tab: 3),
     ];
+  }
+
+  /// BI26112930: Deck's dashboard. The square is drafts, the boards beneath; beside it staged items and sent
+  /// documents; the strip is drafts touched this week, boards with work staged and sent this month; then staged by
+  /// board and sent by space.
+  Widget _overview(BuildContext context) {
+    final store = AppScope.of(context).store;
+    final sent = store.detail('deckpublished', 'all', _publishedPath);
+    return ListenableBuilder(
+      listenable: Listenable.merge([store.deckStudio, sent]),
+      builder: (context, _) {
+        final studio = DeckStudio.parse(store.deckStudio.value);
+        final docs = fmt.lm(fmt.m(sent.value)['documents']);
+        final now = DateTime.now();
+        final staged = {for (final b in studio.boards) b.title: b.staged};
+        final bySpace = <String, int>{};
+        for (final d in docs) {
+          final sp = fmt.s(d['space']).isEmpty ? 'other' : fmt.s(d['space']);
+          bySpace[sp] = (bySpace[sp] ?? 0) + 1;
+        }
+        final weekDrafts = studio.drafts.where((d) => d.updatedAt != null && now.difference(d.updatedAt!).inDays < 7).length;
+        final monthSent = docs.where((d) {
+          final u = fmt.parseDate(d['updated']);
+          return u != null && now.difference(u).inDays < 30;
+        }).length;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          child: SpaceDashboard(
+            key: const Key('deck-dashboard'),
+            hero: DashHero(
+              main: DashStat(label: 'drafts', value: studio.drafts.length.toDouble(), icon: Icons.edit_document, color: const Color(0xFFBC8CFF),
+                  sub: '${studio.boards.length} boards'),
+              second: DashStat(label: 'staged', value: staged.values.fold(0, (a, v) => a + v).toDouble(), icon: Icons.view_kanban_rounded, color: C.amber),
+            ),
+            side: [
+              DashStat(label: 'Sent', value: docs.length.toDouble(), icon: Icons.send_rounded, color: C.greenBright, detail: (_) => DashBreakdown(items: bySpace)),
+              DashStat(label: 'Boards', value: studio.boards.length.toDouble(), icon: Icons.dashboard_customize_rounded, color: const Color(0xFF58A6FF)),
+            ],
+            tri: [
+              DashStat(label: 'drafts, 7 days', value: weekDrafts.toDouble(), color: C.text),
+              DashStat(label: 'boards with work', value: staged.values.where((v) => v > 0).length.toDouble(), color: C.amber),
+              DashStat(label: 'sent, 30 days', value: monthSent.toDouble(), color: C.greenBright),
+            ],
+            blocks: [
+              DashBlock(title: 'Staged by board', accent: C.amber, child: DashBreakdown(items: staged)),
+              DashBlock(title: 'Sent by space', accent: C.greenBright, child: DashBreakdown(items: bySpace)),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   static const _empty = EmptyState('QDeck is not connected yet', 'Boards and drafts appear here once the hub serves the studio.', icon: Icons.dashboard_customize_rounded);
@@ -314,7 +365,9 @@ class DeckChannelView extends StatelessWidget {
       searchHint: 'Search boards, drafts and sent documents',
       hits: hitsFor,
       tabs: [
-        SpaceTab(tabLabels[0], withTenantLink('deck', '/api/deck/studio', _studioTab(context, boards: true))),
+        // BI26112930: Deck lands on its dashboard; the tenant link line sits on top of it, where it is seen first.
+        SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context))),
+        SpaceTab(tabLabels[0], _studioTab(context, boards: true)),
         SpaceTab(tabLabels[1], _studioTab(context, boards: false)),
         SpaceTab(tabLabels[2], _sentTab(context)),
       ],
