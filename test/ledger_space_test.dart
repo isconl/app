@@ -46,8 +46,8 @@ void main() {
   };
 
   final monthRows = [
-    row('t1', '$thisMonth-02', 'expense', 3000, category: 'food', desc: 'Groceries'),
-    row('t2', '$thisMonth-03', 'expense', 1000, desc: 'Mystery'),
+    row('t1', '$thisMonth-01', 'expense', 3000, category: 'food', desc: 'Groceries'),  // day 01: never after today, or it counts as a bill too
+    row('t2', '$thisMonth-01', 'expense', 1000, desc: 'Mystery'),
   ];
 
   Map<String, Object> api(List<Map<String, dynamic>> items, {String? newest, int? total}) => {
