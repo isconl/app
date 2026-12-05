@@ -15,7 +15,6 @@ import '../../util/key_dates.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
-import '../widgets/world_clock.dart';
 import '../widgets/month_grid.dart';
 import '../widgets/space_header.dart';
 import '../widgets/sub_tabs.dart';
@@ -338,8 +337,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   agenda: _agenda(byDay),
                   onOpenTab: _openTab,
                 ),
-              // BI26120101: the world clock under the dashboard, the three working markets first.
-              if (mode == null) ...[const SizedBox(height: 14), const WorldClockSection()],
+              // BI26120503: the world clock is the dashboard's card near the top (WorldClockStrip); its popup has every country.
               if (mode != null)
                 _calendarGridAndDetails(context, mode, byDay),
             ],

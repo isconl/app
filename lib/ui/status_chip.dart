@@ -5,6 +5,8 @@ import '../data/sync.dart' show SyncPhase;
 import '../theme.dart';
 import '../util/fmt.dart' as fmt;
 import '../util/equicycle.dart';
+import '../services/cycle_word.dart';
+import '../util/cycle_theme.dart' show CycleWord;
 import 'views/backlog.dart';
 import 'views/ops.dart';
 import 'views/planning.dart';
@@ -59,11 +61,14 @@ int? backlogRowCount(dynamic snapshotValue) {
 
 /// Command: `reap · 12/28`, the cycle word in lower case, a middle dot, and the day of the 28-day cycle, or `stillweek · 3`.
 /// The word is the default rotation; null when no year table covers today (first run, offline).
-String? cycleChipText(EqPosition? p) {
+/// 5 Dec 2026 (Sconl: "the app bar still shows weave when my focus is recovery ... read from one source"): the word is
+/// the one Compass sets ([word], from CycleWordService); the rotation is only the fallback before that has loaded.
+String? cycleChipText(EqPosition? p, {CycleWord? word}) {
   if (p == null) return null;
   const rotation = ['plant', 'push', 'climb', 'reap', 'dig', 'weave', 'mend', 'scout', 'scale', 'make', 'run', 'stock', 'audit'];
   if (p.stillweek) return 'stillweek · ${p.stillweekDay}';
-  return '${rotation[(p.cycle - 1).clamp(0, 12)]} · ${p.day}/28';
+  final w = (word != null && word.word.trim().isNotEmpty) ? word.word.trim().toLowerCase() : rotation[(p.cycle - 1).clamp(0, 12)];
+  return '$w · ${p.day}/28';
 }
 
 /// Systems > Ops: `vm ok` when every engine is up, else `vm 2 down`; null before the first status.
@@ -84,11 +89,13 @@ class CycleChipSource implements StatusChipSource {
   final DateTime Function() _clock;
 
   @override
-  Listenable get changes => _years;
+  Listenable get changes => Listenable.merge([_years, CycleWordService.instance]);
 
   @override
   StatusChip? current(BuildContext context) {
-    final text = cycleChipText(_years.positionFor(_clock()));
+    final svc = AppScope.maybeOf(context);
+    if (svc != null) CycleWordService.instance.attach(svc.api);
+    final text = cycleChipText(_years.positionFor(_clock()), word: CycleWordService.instance.value);
     if (text == null) return null;
     return StatusChip(text, (c) => open(c, 'Compass', const PlanningView()));
   }

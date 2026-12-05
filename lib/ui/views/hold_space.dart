@@ -15,6 +15,8 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
+import 'hold_gallery.dart';
+import '../../data/hold_media.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../data/hold_offline.dart';
 
@@ -84,6 +86,7 @@ class _HoldSpaceState extends State<HoldSpace> {
           onOpenEntry: (e) => _openEntry(context, api, e),
           onDeleted: () => setState(() => _refresh++),
         )),
+        SpaceTab('Gallery', const HoldGalleryTab(), icon: Icons.photo_library_rounded),
         SpaceTab('Recent', _RecentTab(key: ValueKey('recent-$_refresh'), api: api, queue: queue)),
         SpaceTab('Device', _DeviceTab(api: api, queue: queue, picker: _picker, destination: () => _lastDir)),
       ],
@@ -236,7 +239,21 @@ class _FolderPickerState extends State<_FolderPicker> {
 
 // ── actions on one entry ───────────────────────────────────────────────────
 
+HoldMediaItem _mediaItemOf(HoldEntry e) => HoldMediaItem(
+      path: e.path,
+      name: e.name,
+      kind: const {'image', 'video', 'audio'}.contains(e.kind) ? e.kind : 'file',
+      size: e.size,
+      modified: e.modified,
+    );
+
+/// 5 Dec 2026: photos, videos and sound files open full screen (zoom, play with full controls, save to the phone); the
+/// rest open in a sheet with a preview where one is possible, and Open and Save to phone buttons.
 Future<void> _openEntry(BuildContext context, HoldApi api, HoldEntry e) async {
+  if (e.source == 'archive' && const {'image', 'video', 'audio'}.contains(e.kind)) {
+    await openHoldMediaFile(context, _mediaItemOf(e));
+    return;
+  }
   await showFormSheet<void>(context, title: e.name, builder: (ctx) => _PreviewBody(api: api, entry: e));
 }
 
@@ -278,10 +295,32 @@ class _PreviewBodyState extends State<_PreviewBody> {
     } else if (e.kind == 'image' || e.kind == 'text') {
       preview = const Padding(padding: EdgeInsets.all(24), child: Center(child: MiniSpinner()));
     } else {
-      preview = EmptyState('No inline preview', 'Download ${e.name} to the device to open it in its own app.', icon: _iconFor(e));
+      preview = EmptyState('No inline preview', 'Open it in its own app, or save it to the phone.', icon: _iconFor(e));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       preview,
+      if (e.source == 'archive') ...[
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              key: const Key('preview-open'),
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('Open'),
+              onPressed: () => openHoldFileExternally(context, _mediaItemOf(e)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const Key('preview-save'),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Save to phone'),
+              onPressed: () => saveMediaToPhone(context, HoldMediaApi(AppScope.of(context).api), _mediaItemOf(e)),
+            ),
+          ),
+        ]),
+      ],
       const SizedBox(height: 12),
       KvRow('Size', fmt.bytesLabel(e.size)),
       KvRow('Changed', e.modified == null ? 'unknown' : fmt.fullDate(e.modified!)),

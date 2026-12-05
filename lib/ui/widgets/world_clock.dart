@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../util/world_clock.dart';
 import 'centered_card.dart';
 import 'common.dart';
+import 'country_map.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -17,18 +18,144 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String _two(int n) => n.toString().padLeft(2, '0');
 String _dayLine(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 
-/// One colour per group, so the main markets read first.
-Color worldClockColor(WorldCity c) {
-  switch (c.group) {
-    case 'main':
-      return C.amber;
-    case 'next':
-      return C.cyan;
-    case 'europe':
-      return C.violet;
-    default:
-      return C.blue;
+/// BI26120503 (Sconl, 5 Dec 2026): one colour per country, the same on its card, its map, the strip and the popup.
+const worldClockColors = <String, Color>{
+  'nairobi': Color(0xFF3FB950),
+  'dubai': Color(0xFFF2A93B),
+  'bucharest': Color(0xFF4C9AFF),
+  'sofia': Color(0xFF4CC38A),
+  'johannesburg': Color(0xFFF0883E),
+  'tallinn': Color(0xFF56C2E6),
+  'istanbul': Color(0xFFF26B5B),
+  'athens': Color(0xFF9F8CFF),
+  'cairo': Color(0xFFE6D46A),
+  'budapest': Color(0xFFC78CFF),
+  'kuwait': Color(0xFF3FD0C0),
+  'doha': Color(0xFFEF7F95),
+  'riyadh': Color(0xFFA8D45A),
+  'paris': Color(0xFFE57AC8),
+};
+
+Color worldClockColor(WorldCity c) => worldClockColors[c.id] ?? C.blue;
+
+/// BI26120503: the dashboard's world clock card, near the top: the three working markets side by side, each with its
+/// map, time and distance from Nairobi. A tap opens every country in the key dates' card style.
+class WorldClockStrip extends StatefulWidget {
+  const WorldClockStrip({super.key, this.now});
+  final DateTime Function()? now;
+
+  @override
+  State<WorldClockStrip> createState() => _WorldClockStripState();
+}
+
+class _WorldClockStripState extends State<WorldClockStrip> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    ensureWorldClockZones();
+    if (widget.now == null) {
+      _tick = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = (widget.now ?? DateTime.now)();
+    final home = cityTimeAt(homeCity, now);
+    final main = worldCities.where((c) => c.group == 'main').take(3).toList();
+    return Material(
+      color: C.panel,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: const Key('world-clock-strip'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => showAllWorldClocks(context, now: widget.now),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(Icons.public_rounded, size: 14, color: C.text3),
+              const SizedBox(width: 6),
+              Text('WORLD CLOCK', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
+              const Spacer(),
+              Text('Nairobi ${_two(home.local.hour)}:${_two(home.local.minute)}', style: T.small.copyWith(color: C.text3)),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
+            ]),
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < main.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _StripItem(time: cityTimeAt(main[i], now), home: home)),
+              ],
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _StripItem extends StatelessWidget {
+  const _StripItem({required this.time, required this.home});
+  final CityTime time, home;
+
+  @override
+  Widget build(BuildContext context) {
+    final city = time.city;
+    final c = worldClockColor(city);
+    final l = time.local;
+    final diff = time.offset - home.offset;
+    final h = diff.inMinutes / 60;
+    final diffLabel = diff == Duration.zero ? 'same' : '${h > 0 ? '+' : '−'}${h.abs() == h.abs().roundToDouble() ? h.abs().round() : h.abs()} h';
+    return Container(
+      key: Key('world-clock-strip-${city.id}'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.14), c.withValues(alpha: 0.03)]),
+        border: Border.all(color: c.withValues(alpha: 0.28)),
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(height: 44, child: CountryMap(cityId: city.id, color: c)),
+        const SizedBox(height: 6),
+        Text(city.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: c, fontWeight: FontWeight.w700)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('${_two(l.hour)}:${_two(l.minute)}',
+              style: T.headline.copyWith(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+        Text('$diffLabel · ${time.abbreviation}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
+      ]),
+    );
+  }
+}
+
+/// Every country, ticking, in the key dates' card style.
+void showAllWorldClocks(BuildContext context, {DateTime Function()? now}) {
+  showCenteredCard<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: C.bgRaised,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+        child: _AllClocks(now: now),
+      ),
+    ),
+  );
 }
 
 class WorldClockSection extends StatefulWidget {
@@ -104,19 +231,7 @@ class _WorldClockSectionState extends State<WorldClockSection> {
     return out;
   }
 
-  void _allSheet(BuildContext context) {
-    showCenteredCard<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: C.bgRaised,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-          child: _AllClocks(now: widget.now),
-        ),
-      ),
-    );
-  }
+  void _allSheet(BuildContext context) => showAllWorldClocks(context, now: widget.now);
 }
 
 /// Every city, ticking, in the same grid: the three markets, then each group under its own label.
@@ -286,10 +401,15 @@ class WorldClockCard extends StatelessWidget {
                     when,
                   ]),
                 ),
+                const SizedBox(width: 8),
+                SizedBox(width: 78, height: 66, child: CountryMap(cityId: city.id, color: c)),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                pill,
-                const SizedBox(height: 6),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Align(alignment: Alignment.topLeft, child: pill)),
+                  SizedBox(width: 56, height: 36, child: CountryMap(cityId: city.id, color: c)),
+                ]),
+                const SizedBox(height: 4),
                 clock,
                 const SizedBox(height: 8),
                 country,
@@ -322,6 +442,15 @@ class WorldClockCard extends StatelessWidget {
         key: Key('world-clock-detail-${city.id}'),
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              height: 150,
+              color: c.withValues(alpha: 0.06),
+              child: CountryMap(cityId: city.id, color: c, span: 26),
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(city.country.toUpperCase(), style: T.label.copyWith(color: c, letterSpacing: 0.8)),
           const SizedBox(height: 2),
           Text(city.city, style: T.title),

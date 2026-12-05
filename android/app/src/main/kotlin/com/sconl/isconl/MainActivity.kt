@@ -145,6 +145,21 @@ class MainActivity : AudioServiceFragmentActivity() {
                         }
                     }
                 }
+                // xHold Gallery (5 Dec 2026): put a downloaded file where the phone's own apps find it: photos in
+                // Pictures/iSconl, videos in Movies/iSconl, anything else in Download/iSconl (MediaStore, Android 10+).
+                "saveToPhone" -> {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                    if (path == null || name == null) {
+                        result.error("ARG", "path and name required", null)
+                    } else {
+                        Thread {
+                            val saved = try { saveToPhone(File(path), name, mime) } catch (e: Exception) { null }
+                            runOnUiThread { result.success(saved) }
+                        }.start()
+                    }
+                }
                 "pickImage" -> {
                     if (pickResult != null) {
                         result.error("BUSY", "picker already open", null)
@@ -354,6 +369,34 @@ class MainActivity : AudioServiceFragmentActivity() {
      * rather than silently picking, and a phone with none reports it instead of
      * throwing ActivityNotFoundException up the channel as a crash.
      */
+    /** Copies [src] into the shared collection for its type and returns the folder it landed in, or null. */
+    private fun saveToPhone(src: File, name: String, mime: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val (collection, folder) = when {
+            mime.startsWith("image/") -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "Pictures/iSconl"
+            mime.startsWith("video/") -> android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "Movies/iSconl"
+            mime.startsWith("audio/") -> android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "Music/iSconl"
+            else -> android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI to "Download/iSconl"
+        }
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(collection, values) ?: return null
+        try {
+            contentResolver.openOutputStream(uri)?.use { out -> src.inputStream().use { it.copyTo(out) } } ?: throw Exception("no stream")
+            values.clear()
+            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            return folder
+        } catch (e: Exception) {
+            contentResolver.delete(uri, null, null)
+            return null
+        }
+    }
+
     private fun openFile(file: File, mime: String): Boolean {
         val uri: Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
         val view = Intent(Intent.ACTION_VIEW).apply {
