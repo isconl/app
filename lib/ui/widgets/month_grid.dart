@@ -37,7 +37,16 @@ class GregorianMonthGrid extends StatelessWidget {
     required this.onSelect,
     required this.onMonth,
     required this.onToday,
+    this.compact = false,
+    this.toggle,
   });
+
+  /// 5 Dec 2026 (Sconl: "when toggled to Gregorian, the view need not change so much"): the month in the Equicycle grid's
+  /// own cells, room and control row, so switching reads as a small adjustment rather than a new screen.
+  final bool compact;
+
+  /// The switch back to the Equicycle grid, shown on the control row in compact mode.
+  final Widget? toggle;
 
   final DateTime month;
   final DateTime today;
@@ -55,6 +64,7 @@ class GregorianMonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) return _compact(context);
     final head = selected ?? today;
     final weeks = monthWeeks(month);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -124,6 +134,81 @@ class GregorianMonthGrid extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+
+  Widget _compact(BuildContext context) {
+    final weeks = monthWeeks(month).where((w) => w.any((d) => d.month == month.month)).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        IconButton(key: const Key('cal-prev'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onMonth(-1)),
+        Flexible(child: Text('${fmt.monthsFull[month.month - 1]} ${month.year}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small))),
+        IconButton(key: const Key('cal-next'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onMonth(1)),
+        const Spacer(),
+        TextButton(key: const Key('cal-today-btn'), onPressed: onToday, child: const Text('Today')),
+        ?toggle,
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        const SizedBox(width: 3),
+        for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
+      ]),
+      GestureDetector(
+        key: const Key('cal-grid'),
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v <= -200) {
+            HapticFeedback.selectionClick();
+            onMonth(1);
+          } else if (v >= 200) {
+            HapticFeedback.selectionClick();
+            onMonth(-1);
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Column(children: [
+            for (final week in weeks)
+              Row(children: [for (final day in week) Expanded(child: _eqCell(day))]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  /// A cell shaped like the Equicycle grid's: the day number top left, the month day small under it, a dot for events.
+  Widget _eqCell(DateTime day) {
+    final inMonth = day.month == month.month;
+    final isToday = _same(day, today);
+    final isSel = selected != null && _same(day, selected!);
+    final past = day.isBefore(DateTime(today.year, today.month, today.day));
+    return GestureDetector(
+      key: isToday ? const Key('cal-today') : null,
+      onTap: () => onSelect(day),
+      child: Container(
+        height: 56,
+        margin: const EdgeInsets.all(1.5),
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+        decoration: BoxDecoration(
+          color: isSel || isToday ? C.greenBg : C.surface,
+          border: Border.all(color: isToday || isSel ? C.green : C.border),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Opacity(
+          opacity: !inMonth ? 0.35 : (past && !isToday ? 0.62 : 1),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(day.day.toString().padLeft(2, '0'), style: T.w600(T.small).copyWith(color: isToday ? C.greenBright : C.text2)),
+            Text(fmt.weekdaysFull[day.weekday - 1].substring(0, 3), style: T.monoSmall.copyWith(color: C.text3, fontSize: 8)),
+            SizedBox(
+              height: 11,
+              child: eventDays.contains(fmt.isoDate(day))
+                  ? const Align(alignment: Alignment.centerLeft, child: Icon(Icons.event_rounded, size: 9.5, color: C.green))
+                  : null,
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _cell(DateTime day) {

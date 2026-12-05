@@ -14,6 +14,7 @@ import 'isignal_dashboard.dart';
 import '../../util/key_dates.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/dot_glyph.dart';
 import '../widgets/common.dart';
 import '../widgets/month_grid.dart';
 import '../widgets/space_header.dart';
@@ -93,6 +94,9 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   /// BI26112916: the Equicycle tab is showing the Gregorian month instead.
   bool _eqGregorian = false;
+
+  /// 5 Dec 2026: the planner is the third state of the grid's view toggle (cycle, year, planner), not a rail slot.
+  bool _eqPlanner = false;
   bool _busy = false;
 
   // BI26112917: the cycle's word comes from CycleWordService (Compass's resolver), which reloads itself when Compass
@@ -230,11 +234,12 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   SpaceTab('Overview', _calendarBody(context, null)),
                   // BI26112916 (Sconl, 29 Nov 2026): one tab for both grids, on the calendar icon; the toggle sits beside
                   // the cycle, day and focus line. The Gregorian slot is free for another destination.
-                  SpaceTab('Equicycle', _calendarBody(context, _eqGregorian ? _CalMode.gregorian : _CalMode.equicycle),
+                  SpaceTab('Equicycle', _calendarBody(context, _eqPlanner ? _CalMode.planner : (_eqGregorian ? _CalMode.gregorian : _CalMode.equicycle)),
                       icon: Icons.calendar_month_rounded),
                   // BI26112922: Compass folds into iSignal, in the slot Gregorian left.
                   const SpaceTab('Compass', PlanningView(embedded: true), icon: Icons.explore_rounded),
-                  SpaceTab('Planner', _calendarBody(context, _CalMode.planner)),
+                  // 5 Dec 2026 (Sconl): the rail's last slot is a dedicated Agenda; the planner folds into the grid's toggle.
+                  SpaceTab('Agenda', _agendaBody(context), icon: Icons.view_agenda_rounded),
                 ],
               )
             else
@@ -348,33 +353,18 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   Widget _calendarGridAndDetails(
       BuildContext context, _CalMode mode, Map<String, List<Map<String, dynamic>>> byDay) {
-    final selKey = _selected == null ? '' : fmt.isoDate(_selected!);
-    final dayEvents = byDay[selKey] ?? const [];
-    final dayMarks = _selected == null ? const <EqDayMark>[] : _marksOn(selKey);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (mode != _CalMode.planner) _cycleHeader(),
-        // BI26112935: in the Gregorian month the same round icon switches back to the Equicycle grid.
-        if (mode == _CalMode.gregorian)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: EqIconToggle(
-                key: const Key('eq-to-equicycle'),
-                icon: Icons.swap_horiz_rounded,
-                tip: 'Equicycle grid',
-                on: true,
-                onTap: () => setState(() => _eqGregorian = false),
-              ),
-            ),
-          ),
+        // 5 Dec 2026 (Sconl): the day's weather and events sit above the grid, just under the cycle line.
+        if (mode == _CalMode.gregorian) ...[_dayCard(byDay), const SizedBox(height: 6)],
         if (mode == _CalMode.gregorian)
           Panel(
             padding: const EdgeInsets.all(8),
+            // 5 Dec 2026: the Gregorian month in the Equicycle grid's own cells and room, so switching is a small change.
             child: GregorianMonthGrid(
+              compact: true,
               month: _month,
               today: DateTime.now(),
               selected: _selected,
@@ -391,6 +381,13 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   _selected = DateTime(now.year, now.month, now.day);
                 });
               },
+              toggle: EqIconToggle(
+                key: const Key('eq-to-equicycle'),
+                icon: Icons.swap_horiz_rounded,
+                tip: 'Equicycle grid',
+                on: true,
+                onTap: () => setState(() => _eqGregorian = false),
+              ),
             ),
           )
         else if (mode == _CalMode.equicycle)
@@ -398,18 +395,42 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
             padding: const EdgeInsets.all(8),
             child: _equicycleGrid(byDay),
           )
-        else
+        else ...[
+          Row(children: [
+            Expanded(child: Text('Planner', style: T.w600(T.small))),
+            EqIconToggle(
+              key: const Key('eq-view-planner'),
+              icon: Icons.view_timeline_rounded,
+              tip: 'Planner, tap for the cycle',
+              on: true,
+              onTap: () => setState(() => _eqPlanner = false),
+            ),
+          ]),
           Panel(
             padding: const EdgeInsets.all(4),
             child: _plannerGrid(byDay),
           ),
-        if (mode != _CalMode.planner) ...[
-          SectionLabel(_selected == null
-              ? 'Events'
-              : fmt.weekdayDate(_selected!)),
+        ],
+        _KeyDates(onAdd: () => _addDateSheet(context)),
+      ],
+    );
+  }
+
+  /// 5 Dec 2026: the selected day (today until one is tapped): its weather, its marks and its events, as one card
+  /// above the grid.
+  Widget _dayCard(Map<String, List<Map<String, dynamic>>> byDay) {
+    final day = _selected ?? DateTime.now();
+    final selKey = fmt.isoDate(day);
+    final dayEvents = byDay[selKey] ?? const [];
+    final dayMarks = _marksOn(selKey);
+    return Column(
+      key: const Key('calendar-day-card'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+          SectionLabel(fmt.weekdayDate(day)),
           // BI26111593: the day's marks (the rains, a solstice or equinox, the moon) are listed with its events, each with
           // the dot colour it wears in the grid.
-          if (_selected != null && WeatherService.instance.dayOf(selKey) != null)
+          if (WeatherService.instance.dayOf(selKey) != null)
             _weatherPanel(WeatherService.instance.dayOf(selKey)!, selKey == fmt.isoDate(DateTime.now())),
           for (final m in dayMarks)
             Padding(
@@ -476,9 +497,77 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                     ),
                   ),
                 )),
-        ],
-        _KeyDates(onAdd: () => _addDateSheet(context)),
+        
       ],
+    );
+  }
+
+  /// 5 Dec 2026: the rail's Agenda, the next thirty days by day, with each event's time, place and kind.
+  Widget _agendaBody(BuildContext context) {
+    final services = AppScope.of(context);
+    return SnapshotView(
+      snapshot: services.store.calendar,
+      builder: (context, data) {
+        final byDay = <String, List<Map<String, dynamic>>>{};
+        for (final e in fmt.lm(fmt.m(data)['events'])) {
+          final day = fmt.s(e['date']);
+          if (day.isNotEmpty) byDay.putIfAbsent(day, () => []).add(e);
+        }
+        _addKeyDates(context, byDay);
+        final today = DateTime.now();
+        final rows = <Widget>[];
+        for (var i = 0; i < 31; i++) {
+          final d = DateTime(today.year, today.month, today.day + i);
+          final list = [...(byDay[fmt.isoDate(d)] ?? const <Map<String, dynamic>>[])]
+            ..sort((a, b) => fmt.s(a['time']).compareTo(fmt.s(b['time'])));
+          if (list.isEmpty) continue;
+          rows.add(Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 6),
+            child: Row(children: [
+              Container(
+                width: 44,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(color: i == 0 ? C.greenBg : C.surface, borderRadius: BorderRadius.circular(Sz.rButton)),
+                child: Column(children: [
+                  Text(fmt.weekdaysFull[d.weekday - 1].substring(0, 3).toUpperCase(), style: T.label.copyWith(fontSize: 9, color: i == 0 ? C.greenBright : C.text3)),
+                  Text(d.day.toString().padLeft(2, '0'), style: T.title.copyWith(fontSize: 18, color: i == 0 ? C.greenBright : C.text)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Text(i == 0 ? 'Today' : i == 1 ? 'Tomorrow' : fmt.weekdayDate(d), style: T.w600(T.small).copyWith(color: C.text2)),
+              const Spacer(),
+              Text('${list.length}', style: T.tiny.copyWith(color: C.text3)),
+            ]),
+          ));
+          for (final e in list) {
+            final c = fmt.s(e['source']) == 'keydate' ? keyDateColor(fmt.s(e['kind'])) : fmt.s(e['source']) == 'microsoft' ? C.cyan : C.green;
+            rows.add(Padding(
+              padding: const EdgeInsets.only(left: 54, bottom: 6),
+              child: Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(children: [
+                  Container(width: 3, height: 30, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(fmt.s(e['title']), style: T.body2.copyWith(color: C.text)),
+                      Text([fmt.s(e['time']), fmt.s(e['location']), fmt.s(e['category'])].where((x) => x.isNotEmpty).join(' · '),
+                          style: T.monoSmall),
+                    ]),
+                  ),
+                ]),
+              ),
+            ));
+          }
+        }
+        return Column(
+          key: const Key('calendar-agenda-view'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rows.isEmpty
+              ? const [Panel(child: Text('Nothing in the next thirty days. Tap + to add an event.'))]
+              : rows,
+        );
+      },
     );
   }
 
@@ -627,6 +716,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           selected: _selected,
           onSelect: (d) => setState(() => _selected = d),
           onGregorian: () => setState(() => _eqGregorian = true),
+          onPlanner: () => setState(() => _eqPlanner = true),
+          dayCard: _dayCard(byDay),
         ),
       ],
     );
@@ -1237,7 +1328,8 @@ class _KeyDatesBody extends StatelessWidget {
     final today = k.daysAway == 0;
     final since = k.daysSince != null;
     final count = since ? k.daysSince! : k.daysAway;
-    final number = today ? 'Today' : _thousandsOf(count);
+    // 5 Dec 2026 (Sconl): two digits at least ("07", not "7").
+    final number = today ? 'Today' : _thousandsOf(count).padLeft(2, '0');
     final pill = today ? 'TODAY' : since ? 'DAYS SINCE' : (count == 1 ? 'DAY TO' : 'DAYS TO');
     final date = since || !k.recurs
         ? k.dayMonth(withYear: true)
@@ -1255,7 +1347,8 @@ class _KeyDatesBody extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(number,
           key: Key('key-date-number-$id'),
-          style: T.headline.copyWith(fontSize: wide ? 40 : 30, fontWeight: FontWeight.w800, color: C.text, height: 1.0, letterSpacing: -0.5)),
+          // 5 Dec 2026: the wide card's number at twice the size, so its left side weighs what the right side does.
+          style: T.headline.copyWith(fontSize: wide ? 80 : 30, fontWeight: FontWeight.w800, color: C.text, height: 0.95, letterSpacing: -1.5)),
     );
     final kindW = Text(kindLabel(d).toUpperCase(),
         maxLines: 1, overflow: TextOverflow.ellipsis, style: T.label.copyWith(color: c, fontSize: 9, letterSpacing: 0.8));
@@ -1294,17 +1387,17 @@ class _KeyDatesBody extends StatelessWidget {
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 96, maxWidth: 140),
+                constraints: const BoxConstraints(minWidth: 96, maxWidth: 160),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   pillW,
                   const SizedBox(height: 6),
                   numberW,
                 ]),
               ),
-              Container(width: 1, height: 66, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
+              Container(width: 1, height: 96, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [Expanded(child: kindW), close]),
+                  Row(children: [Expanded(child: kindW), DotGlyph(key: Key('key-date-glyph-$id'), kind: fmt.s(d['KIND']), color: c, size: 26), const SizedBox(width: 4), close]),
                   const SizedBox(height: 2),
                   titleW,
                   if (aboutW != null) ...[const SizedBox(height: 3), aboutW],
@@ -1315,7 +1408,7 @@ class _KeyDatesBody extends StatelessWidget {
               ),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [pillW, const Spacer(), close]),
+              Row(children: [pillW, const Spacer(), DotGlyph(kind: fmt.s(d['KIND']), color: c, size: 22), const SizedBox(width: 2), close]),
               const SizedBox(height: 6),
               numberW,
               const SizedBox(height: 8),

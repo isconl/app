@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import 'package:video_player/video_player.dart';
+
+import '../../console/card_video.dart';
 import '../../theme.dart';
 import '../note_spot.dart';
 import 'brand.dart' show MonoBrandMark;
@@ -77,10 +80,26 @@ class GlobalFab extends ChangeNotifier {
   bool get visible => _shellUp && _hidden == 0 && !overPopup;
 
   /// Wraps the app (MaterialApp.builder).
-  static Widget wrap(BuildContext context, Widget? child) => Stack(children: [
-        if (child != null) Positioned.fill(child: child),
-        const _GlobalFabLayer(),
-      ]);
+  static Widget wrap(BuildContext context, Widget? child) => ListenableBuilder(
+        listenable: CardVideo.instance,
+        builder: (context, _) {
+          final v = CardVideo.instance;
+          final c = v.controller;
+          // Picture in picture: the floating window shows the video alone, not the whole app shrunk.
+          final pip = v.inPip && c != null && c.value.isInitialized;
+          return Stack(children: [
+            if (child != null) Positioned.fill(child: Offstage(offstage: pip, child: child)),
+            if (pip)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c))),
+                ),
+              ),
+            if (!pip) const _GlobalFabLayer(),
+          ]);
+        },
+      );
 }
 
 class _GlobalFabLayer extends StatefulWidget {

@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app_scope.dart';
+import '../../data/db.dart' show AppDb;
 import '../../theme.dart';
 import '../../util/world_clock.dart';
 import 'centered_card.dart';
@@ -18,25 +20,143 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String _two(int n) => n.toString().padLeft(2, '0');
 String _dayLine(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 
-/// BI26120503 (Sconl, 5 Dec 2026): one colour per country, the same on its card, its map, the strip and the popup.
-const worldClockColors = <String, Color>{
-  'nairobi': Color(0xFF3FB950),
-  'dubai': Color(0xFFF2A93B),
-  'bucharest': Color(0xFF4C9AFF),
-  'sofia': Color(0xFF4CC38A),
-  'johannesburg': Color(0xFFF0883E),
-  'tallinn': Color(0xFF56C2E6),
-  'istanbul': Color(0xFFF26B5B),
-  'athens': Color(0xFF9F8CFF),
-  'cairo': Color(0xFFE6D46A),
-  'budapest': Color(0xFFC78CFF),
-  'kuwait': Color(0xFF3FD0C0),
-  'doha': Color(0xFFEF7F95),
-  'riyadh': Color(0xFFA8D45A),
-  'paris': Color(0xFFE57AC8),
+/// 5 Dec 2026 (Sconl: "about the card/tile colours, draw from the countries actual flags"): each country's flag colours,
+/// in the order they read on the flag. The first bright one leads the card (text, map, border); the rest tint its
+/// background, so a card carries its flag quietly.
+const worldClockFlags = <String, List<Color>>{
+  'nairobi': [Color(0xFF000000), Color(0xFFBB0000), Color(0xFF006600)],
+  'dubai': [Color(0xFF00732F), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFFFF0000)],
+  'bucharest': [Color(0xFF002B7F), Color(0xFFFCD116), Color(0xFFCE1126)],
+  'sofia': [Color(0xFFFFFFFF), Color(0xFF00966E), Color(0xFFD62612)],
+  'johannesburg': [Color(0xFF007A4D), Color(0xFFFFB612), Color(0xFFDE3831), Color(0xFF002395)],
+  'tallinn': [Color(0xFF0072CE), Color(0xFF000000), Color(0xFFFFFFFF)],
+  'istanbul': [Color(0xFFE30A17), Color(0xFFFFFFFF)],
+  'athens': [Color(0xFF0D5EAF), Color(0xFFFFFFFF)],
+  'cairo': [Color(0xFFCE1126), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFFC09300)],
+  'budapest': [Color(0xFFCD2A3E), Color(0xFFFFFFFF), Color(0xFF436F4D)],
+  'kuwait': [Color(0xFF007A3D), Color(0xFFFFFFFF), Color(0xFFCE1126), Color(0xFF000000)],
+  'doha': [Color(0xFF8A1538), Color(0xFFFFFFFF)],
+  'riyadh': [Color(0xFF006C35), Color(0xFFFFFFFF)],
+  'paris': [Color(0xFF0055A4), Color(0xFFFFFFFF), Color(0xFFEF4135)],
 };
 
-Color worldClockColor(WorldCity c) => worldClockColors[c.id] ?? C.blue;
+/// A flag colour made readable on the dark card: lifted until it is light enough for text, saturation kept.
+Color _readable(Color c) {
+  final hsl = HSLColor.fromColor(c);
+  if (hsl.saturation < 0.15) return C.text2; // white or black stripes lead nothing
+  return hsl.withLightness(hsl.lightness.clamp(0.55, 0.68)).toColor();
+}
+
+/// The card's lead colour: the flag's first coloured stripe, made readable.
+Color worldClockColor(WorldCity c) {
+  final flag = worldClockFlags[c.id];
+  if (flag == null) return C.blue;
+  for (final f in flag) {
+    if (HSLColor.fromColor(f).saturation >= 0.15) return _readable(f);
+  }
+  return C.text2;
+}
+
+/// The faint flag wash behind a card or tile.
+LinearGradient worldClockWash(WorldCity c, {double alpha = 0.12}) {
+  final flag = [for (final f in worldClockFlags[c.id] ?? <Color>[C.blue]) if (HSLColor.fromColor(f).saturation >= 0.15) _readable(f)];
+  final colours = flag.isEmpty ? [C.blue] : flag;
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      for (var i = 0; i < colours.length; i++) colours[i].withValues(alpha: alpha * (1 - i / (colours.length + 1))),
+      colours.last.withValues(alpha: 0.02),
+    ],
+  );
+}
+
+/// 5 Dec 2026 (Sconl: "I need to be able to select the three cards to pin, not hard coded"): the three pinned
+/// cities, kept on the phone. The first three markets until he picks.
+class WorldClockPins extends ValueNotifier<List<String>> {
+  WorldClockPins._() : super([for (final c in worldCities.where((c) => c.group == 'main').take(3)) c.id]);
+  static final instance = WorldClockPins._();
+  static const _key = 'worldclock.pins';
+  bool _loaded = false;
+
+  Future<void> load(AppDb db) async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final saved = await db.getSnapshot(_key);
+      final v = saved?.$1;
+      if (v is List) {
+        final ids = [for (final x in v) if (worldCities.any((c) => c.id == '$x')) '$x'];
+        if (ids.isNotEmpty) value = ids.take(3).toList();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> set(AppDb db, List<String> ids) async {
+    value = ids.take(3).toList();
+    try {
+      await db.putSnapshot(_key, value);
+    } catch (_) {}
+  }
+
+  List<WorldCity> get cities => [for (final id in value) ...worldCities.where((c) => c.id == id)];
+}
+
+/// The picker: every city, tick up to three.
+Future<void> pickWorldClockPins(BuildContext context) async {
+  final db = AppScope.of(context).db;
+  final chosen = [...WorldClockPins.instance.value];
+  await showCenteredCard<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: C.bgRaised,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text('Pin three clocks', style: T.title),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('${chosen.length} of 3 chosen', style: T.small.copyWith(color: C.text3)),
+            ),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final c in worldCities.where((c) => c.id != homeCity.id))
+                  CheckboxListTile(
+                    key: Key('pin-${c.id}'),
+                    value: chosen.contains(c.id),
+                    onChanged: !chosen.contains(c.id) && chosen.length >= 3
+                        ? null
+                        : (v) => setLocal(() => v == true ? chosen.add(c.id) : chosen.remove(c.id)),
+                    secondary: SizedBox(width: 36, height: 24, child: CountryMap(cityId: c.id, color: worldClockColor(c))),
+                    title: Text(c.city, style: T.w600(T.body2)),
+                    subtitle: Text(c.country, style: T.tiny.copyWith(color: C.text3)),
+                  ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: FilledButton(
+                key: const Key('pins-save'),
+                onPressed: chosen.isEmpty
+                    ? null
+                    : () async {
+                        await WorldClockPins.instance.set(db, chosen);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                child: const Text('Pin these'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
 
 /// BI26120503: the dashboard's world clock card, near the top: the three working markets side by side, each with its
 /// map, time and distance from Nairobi. A tap opens every country in the key dates' card style.
@@ -72,7 +192,15 @@ class _WorldClockStripState extends State<WorldClockStrip> {
   Widget build(BuildContext context) {
     final now = (widget.now ?? DateTime.now)();
     final home = cityTimeAt(homeCity, now);
-    final main = worldCities.where((c) => c.group == 'main').take(3).toList();
+    final services = AppScope.maybeOf(context);
+    if (services != null) WorldClockPins.instance.load(services.db);
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: WorldClockPins.instance,
+      builder: (context, _, _) => _strip(context, now, home, WorldClockPins.instance.cities),
+    );
+  }
+
+  Widget _strip(BuildContext context, DateTime now, CityTime home, List<WorldCity> main) {
     return Material(
       color: C.panel,
       borderRadius: BorderRadius.circular(16),
@@ -90,7 +218,12 @@ class _WorldClockStripState extends State<WorldClockStrip> {
               Text('WORLD CLOCK', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
               const Spacer(),
               Text('Nairobi ${_two(home.local.hour)}:${_two(home.local.minute)}', style: T.small.copyWith(color: C.text3)),
-              const SizedBox(width: 4),
+              InkWell(
+                key: const Key('world-clock-pin'),
+                customBorder: const CircleBorder(),
+                onTap: () => pickWorldClockPins(context),
+                child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.push_pin_outlined, size: 15, color: C.text3)),
+              ),
               Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
             ]),
             const SizedBox(height: 8),
@@ -123,7 +256,7 @@ class _StripItem extends StatelessWidget {
       key: Key('world-clock-strip-${city.id}'),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.14), c.withValues(alpha: 0.03)]),
+        gradient: worldClockWash(city, alpha: 0.16),
         border: Border.all(color: c.withValues(alpha: 0.28)),
       ),
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
@@ -194,7 +327,7 @@ class _WorldClockSectionState extends State<WorldClockSection> {
   Widget build(BuildContext context) {
     final now = _now();
     final home = cityTimeAt(homeCity, now);
-    final main = worldCities.where((c) => c.group == 'main').toList();
+    final main = WorldClockPins.instance.cities;
     return Column(
       key: const Key('world-clock'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -371,11 +504,7 @@ class WorldClockCard extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.fromLTRB(14, wide ? 15 : 10, 10, wide ? 17 : 12),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [c.withValues(alpha: 0.12), c.withValues(alpha: 0.03)],
-          ),
+          gradient: worldClockWash(city),
           border: Border.all(color: c.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(16),
         ),
