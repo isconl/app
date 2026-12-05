@@ -56,6 +56,8 @@ import 'views/documents.dart';
 import 'views/ledger_tools.dart';
 import 'views/surfaced.dart';
 import 'views/teams.dart';
+import 'package:kit_apps/kit_apps.dart' show AppGridButton;
+
 import 'note_spot.dart';
 import 'widgets/global_fab.dart';
 import 'whats_new_sheet.dart';
@@ -651,6 +653,9 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
         // 28 Oct 2026: a screen's own SyncIndicator is dropped here, because the bar always draws the one below; the
         // Study track and course screens each passed one, and the bar showed two clouds.
         ...actions.where((a) => a is! SyncIndicator),
+        // BI26111903: vela's app grid (the web shell's own list), beside the cloud on every view. Every app opens in the
+        // system's in-app browser tab; a native module joins `native` when one exists (Beau, empress:BE26111906).
+        const AppGridButton(key: Key('appbar-app-grid'), owner: true, current: 'isconl'),
         // BI26092617: the sync indicator, then the hamburger, right-most on every view.
         const SyncIndicator(),
         IconButton(
@@ -696,7 +701,8 @@ class AppBarTitleRow extends StatelessWidget {
         children: [
           titleText,
           const SizedBox(width: _gap),
-          SizedBox(width: left, child: Align(alignment: Alignment.centerLeft, child: t)),
+          // BI26111903: the app grid took 44 px of the bar; a chip wider than what is left scales down, never overflows.
+          SizedBox(width: left, child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: t))),
         ],
       );
     });

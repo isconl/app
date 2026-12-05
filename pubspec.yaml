@@ -13,7 +13,7 @@ publish_to: 'none'
 # stale venture-category filter), masonry track grid + icon-standard fix.
 # Build number advanced past both branches' prior values (main's own stale
 # CI bump to +9, dev's independent +9) to stay unambiguous.
-version: 0.3.221+231
+version: 0.3.222+232
 
 environment:
   sdk: ^3.12.0
@@ -26,6 +26,9 @@ dependencies:
   http: ^1.5.0
   slate_ui:
     path: packages/slate_ui
+  # BI26111903: vela's app grid (qprow/vela kit-flutter, vela 0.1.69), copied here like slate_ui since vela is private.
+  kit_apps:
+    path: packages/kit_apps
   sqflite: ^2.4.2
   path_provider: ^2.1.5
   flutter_cache_manager: ^3.4.1

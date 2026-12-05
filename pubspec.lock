@@ -728,6 +728,27 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.4.16"
+  kit_apps:
+    dependency: "direct main"
+    description:
+      path: "packages/kit_apps"
+      relative: true
+    source: path
+    version: "0.1.0"
+  kit_l10n:
+    dependency: transitive
+    description:
+      path: "packages/kit_l10n"
+      relative: true
+    source: path
+    version: "0.1.0"
+  kit_tokens:
+    dependency: transitive
+    description:
+      path: "packages/kit_tokens"
+      relative: true
+    source: path
+    version: "0.1.0"
   leak_tracker:
     dependency: transitive
     description:
