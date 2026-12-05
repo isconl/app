@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/world_clock.dart';
+
 import '../../services/cycle_word.dart';
 import '../../services/weather.dart';
 import '../../theme.dart';
@@ -109,6 +111,8 @@ class ISignalDashboard extends StatelessWidget {
             final busiest = DateTime(now.year, now.month, now.day + n.busiestOffset);
             return SpaceDashboard(
               key: const Key('isignal-dashboard'),
+              // BI26120503: the world clock, three working markets side by side, near the top.
+              top: const WorldClockStrip(),
               hero: DashHero(
                 main: DashStat(
                   label: 'Today',

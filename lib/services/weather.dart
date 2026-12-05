@@ -15,6 +15,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -74,6 +75,34 @@ class WeatherService extends ChangeNotifier {
   /// BI26112929: where the forecast should be for; null keeps [place] as it is. Set by the notification centre.
   Future<WeatherPlace?> Function()? locate;
 
+  /// BI26120502: the phone's position as it changes (a coarse fix, only after a move of a few kilometres), so moving
+  /// city changes the forecast at once rather than at the next 15-minute refresh. Set by the notification centre.
+  Stream<WeatherPlace> Function()? watch;
+  StreamSubscription<WeatherPlace>? _watching;
+
+  /// Re-subscribes to [watch] (the location switch or permission changed).
+  void rewatch() {
+    _watching?.cancel();
+    _watching = null;
+    final w = watch;
+    if (w == null || !_started || _timer == null) return;
+    try {
+      _watching = w().listen((p) {
+        if (_km(p, place) >= 3) {
+          place = p;
+          refresh(skipLocate: true);
+        }
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  static double _km(WeatherPlace a, WeatherPlace b) {
+    // Small distances: an equirectangular estimate is plenty.
+    final x = (b.lon - a.lon) * math.pi / 180 * math.cos((a.lat + b.lat) / 2 * math.pi / 180);
+    final y = (b.lat - a.lat) * math.pi / 180;
+    return 6371 * math.sqrt(x * x + y * y);
+  }
+
   WeatherNow? now;
   final Map<String, WeatherDay> days = {};
   final List<WeatherHour> hours = [];
@@ -99,6 +128,7 @@ class WeatherService extends ChangeNotifier {
     _restore();
     refresh();
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
+    rewatch();
     _life = AppLifecycleListener(onResume: () {
       if (fetchedAt == null || _clock().difference(fetchedAt!) > const Duration(minutes: 5)) refresh();
     });
@@ -115,11 +145,11 @@ class WeatherService extends ChangeNotifier {
         'forecast_days': '16',
       });
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool skipLocate = false}) async {
     if (_loading) return;
     _loading = true;
     try {
-      final find = locate;
+      final find = skipLocate ? null : locate;
       if (find != null) {
         try {
           final here = await find().timeout(const Duration(seconds: 10));
@@ -132,7 +162,8 @@ class WeatherService extends ChangeNotifier {
       if (r.statusCode != 200) throw Exception('weather answered ${r.statusCode}');
       apply(jsonDecode(r.body), at: _clock());
       error = null;
-      await cache?.write(r.body);
+      // BI26120502: the place is kept with the forecast, so after a restart with no fix the last place stands.
+      await cache?.write(jsonEncode({'place': {'name': place.name, 'lat': place.lat, 'lon': place.lon}, 'body': jsonDecode(r.body)}));
       onFresh?.call();
     } catch (e) {
       error = 'Weather could not refresh; showing the last forecast.';
@@ -146,7 +177,16 @@ class WeatherService extends ChangeNotifier {
     try {
       final raw = await cache?.read();
       if (raw != null && days.isEmpty) {
-        apply(jsonDecode(raw), at: null);
+        final j = jsonDecode(raw);
+        if (j is Map && j.containsKey('body')) {
+          final p = j['place'];
+          if (p is Map && p['lat'] is num && p['lon'] is num && place == WeatherPlace.nairobi) {
+            place = WeatherPlace('${p['name'] ?? 'Your location'}', (p['lat'] as num).toDouble(), (p['lon'] as num).toDouble());
+          }
+          apply(j['body'], at: null);
+        } else {
+          apply(j, at: null);
+        }
         notifyListeners();
       }
     } catch (_) {}
