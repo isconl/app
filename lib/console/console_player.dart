@@ -212,6 +212,11 @@ class ConsolePlayer extends ChangeNotifier {
     }
   }
 
+  /// Pauses if playing (a video starting elsewhere in the app stops the sound here).
+  Future<void> pause() async {
+    if (playing) await togglePlay();
+  }
+
   // ---- volume (BI26112929) ----
 
   /// Starts muted by default so nothing makes a sound on its own (at work, in a meeting). A tap unmutes; the setting

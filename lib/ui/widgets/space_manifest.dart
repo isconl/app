@@ -29,7 +29,8 @@ const Map<String, List<String>> spaceDestinations = {
   'ledger': ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity'],
   'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Activity'],
   'settings': ['Overview', 'General', 'Study and notes', 'Account and sync', 'Activity'],
-  'hold': ['Overview', 'Browse', 'Shared', 'Device', 'Activity'],
+  // 5 Dec 2026 (Sconl): Gallery takes the slot Shared held as a planned screen; share links stay on each file's menu.
+  'hold': ['Overview', 'Gallery', 'Browse', 'Device', 'Activity'],
   'accounts': ['Overview', 'Addresses', 'Sign-ups', 'AI seats', 'Activity'],
   'opsec': ['Overview', 'Services', 'Hosts', 'Security', 'Activity'],
 };

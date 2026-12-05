@@ -65,6 +65,7 @@ const Map<String, IconData> spaceTabIcons = {
   'Focus': Icons.center_focus_strong_rounded,
   'Assets': Icons.account_balance_rounded,
   'Shared': Icons.share_rounded,
+  'Gallery': Icons.photo_library_rounded,
   'Hosts': Icons.computer_rounded,
   'Security': Icons.shield_rounded,
   // Hub, Compass
