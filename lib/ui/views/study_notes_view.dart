@@ -3,13 +3,14 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeed
 
 import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
-import '../../data/note_entries.dart' show readableNoteText;
+import '../../data/note_entries.dart' show parseNoteEntries, NoteEntry, noteStamp, noteWordCount;
+import '../note_spot.dart';
+import '../widgets/note_card.dart' show showNoteCard;
+import '../widgets/rich_note_controller.dart' show richNoteSpan;
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
-import '../widgets/lesson_notes_editor.dart';
-import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Opens the notes list as its own screen.
 void openStudyNotes(BuildContext context) {
@@ -36,7 +37,17 @@ class _ServerNote {
   final String course, courseTitle, file, title, preview, updatedAt;
 }
 
+/// 5 Dec 2026: one page of a note (a note file holds many), with where it was taken.
+class _Page {
+  _Page(this.note, this.entry, this.spot);
+  final LessonNote note;
+  final NoteEntry entry;
+  final NoteSpot spot;
+  DateTime? get at => entry.edited ?? entry.created ?? note.updatedAt;
+}
+
 class _StudyNotesViewState extends State<StudyNotesView> {
+  String _space = 'All';
   List<LessonNote> _local = [];
   List<_ServerNote> _elsewhere = [];
   final Map<String, String> _titles = {};
@@ -126,37 +137,14 @@ class _StudyNotesViewState extends State<StudyNotesView> {
   }
 
   Future<void> _edit(String course, String file, String? title) async {
-    await showCenteredCard(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Sz.rXl)),
-        side: BorderSide(color: C.border),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-            child: LessonNotes(
-                course: course, file: file, title: title, inSheet: true),
-          ),
-        ),
-      ),
-    );
+    final spot = course == 'app-notes'
+        ? NoteSpot(space: (title ?? '').split(':').first.trim().isEmpty ? 'iSconl' : (title ?? '').split(':').first.trim(),
+            title: (title ?? '').contains(':') ? title!.substring(title.indexOf(':') + 1).trim() : '')
+        : NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file);
+    await showNoteCard(context, spot: spot);
     await _load();
   }
 
-  String _ago(DateTime? t) {
-    if (t == null) return '';
-    final d = DateTime.now().difference(t);
-    if (d.inMinutes < 1) return 'just now';
-    if (d.inHours < 1) return '${d.inMinutes} min ago';
-    if (d.inDays < 1) return '${d.inHours} h ago';
-    if (d.inDays < 7) return '${d.inDays} d ago';
-    return t.toIso8601String().substring(0, 10);
-  }
 
   // BI26112908: the view was clunky (a boxed summary, two big buttons, a pill on every note, outlined buttons on
   // open). Now: one quiet header line with icon actions, a search, notes grouped by course, and light cards with a
@@ -191,47 +179,83 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     return title.toLowerCase().contains(q) || text.toLowerCase().contains(q) || course.toLowerCase().contains(q);
   }
 
-  Widget _card(LessonNote n) {
+  /// The place a page belongs to, for its heading and for opening it again.
+  NoteSpot _spotOf(LessonNote n, NoteEntry e) {
+    if (n.course == 'app-notes') {
+      final head = (n.title ?? '').trim();
+      final i = head.indexOf(':');
+      final space = i > 0 ? head.substring(0, i).trim() : (head.isEmpty ? _courseLabel(n.file.replaceAll('.md', '')) : head);
+      final title = i > 0 ? head.substring(i + 1).trim() : '';
+      return NoteSpot(space: space, title: title, where: e.where);
+    }
     final key = '${n.course}/${n.file}';
-    final open = _expanded == key;
     final title = (_titles[key] ?? '').isNotEmpty ? _titles[key]! : n.displayTitle;
-    final text = readableNoteText(n.text).trim();
+    return NoteSpot(space: 'iSpark', title: title, course: n.course, file: n.file, anchor: e.anchor, quote: e.quote);
+  }
+
+  List<_Page> _pages() {
+    final out = <_Page>[];
+    for (final n in _local) {
+      for (final e in parseNoteEntries(n.text)) {
+        if (e.text.trim().isEmpty) continue;
+        out.add(_Page(n, e, _spotOf(n, e)));
+      }
+    }
+    out.sort((a, b) => (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
+    return out;
+  }
+
+  Future<void> _openPage(_Page p) async {
+    await showNoteCard(context, spot: p.spot, entryId: p.entry.id == 'legacy' ? null : p.entry.id);
+    await _load();
+  }
+
+  Widget _pageCard(_Page p) {
+    final key = '${p.note.course}/${p.note.file}#${p.entry.id}';
+    final open = _expanded == key;
+    final words = noteWordCount(p.entry.text);
+    final stamp = [if (p.entry.created != null) noteStamp(p.entry.created!), p.spot.place].join(' · ');
     return Padding(
       key: Key('note-$key'),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: open ? C.surface : C.panel,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: () => setState(() => _expanded = open ? null : key),
+          onLongPress: () => _openPage(p),
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: open ? C.borderMid : C.border),
             ),
             padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text(title,
-                      style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600),
+                  child: Text(p.spot.heading,
+                      style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w700, fontSize: 14),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 8),
-                Text(_ago(n.updatedAt), style: T.tiny.copyWith(color: C.text3)),
-                const SizedBox(width: 8),
-                _dot(n.sync == NoteSync.synced),
+                _dot(p.note.sync == NoteSync.synced),
                 const SizedBox(width: 6),
               ]),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
+              Text('$stamp · $words ${words == 1 ? 'word' : 'words'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.3, fontFeatures: const [FontFeature.tabularFigures()])),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: Text(text.isEmpty ? 'Empty note' : text,
-                    maxLines: open ? null : 2,
-                    overflow: open ? null : TextOverflow.ellipsis,
-                    style: T.body2.copyWith(color: text.isEmpty ? C.text3 : C.text2, height: 1.5)),
+                child: Text.rich(
+                  richNoteSpan(p.entry.text.trim(), T.body2.copyWith(color: C.text2, height: 1.55)),
+                  maxLines: open ? null : 3,
+                  overflow: open ? null : TextOverflow.ellipsis,
+                ),
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 160),
@@ -239,11 +263,11 @@ class _StudyNotesViewState extends State<StudyNotesView> {
                     ? Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                          _act(Icons.edit_rounded, 'Edit', () => _edit(n.course, n.file, title)),
+                          _act(Icons.edit_rounded, 'Open in the note card', () => _openPage(p), key: Key('note-open-$key')),
                           _act(Icons.move_to_inbox_rounded, 'To inbox',
-                              () => _toInbox('Study note: $title', '$text\n\n(${n.course}/${n.file})')),
+                              () => _toInbox('Note: ${p.spot.heading}', '${p.entry.text.trim()}\n\n($stamp)')),
                           _act(Icons.copy_rounded, 'Copy', () async {
-                            await Clipboard.setData(ClipboardData(text: text));
+                            await Clipboard.setData(ClipboardData(text: p.entry.text.trim()));
                             if (mounted) toast(context, 'Note copied');
                           }),
                         ]),
@@ -256,6 +280,26 @@ class _StudyNotesViewState extends State<StudyNotesView> {
       ),
     );
   }
+
+  Widget _spaceChips(List<String> spaces, Map<String, int> counts) => SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final sp in ['All', ...spaces])
+              Padding(
+                padding: const EdgeInsets.only(right: 6, top: 4, bottom: 4),
+                child: ChoiceChip(
+                  key: Key('notes-space-$sp'),
+                  label: Text(sp == 'All' ? 'All · ${counts.values.fold(0, (a, b) => a + b)}' : '$sp · ${counts[sp]}'),
+                  selected: _space == sp,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _space = sp),
+                ),
+              ),
+          ],
+        ),
+      );
 
   Widget _group(String label, int count) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
@@ -274,13 +318,20 @@ class _StudyNotesViewState extends State<StudyNotesView> {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).lessonNotes;
     if (!_loaded) return const Center(child: MiniSpinner(size: 20));
+    final all = _pages();
+    final counts = <String, int>{};
+    for (final p in all) {
+      counts[p.spot.space] = (counts[p.spot.space] ?? 0) + 1;
+    }
+    final spaces = counts.keys.toList()..sort();
     final shown = [
-      for (final n in _local)
-        if (_matches(_titles['${n.course}/${n.file}'] ?? n.displayTitle, readableNoteText(n.text), n.course)) n
+      for (final p in all)
+        if ((_space == 'All' || p.spot.space == _space) && _matches(p.spot.heading, p.entry.text, p.spot.place)) p
     ];
-    final byCourse = <String, List<LessonNote>>{};
-    for (final n in shown) {
-      byCourse.putIfAbsent(n.course, () => []).add(n);
+    final byDay = <String, List<_Page>>{};
+    for (final p in shown) {
+      final d = p.at == null ? 'Earlier' : noteStamp(p.at!).substring(0, 8);
+      byDay.putIfAbsent(d, () => []).add(p);
     }
     final elsewhere = [for (final e in _elsewhere) if (_matches(e.title, e.preview, e.courseTitle)) e];
     return RefreshIndicator(
@@ -299,15 +350,12 @@ class _StudyNotesViewState extends State<StudyNotesView> {
               Expanded(
                 child: Text(
                   key: const Key('notes-summary'),
-                  '${_local.length} ${_local.length == 1 ? 'note' : 'notes'} on this phone'
-                  '${repo.waiting == 0 ? ', all synced' : ', ${repo.waiting} waiting to sync'}',
+                  '${all.length} ${all.length == 1 ? 'note' : 'notes'}'
+                  '${repo.waiting == 0 ? ', all synced' : ', ${repo.waiting} sending by itself when online'}',
                   style: T.small.copyWith(color: C.text2),
                 ),
               ),
-              if (_busy)
-                const Padding(padding: EdgeInsets.all(10), child: MiniSpinner())
-              else
-                _act(Icons.sync_rounded, 'Sync now', _syncNow),
+              if (_busy) const Padding(padding: EdgeInsets.all(10), child: MiniSpinner()),
               _act(Icons.copy_all_rounded, 'Copy all as markdown', _local.isEmpty ? null : _copyAll),
               _act(Icons.move_to_inbox_rounded, 'All to inbox', _local.isEmpty ? null : _sendAll,
                   key: const Key('notes-send-all')),
@@ -338,7 +386,7 @@ class _StudyNotesViewState extends State<StudyNotesView> {
               padding: EdgeInsets.only(top: 24),
               child: EmptyState(
                 'No notes yet',
-                'Open a module and tap the note button. Notes save as you type.',
+                'Tap the logo button, then the pen, on any view. Notes save as you type and sync by themselves.',
                 icon: Icons.edit_note_rounded,
               ),
             ),
@@ -347,9 +395,10 @@ class _StudyNotesViewState extends State<StudyNotesView> {
               padding: const EdgeInsets.only(top: 20),
               child: Text('No note matches "$_query".', style: T.body2.copyWith(color: C.text3)),
             ),
-          for (final e in byCourse.entries) ...[
-            _group(_courseLabel(e.key), e.value.length),
-            for (final n in e.value) _card(n),
+          if (spaces.length > 1) _spaceChips(spaces, counts),
+          for (final e in byDay.entries) ...[
+            _group(e.key, e.value.length),
+            for (final p in e.value) _pageCard(p),
           ],
           if (elsewhere.isNotEmpty) ...[
             _group('Written elsewhere', elsewhere.length),

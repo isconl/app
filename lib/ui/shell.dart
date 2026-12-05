@@ -56,7 +56,8 @@ import 'views/documents.dart';
 import 'views/ledger_tools.dart';
 import 'views/surfaced.dart';
 import 'views/teams.dart';
-import 'widgets/brand.dart' show MonoBrandMark;
+import 'note_spot.dart';
+import 'widgets/global_fab.dart';
 import 'whats_new_sheet.dart';
 import 'widgets/command_palette.dart';
 import 'widgets/common.dart';
@@ -162,6 +163,9 @@ class _ShellState extends State<Shell> {
       (i) => PageController(initialPage: i == _tab ? _sub : 0),
     );
     ShellJump.instance.addListener(_onJump);
+    GlobalFab.instance
+      ..shellUp = true
+      ..openChat = openChatSheet;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final services = AppScope.of(context);
       _nav = services.store.nav;
@@ -189,6 +193,7 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    GlobalFab.instance.shellUp = false;
     ShellJump.instance.removeListener(_onJump);
     _nav?.removeListener(_onNav);
     for (final c in _subControllers) {
@@ -354,6 +359,10 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    // 5 Dec 2026: where a note taken from the logo button belongs ("Hub: Command", "iSignal: Life").
+    final subs = _subsFor(_tab);
+    final subLabel = _sub < subs.length ? subs[_sub].label : _tabLabels[_tab];
+    NoteSpots.instance.set(context, NoteSpot(space: subLabel, title: _tabLabels[_tab], where: subLabel));
     return PopScope(
       // Allow the system to pop only when we are already at the root position
       // (tab 0, sub 0). Otherwise step back within the app ourselves.
@@ -375,17 +384,15 @@ class _ShellState extends State<Shell> {
           onMenu: () => openMenu(context),
         ),
         body: _tabBody(context, _tab, services),
-        floatingActionButton: CircleFab(
-          heroTag: 'fab_chat',
-          tooltip: 'Assistant',
-          icon: const MonoBrandMark(color: C.textInverse, size: 24),
-          onPressed: () => openChatSheet(context),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        bottomNavigationBar: _BottomBar(
-          tab: _tab,
-          onTab: _switchTab,
-          services: services,
+        // 5 Dec 2026: the logo button is app-wide now (GlobalFab, above the navigator); the shell tells it the bottom
+        // bar's height so it sits where the Assistant button sat.
+        bottomNavigationBar: ReportHeight(
+          onHeight: (h) => GlobalFab.instance.barHeight = h,
+          child: _BottomBar(
+            tab: _tab,
+            onTab: _switchTab,
+            services: services,
+          ),
         ),
       ),
     );
@@ -1172,6 +1179,9 @@ class SecondaryScreen extends StatelessWidget {
     // BI26100541: every view opened from the menu wears the same bar as the main pages: logo
     // (tap to go back), title, the chips line and the cloud.
     final services = AppScope.of(context);
+    // 5 Dec 2026: a note taken here belongs to this view, unless the view says more precisely where it is.
+    final spots = NoteSpots.instance;
+    if (!spots.hasOwn(context)) spots.set(context, NoteSpot(space: title, where: title), own: false);
     return Scaffold(
       appBar: ShellAppBar(
         title: title,

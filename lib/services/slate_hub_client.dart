@@ -42,9 +42,18 @@ class HubSlateClient implements SlateClient {
   // ---- rows, decisions, blockers, matrix, today (command centre canon section 3) ----
 
   static Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+  /// 5 Dec 2026: hub answers some lists as `rows` or as `groups: [{rows}]`; take whichever is there.
   static List<dynamic> _l(Object? v, String key) {
-    final x = v is Map ? v[key] : v;
-    return x is List ? x : const [];
+    if (v is List) return v;
+    if (v is! Map) return const [];
+    final x = v[key];
+    if (x is List) return x;
+    if (v['rows'] is List) return v['rows'] as List;
+    final groups = v['groups'];
+    if (groups is List) {
+      return [for (final g in groups) if (g is Map && g['rows'] is List) ...(g['rows'] as List)];
+    }
+    return const [];
   }
 
   static RowSummary parseRow(Map<String, dynamic> m) => RowSummary(
@@ -89,6 +98,23 @@ class HubSlateClient implements SlateClient {
 
   static MatrixData parseMatrix(Object? res) {
     final m = _m(res);
+    // Hub relays slate's dashboard: matrix: [{project, counts: [{type, n}]}].
+    if (m['matrix'] is List) {
+      final types = <String>[];
+      final cells = <String, Map<String, int>>{};
+      for (final p in m['matrix'] as List) {
+        if (p is! Map) continue;
+        final row = <String, int>{};
+        for (final c in (p['counts'] is List ? p['counts'] as List : const [])) {
+          if (c is! Map) continue;
+          final t = '${c['type']}';
+          if (!types.contains(t)) types.add(t);
+          row[t] = (c['n'] as num?)?.toInt() ?? 0;
+        }
+        cells['${p['project']}'] = row;
+      }
+      return MatrixData(types: types, cells: cells);
+    }
     final types = [for (final t in _l(m, 'types')) '$t'];
     final cells = <String, Map<String, int>>{};
     _m(m['projects']).forEach((p, v) {

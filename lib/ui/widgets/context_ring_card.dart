@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../../app_scope.dart';
 import '../../console/console_lines.dart';
 import '../../console/console_mode.dart';
+import '../../console/card_video.dart';
 import '../../console/console_services.dart';
 import '../../theme.dart';
 import '../../util/current_block.dart' show nairobiClock;
@@ -149,15 +150,34 @@ class _ContextRingCardState extends State<ContextRingCard>
           child: Stack(
             children: [
               Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _anim,
-                  builder: (context, _) => CustomPaint(
-                    painter: _ParticleNetworkPainter(
-                      progress: _anim.value,
-                      color: urgency.primary,
-                    ),
-                  ),
-                ),
+                // 5 Dec 2026 (Sconl): in the player, the background is music, waves that move with the playback and
+                // settle when it pauses or is muted; elsewhere it stays the network.
+                child: _mode == ConsoleMode.player && _console != null
+                    ? RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([_anim, _console!.player]),
+                          builder: (context, _) {
+                            final p = _console!.player;
+                            return CustomPaint(
+                              painter: MusicWavesPainter(
+                                clockMs: p.position.inMilliseconds.toDouble(),
+                                drift: _anim.value,
+                                energy: p.audible || (p.onVideo && CardVideo.instance.playing && !p.muted) ? 1.0 : (p.playing || CardVideo.instance.playing ? 0.35 : 0.12),
+                                color: C.greenBright,
+                              ),
+                            );
+                          },
+                        ),
+                      )
+                    : AnimatedBuilder(
+                        animation: _anim,
+                        builder: (context, _) => CustomPaint(
+                          painter: _ParticleNetworkPainter(
+                            progress: _anim.value,
+                            color: urgency.primary,
+                          ),
+                        ),
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -205,6 +225,8 @@ class _ContextRingCardState extends State<ContextRingCard>
                           ],
                         ),
                         if (_mode == ConsoleMode.progress) Text(cornerLength, style: T.tiny),
+                        // 5 Dec 2026: the mute on the title row, top right.
+                        if (_mode == ConsoleMode.player && _console != null) PlayerMuteButton(player: _console!.player),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -583,4 +605,60 @@ class _ParticleNetworkPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ParticleNetworkPainter old) =>
       old.progress != progress || old.color != color;
+}
+
+
+/// 5 Dec 2026: the player card's background. Layered sine waves and a row of soft bars, faint like the network they
+/// replace. They are driven by the playback clock, so they move with the sound, stop when it pauses, and run faster at
+/// a faster speed; [energy] lifts them while sound is actually coming out. Flutter's audio engine gives no spectrum, so
+/// this follows the playback, not the frequencies.
+class MusicWavesPainter extends CustomPainter {
+  MusicWavesPainter({required this.clockMs, required this.drift, required this.energy, required this.color});
+  final double clockMs;
+  final double drift;
+  final double energy;
+  final Color color;
+
+  double _level(double x, double t) {
+    // A smooth, music-like signal: a beat around 2 Hz with slower swells.
+    final beat = math.pow(0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0), 3).toDouble();
+    final swell = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 0.23 + x * 3.1);
+    final shimmer = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 5.3 + x * 11.7);
+    return (0.45 * beat + 0.35 * swell + 0.2 * shimmer);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = clockMs / 1000.0 + drift * 4;
+    final e = energy.clamp(0.0, 1.0);
+    final mid = size.height * 0.62;
+    for (var layer = 0; layer < 3; layer++) {
+      final path = Path()..moveTo(0, mid);
+      final amp = size.height * (0.05 + 0.09 * e) * (1 - layer * 0.25);
+      for (var x = 0.0; x <= size.width; x += 4) {
+        final fx = x / size.width;
+        final y = mid +
+            amp * math.sin(fx * 2 * math.pi * (1.4 + layer * 0.6) + t * (1.1 + layer * 0.4) * (0.4 + 0.6 * e)) * (0.6 + 0.4 * _level(fx, t));
+        path.lineTo(x, y);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: (0.05 + 0.08 * e) * (1 - layer * 0.25))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    }
+    const bars = 28;
+    final w = size.width / bars;
+    for (var i = 0; i < bars; i++) {
+      final fx = (i + 0.5) / bars;
+      final h = size.height * (0.03 + 0.16 * e * _level(fx, t));
+      final r = RRect.fromRectAndRadius(Rect.fromLTWH(i * w + w * 0.3, size.height - h - 6, w * 0.4, h), const Radius.circular(2));
+      canvas.drawRRect(r, Paint()..color = color.withValues(alpha: 0.04 + 0.07 * e));
+    }
+  }
+
+  @override
+  bool shouldRepaint(MusicWavesPainter old) => old.clockMs != clockMs || old.drift != drift || old.energy != energy;
 }

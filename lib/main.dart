@@ -28,6 +28,7 @@ import 'services/prefetch_worker.dart';
 import 'services/home_widget.dart';
 import 'services/share_intake.dart';
 import 'services/widget_sync.dart';
+import 'ui/widgets/global_fab.dart';
 import 'ui/widgets/share_sheet.dart';
 import 'theme.dart';
 import 'ui/widgets/brand.dart' as brand;
@@ -185,6 +186,7 @@ class _IsconlAppState extends State<IsconlApp> {
 
   @override
   Widget build(BuildContext context) {
+    GlobalFab.instance.navigatorKey = rootNavigatorKey;
     return AppScope(
       services: widget.services,
       child: _router
@@ -200,6 +202,10 @@ class _IsconlAppState extends State<IsconlApp> {
               navigatorKey: rootNavigatorKey,
               debugShowCheckedModeBanner: false,
               theme: buildTheme(),
+              // 5 Dec 2026: the logo button (notes and chat) floats above every route; the observer tells it, and
+              // the note card, which view is on top.
+              navigatorObservers: [GlobalFab.instance.observer],
+              builder: GlobalFab.wrap,
               home: const RootGate(),
             ),
     );
@@ -307,6 +313,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
     // BI26101528: taps queued by the tile and widget while the app was away are taken over each time it is in front.
     if (state == AppLifecycleState.resumed) _runClockPass();
+    // 5 Dec 2026: back in front with a connection means a sync, no tap needed.
+    if (state == AppLifecycleState.resumed) _clockServices?.sync.resumed();
     // BI26111402: notes go out when the app comes back and as it is put away.
     if (state == AppLifecycleState.resumed ||
         state == AppLifecycleState.paused) {

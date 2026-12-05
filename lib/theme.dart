@@ -118,6 +118,11 @@ class Sz {
   static const rMd = TokenSize.rMd;
   static const rLg = TokenSize.rLg;
   static const rXl = TokenSize.rXl;
+
+  /// 5 Dec 2026, per Sconl: one button shape across the whole app, rounded like iSpark's Learning, Done and Opened
+  /// pills (about a third of the height), never a full pill and never a sharp box. Every button theme reads this.
+  static const rButton = 12.0;
+  static const buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(rButton)));
   static const pad = TokenSize.pad; // card padding
   static const gap = TokenSize.gap; // grid gap
 
@@ -216,9 +221,9 @@ ThemeData buildTheme() {
         backgroundColor: C.greenDim,
         foregroundColor: Colors.white,
         textStyle: T.w600(T.body2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: const BorderSide(color: Color(0x1AF0F6FC)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(Sz.rButton)),
+          side: BorderSide(color: Color(0x1AF0F6FC)),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         minimumSize: const Size(64, 44),
@@ -230,7 +235,7 @@ ThemeData buildTheme() {
         foregroundColor: C.text2,
         textStyle: T.w500(T.body2),
         side: const BorderSide(color: C.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: Sz.buttonShape,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         minimumSize: const Size(64, 44),
         visualDensity: VisualDensity.standard,
@@ -240,6 +245,7 @@ ThemeData buildTheme() {
       style: TextButton.styleFrom(
         foregroundColor: C.green,
         textStyle: T.w500(T.body2),
+        shape: Sz.buttonShape,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         minimumSize: const Size(48, 40),
         visualDensity: VisualDensity.standard,
@@ -248,6 +254,13 @@ ThemeData buildTheme() {
     // Sconl, 21 Nov 2026: no button in the app should look squashed. Every button theme opts out of the app-wide
     // compact density and carries a real minimum height; icon buttons keep a full touch target.
     iconButtonTheme: const IconButtonThemeData(style: ButtonStyle(visualDensity: VisualDensity.standard)),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        shape: Sz.buttonShape,
+        minimumSize: const Size(64, 44),
+        visualDensity: VisualDensity.standard,
+      ),
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) =>
           s.contains(WidgetState.selected) ? C.greenBright : C.text3),
@@ -290,6 +303,7 @@ ThemeData buildTheme() {
         visualDensity: VisualDensity.standard,
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
         minimumSize: const WidgetStatePropertyAll(Size(48, 40)),
+        shape: const WidgetStatePropertyAll(Sz.buttonShape),
       ),
     ),
     checkboxTheme: CheckboxThemeData(

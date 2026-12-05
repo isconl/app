@@ -263,7 +263,7 @@ class _PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FilledButton.icon(
       // BI26101804: a fully rounded pill.
-      style: FilledButton.styleFrom(shape: const StadiumBorder()),
+      style: FilledButton.styleFrom(shape: Sz.buttonShape),
       onPressed: loading ? null : onTap,
       icon: loading ? const MiniSpinner() : Icon(icon, size: 16),
       label: Text(label),

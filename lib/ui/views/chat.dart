@@ -14,21 +14,61 @@ import 'package:isconl/ui/widgets/centered_card.dart';
 /// Full-height Ask sheet - talk to the agent.
 /// Streaming over SSE; cloud providers answer in one lump (thinking shimmer),
 /// the local model streams tokens (typewriter).
+/// 5 Dec 2026 (Sconl's note): the chat opens as a floating card like the note card: above the keyboard, reaching
+/// almost to the top edge, its send row at the card's bottom edge.
 Future<void> openChatSheet(BuildContext context) {
-  return showCenteredCard(
+  HapticFeedback.selectionClick();
+  return showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: C.panel,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(Sz.rXl)),
-      side: BorderSide(color: C.border),
-    ),
-    builder: (_) => const FractionallySizedBox(
-      heightFactor: 0.94,
-      child: ChatSheet(),
+    barrierDismissible: true,
+    barrierLabel: 'Close chat',
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (ctx, _, _) => const ChatCard(),
+    transitionBuilder: (ctx, a, _, child) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.04), end: Offset.zero)
+            .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
     ),
   );
+}
+
+class ChatCard extends StatelessWidget {
+  const ChatCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final inset = mq.viewInsets.bottom;
+    final h = (mq.size.height - inset - mq.padding.top - mq.padding.bottom - 40).clamp(260.0, 860.0);
+    return SafeArea(
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 120),
+        padding: EdgeInsets.fromLTRB(12, 12, 12, inset + 12),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 620, maxHeight: h),
+            child: Material(
+              key: const Key('chat-card'),
+              color: C.panel,
+              elevation: 12,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Sz.rXl),
+                side: const BorderSide(color: C.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              // The card already rides above the keyboard; the chat inside must not pad for it a second time.
+              child: SizedBox(height: h, child: MediaQuery.removeViewInsets(context: context, removeBottom: true, child: const ChatSheet())),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ChatSheet extends StatefulWidget {
@@ -609,8 +649,7 @@ class _ChatSheetState extends State<ChatSheet> {
                       style: FilledButton.styleFrom(
                         padding: EdgeInsets.zero,
                         // BG26091015: app-wide, no full-circle edge buttons.
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(Sz.rLg)),
+                        shape: Sz.buttonShape,
                       ),
                       onPressed:
                           online && !_busy ? () => _send(_input.text) : null,

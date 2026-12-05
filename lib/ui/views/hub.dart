@@ -370,18 +370,24 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             // BI26101801: always three spots. Pulse's strip has at most one signal per area, so a quiet day shows
             // fewer than three; the rest are muted placeholders, tinted amber when the signals are past their budget.
             final stale = _signalsStale(services);
-            return Wrap(
+            // 5 Dec 2026 (Sconl): one row, never wrapping; each signal is two words at most ("Notes waiting").
+            return Row(
               key: const Key('hub-signal-strip'),
-              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (var idx = 0; idx < 3; idx++) ...[
-                  if (idx > 0) Text('  ·  ', style: T.small.copyWith(color: C.text3)),
-                  if (idx < validSignals.length)
-                    _signalChip(context, validSignals[idx])
-                  else
-                    Text('All clear',
-                        key: Key('hub-signal-clear-$idx'),
-                        style: T.small.copyWith(color: stale ? C.amber : C.text3)),
+                  if (idx > 0) Text(' · ', style: T.small.copyWith(color: C.text3)),
+                  Flexible(
+                    child: idx < validSignals.length
+                        ? _signalChip(context, validSignals[idx])
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                            child: Text('All clear',
+                                key: Key('hub-signal-clear-$idx'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: T.small.copyWith(color: stale ? C.amber : C.text3)),
+                          ),
+                  ),
                 ],
               ],
             );
@@ -393,7 +399,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
   }
 
   Widget _signalChip(BuildContext context, Map<String, dynamic> signal) {
-    final label = fmt.s(signal['label']);
+    final label = twoWordSignal(fmt.s(signal['label']));
     final tone = fmt.s(signal['tone']);
     final route = fmt.s(signal['route']);
     final detail = fmt.s(signal['detail']);
@@ -421,6 +427,9 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
 
     final textWidget = Text(
       label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
       style: T.small.copyWith(
         color: color,
         fontWeight: FontWeight.w600,
@@ -436,7 +445,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
           onTap: handleTap,
           onLongPress: handleLongPress,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: textWidget,
           ),
         ),
@@ -566,3 +575,15 @@ class _ServicesCard extends StatelessWidget {
     );
   }
 }
+
+/// 5 Dec 2026 (Sconl: "limit them to two words each"): a strip label in two words. Hyphens count as word breaks
+/// ("study-notes waiting" -> "Notes waiting"); a leading number stays with the last word ("108 tasks overdue" ->
+/// "108 overdue").
+String twoWordSignal(String label) {
+  final words = label.trim().split(RegExp(r'[\s\-_]+')).where((w) => w.isNotEmpty).toList();
+  if (words.length <= 2) return words.isEmpty ? label : _cap(words.join(' '));
+  if (RegExp(r'^\d').hasMatch(words.first)) return '${words.first} ${words.last}';
+  return _cap(words.sublist(words.length - 2).join(' '));
+}
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

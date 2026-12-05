@@ -39,7 +39,6 @@ import '../../services/study_extras.dart';
 import '../widgets/module_lifecycle.dart';
 import '../widgets/reader.dart';
 import '../widgets/lesson_notes_editor.dart';
-import '../widgets/note_card.dart';
 export '../widgets/lesson_notes_editor.dart' show LessonNotes;
 import '../widgets/standard_tag.dart';
 import '../../services/course_standard.dart';
@@ -48,6 +47,7 @@ import '../widgets/track_admin.dart';
 import '../../study/learning_activity.dart';
 import 'ispark_dashboard.dart';
 import 'study_notes_view.dart' show StudyNotesView;
+import '../note_spot.dart';
 import 'learning_export_stub.dart'
     if (dart.library.io) 'learning_export_native.dart' as export_impl;
 
@@ -1989,20 +1989,6 @@ class _LessonScreenState extends State<LessonScreen> {
     });
   }
 
-  /// BI26112301: opens the floating note card on the topmost visible paragraph (was a bottom sheet, BI26092614).
-  void _openNotesSheet(BuildContext context) {
-    final anchor = _computeTopmostBlockIndex();
-    final paragraphs = (_currentContent ?? '').split(RegExp(r'\n\s*\n')).where((p) => p.trim().isNotEmpty).toList();
-    showNoteCard(
-      context,
-      course: widget.course,
-      file: widget.file,
-      title: widget.title,
-      anchor: anchor,
-      quote: anchor < paragraphs.length ? quoteOf(paragraphs[anchor]) : '',
-    );
-  }
-
   /// Jumps to the locally-saved scroll position once the content has laid
   /// out (needs maxScrollExtent to be known -- a post-frame callback after
   /// SnapshotView's builder has actually rendered the reading surface, not
@@ -2248,6 +2234,19 @@ class _LessonScreenState extends State<LessonScreen> {
       '/api/learning/lesson?course=${Uri.encodeComponent(widget.course)}&file=${Uri.encodeComponent(widget.file)}',
     );
     final heading = widget.title.isEmpty ? widget.file : widget.title;
+    // 5 Dec 2026: the pen on the logo button opens this module's note on the paragraph in view, read at the tap.
+    NoteSpots.instance.setResolver(context, () {
+      final anchor = _computeTopmostBlockIndex();
+      final paragraphs = (_currentContent ?? '').split(RegExp(r'\n\s*\n')).where((p) => p.trim().isNotEmpty).toList();
+      return NoteSpot(
+        space: 'iSpark',
+        title: heading,
+        course: widget.course,
+        file: widget.file,
+        anchor: anchor,
+        quote: anchor < paragraphs.length ? quoteOf(paragraphs[anchor]) : '',
+      );
+    });
     final prefs = ReaderPrefs.instance;
     final mq = MediaQuery.of(context);
     final textScale = prefs.effectiveScale(mq.textScaler.scale(1.0));
@@ -2273,26 +2272,23 @@ class _LessonScreenState extends State<LessonScreen> {
             // Notes is secondary: small and grey, above it. Same pattern as the holdings view.
             child: ListenableBuilder(
               listenable: _tutor,
-              builder: (context, _) => FabStack(
-              primary: _showScrollTop
-                  ? FabAction(
-                      heroTag: 'fab_lesson_scroll_top',
-                      tooltip: 'Scroll to top',
-                      icon: Icons.keyboard_arrow_up_rounded,
-                      onPressed: () {
-                        if (_scroll.hasClients) {
-                          _scroll.animateTo(
-                            0,
-                            duration: const Duration(milliseconds: 400),
-                            curve: Curves.easeOutCubic,
-                          );
-                        }
-                      },
-                    )
-                  : null,
-              // BI26101804: Ask the tutor sits directly above notes (secondaries draw top to bottom), and shows a
-              // selected state while ask mode is on.
+              // 5 Dec 2026: the logo button (app-wide) is the primary here too, and its pen opens this module's note on
+              // the paragraph in view. The module's own buttons stack above it: tutor, then scroll to top.
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.only(bottom: 66, right: 8),
+                child: FabStack(
               secondary: [
+                if (_showScrollTop)
+                  FabAction(
+                    heroTag: 'fab_lesson_scroll_top',
+                    tooltip: 'Scroll to top',
+                    icon: Icons.keyboard_arrow_up_rounded,
+                    onPressed: () {
+                      if (_scroll.hasClients) {
+                        _scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+                      }
+                    },
+                  ),
                 FabAction(
                   heroTag: 'fab_lesson_tutor',
                   tooltip: 'Ask the tutor',
@@ -2300,14 +2296,9 @@ class _LessonScreenState extends State<LessonScreen> {
                   selected: _tutor.mode,
                   onPressed: () => _tutor.toggleMode(),
                 ),
-                FabAction(
-                  heroTag: 'fab_lesson_notes',
-                  tooltip: 'Notes',
-                  icon: Icons.edit_note_rounded,
-                  onPressed: () => _openNotesSheet(context),
-                ),
               ],
             ),
+              ),
             ),
           ),
         ),
@@ -2655,7 +2646,7 @@ class _LessonNavButton extends StatelessWidget {
     );
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sz.rSm)),
+        shape: Sz.buttonShape,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         side: const BorderSide(color: C.greenDim),
       ),

@@ -26,7 +26,7 @@ class PlayFailure implements Exception {
 
 /// One thing in the queue. [uri] is a URL or, when [isFile], a local path.
 class ConsoleTrack {
-  const ConsoleTrack({required this.id, required this.title, required this.uri, this.isFile = false, this.headers});
+  const ConsoleTrack({required this.id, required this.title, required this.uri, this.isFile = false, this.headers, this.video = false});
 
   final String id;
   final String title;
@@ -34,14 +34,17 @@ class ConsoleTrack {
   final bool isFile;
   final Map<String, String>? headers;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'uri': uri, 'isFile': isFile};
+  /// 5 Dec 2026: a video from hold ([uri] is its hold path). It plays in the card's own rectangle, not through audio.
+  final bool video;
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'uri': uri, 'isFile': isFile, if (video) 'video': true};
 
   /// Request headers are never persisted: a bearer token does not belong in a snapshot.
   static ConsoleTrack? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = j['id'], title = j['title'], uri = j['uri'];
     if (id is! String || title is! String || uri is! String) return null;
-    return ConsoleTrack(id: id, title: title, uri: uri, isFile: j['isFile'] == true);
+    return ConsoleTrack(id: id, title: title, uri: uri, isFile: j['isFile'] == true, video: j['video'] == true);
   }
 }
 
@@ -62,6 +65,12 @@ abstract class AudioBackend {
   /// BI26112929: 0 (silent) to 1 (full). Mute and the fade-in both go through this.
   Future<void> setVolume(double volume);
   Future<void> dispose();
+}
+
+/// 5 Dec 2026: a backend that can say when it is buffering (the card shows the loading animation then, not a
+/// pause button over silence). Optional, so test fakes need not implement it.
+abstract class BufferingAudio {
+  Stream<bool> get bufferingStream;
 }
 
 /// BI26112929: what happens when a track ends. Cycled by the repeat button beside the speed chip:
@@ -103,6 +112,24 @@ class ConsolePlayer extends ChangeNotifier {
   Duration duration = Duration.zero;
   bool playing = false;
   bool loading = false;
+
+  /// 5 Dec 2026: the engine is waiting for data (a stream starting, a seek into an unfetched part).
+  bool buffering = false;
+
+  /// Loading or buffering: the card shows its loading animation, never a play or pause it cannot keep.
+  bool get busy => loading || buffering;
+
+  /// Sound is actually coming out: playing, not waiting for data, not muted.
+  bool get audible => playing && !busy && !muted;
+
+  /// Whether the current video should start as soon as it opens (false after a restore, so a launch is silent).
+  bool videoAutoplay = false;
+
+  /// The current item is a video.
+  bool get onVideo => current?.video ?? false;
+
+  /// Each load takes a ticket; a load overtaken by a newer one (a fast next, next, next) drops its result quietly.
+  int _loadTicket = 0;
   double speed = 1.0;
   String? error;
 
@@ -170,32 +197,60 @@ class ConsolePlayer extends ChangeNotifier {
 
   Future<void> playAt(int i, {bool autoplay = true}) async {
     if (i < 0 || i >= queue.length) return;
+    final ticket = ++_loadTicket;
     index = i;
     position = Duration.zero;
     duration = Duration.zero;
     error = null;
     loading = true;
     notifyListeners();
+    if (queue[i].video) {
+      // A video plays in the card (CardVideo); the audio engine stands aside so the two never sound together.
+      final b = _backend;
+      if (b != null && playing) await b.pause();
+      playing = false;
+      loading = false;
+      videoAutoplay = autoplay;
+      notifyListeners();
+      await _persist();
+      return;
+    }
     final b = _ensureBackend();
     try {
-      final d = await b.load(resolver == null ? queue[i] : await resolver!(queue[i]));
+      final track = resolver == null ? queue[i] : await resolver!(queue[i]);
+      if (ticket != _loadTicket) return; // a newer next or previous took over
+      final d = await b.load(track);
+      if (ticket != _loadTicket) return;
       duration = d ?? Duration.zero;
       await b.setSpeed(speed);
       if (autoplay) {
         await _startAudible(b);
+      } else if (playing) {
+        await b.pause();
       }
     } catch (e) {
+      if (ticket != _loadTicket) return; // the engine interrupted this load for a newer one: not an error
       error = e is PlayFailure ? 'Could not play ${queue[i].title}: ${e.message}' : 'Could not play ${queue[i].title}.';
       playing = false;
+    } finally {
+      if (ticket == _loadTicket) {
+        loading = false;
+        notifyListeners();
+      }
     }
-    loading = false;
-    notifyListeners();
-    await _persist();
+    if (ticket == _loadTicket) await _persist();
   }
+
+  /// Set by the card while a video is current: play and pause go to the video.
+  Future<void> Function()? videoToggle;
 
   Future<void> togglePlay() async {
     final b = _backend;
     if (current == null) return;
+    if (onVideo) {
+      await videoToggle?.call();
+      return;
+    }
     if (b == null) {
       // Nothing is loaded yet (a fresh launch with a restored queue): open the
       // saved track at its saved position, then play.
@@ -214,8 +269,15 @@ class ConsolePlayer extends ChangeNotifier {
 
   /// Pauses if playing (a video starting elsewhere in the app stops the sound here).
   Future<void> pause() async {
+    if (onVideo) {
+      await videoPause?.call();
+      return;
+    }
     if (playing) await togglePlay();
   }
+
+  /// Set by the card while a video is current.
+  Future<void> Function()? videoPause;
 
   // ---- volume (BI26112929) ----
 
@@ -331,6 +393,24 @@ class ConsolePlayer extends ChangeNotifier {
       return;
     }
     await playAt(index - 1);
+  }
+
+  /// 5 Dec 2026 (Sconl: "the buttons for next and previous, when pressed, should actually move to playing the next or
+  /// previous media"): the item before, always (the restart-first rule of [previous] read as a dead button). At the top
+  /// of the queue it wraps under repeat, else it restarts the first item.
+  Future<void> previousItem() async {
+    if (current == null) return;
+    if (repeat == LoopMode.shuffle && queue.length > 1) {
+      await next();
+    } else if (index > 0) {
+      await playAt(index - 1);
+    } else if (repeatAll && queue.length > 1) {
+      await playAt(queue.length - 1);
+    } else if (onVideo) {
+      await playAt(0);
+    } else {
+      await seekTo(Duration.zero);
+    }
   }
 
   bool get hasNext => index + 1 < queue.length || (repeat != LoopMode.off && queue.length > 1) || (repeatAll && queue.isNotEmpty);
@@ -479,6 +559,13 @@ class ConsolePlayer extends ChangeNotifier {
       ..add(b.completedStream.listen((_) {
         unawaited(_onCompleted());
       }));
+    if (b is BufferingAudio) {
+      _subs.add((b as BufferingAudio).bufferingStream.listen((v) {
+        if (buffering == v) return;
+        buffering = v;
+        notifyListeners();
+      }));
+    }
     return b;
   }
 
@@ -490,6 +577,7 @@ class ConsolePlayer extends ChangeNotifier {
     await _backend?.dispose();
     _backend = null;
     playing = false;
+    buffering = false;
     position = Duration.zero;
     duration = Duration.zero;
   }

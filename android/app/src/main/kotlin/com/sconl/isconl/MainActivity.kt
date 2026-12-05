@@ -9,6 +9,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.util.Rational
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +24,35 @@ import java.io.File
 // and lock-screen controls) reuse the app's engine; the biometric prompt still gets its FragmentActivity.
 class MainActivity : AudioServiceFragmentActivity() {
     private val channelName = "isconl/platform"
+    // 5 Dec 2026: picture in picture for the Hub player's video. Flutter says when a video is playing (autoPip); leaving
+    // the app then shrinks it to a floating window, like YouTube, and Flutter hears the change to draw only the video.
+    private var pipChannel: MethodChannel? = null
+    private var autoPip = false
+    private var pipAspect = Rational(16, 9)
+
+    private fun pipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val b = PictureInPictureParams.Builder().setAspectRatio(pipAspect)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(autoPip).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    private fun enterPip(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        return try { enterPictureInPictureMode(pipParams()!!) } catch (e: Exception) { false }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ enters on its own with setAutoEnterEnabled; older versions need the call here.
+        if (autoPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipChannel?.invokeMethod("pipChanged", isInPictureInPictureMode)
+    }
     private var pendingSharedText: String? = null
     // BI26100159: files shared into the app, already copied into the cache folder.
     private var pendingSharedFiles: List<Map<String, Any?>>? = null
@@ -67,6 +99,24 @@ class MainActivity : AudioServiceFragmentActivity() {
                     }
                 }
                 else -> result.notImplemented()
+            }
+        }
+        pipChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "isconl/pip").also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setAuto" -> {
+                        autoPip = call.argument<Boolean>("on") == true
+                        val w = call.argument<Int>("w") ?: 16
+                        val h = call.argument<Int>("h") ?: 9
+                        // Android allows 1:2.39 to 2.39:1; anything outside falls back to 16:9.
+                        val r = if (w > 0 && h > 0 && w.toDouble() / h in 0.42..2.39) Rational(w, h) else Rational(16, 9)
+                        pipAspect = r
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { setPictureInPictureParams(pipParams()!!) } catch (_: Exception) {}
+                        result.success(true)
+                    }
+                    "enter" -> result.success(enterPip())
+                    else -> result.notImplemented()
+                }
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->

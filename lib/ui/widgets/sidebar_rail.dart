@@ -263,7 +263,7 @@ class _SidebarRailState extends State<SidebarRail> {
                   style: IconButton.styleFrom(
                     side: const BorderSide(color: C.border),
                     // BG26091015: app-wide, no full-circle edge buttons.
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sz.rLg)),
+                    shape: Sz.buttonShape,
                   ),
                 ),
               ],

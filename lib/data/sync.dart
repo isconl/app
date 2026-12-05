@@ -37,8 +37,33 @@ class SyncEngine extends ChangeNotifier {
   /// refreshes, the same as regaining signal.
   void reachabilityChanged() {
     notifyListeners();
-    if (!serverUnreachable && online && phase == SyncPhase.idle && _outbox.pending > 0) fullSync();
+    // 5 Dec 2026: the server coming back is a full sync, queued or not, so nothing waits for a tap.
+    if (!serverUnreachable && online) autoSync('server back');
   }
+
+  /// 5 Dec 2026, per Sconl: sync is automatic and unprompted whenever the device has internet.
+  /// Every trigger (start, app back in front, any network change, server back, the periodic tick)
+  /// lands here. A sync already running absorbs the call; a sync ran in the last [_minGap] is not
+  /// repeated unless writes are waiting.
+  static const _minGap = Duration(seconds: 20);
+  static const _fullEvery = Duration(minutes: 5);
+  Timer? _debounce;
+
+  void autoSync(String why) {
+    if (!online) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), () {
+      if (!online || phase != SyncPhase.idle) return;
+      final last = lastFullSync;
+      final recent = last != null && DateTime.now().difference(last) < _minGap;
+      if (recent && _outbox.pending == 0) return;
+      log('auto sync: $why');
+      fullSync();
+    });
+  }
+
+  /// The app came back to the front.
+  void resumed() => autoSync('resumed');
 
   SyncPhase phase = SyncPhase.idle;
   DateTime? lastFullSync;
@@ -82,17 +107,15 @@ class SyncEngine extends ChangeNotifier {
     if (_started) return;
     _started = true;
     _connSub = Connectivity().onConnectivityChanged.listen((results) {
-      final was = online;
       online = results.any((r) => r != ConnectivityResult.none);
       notifyListeners();
-      if (!was && online) {
-        // Connection came back: deliver queued work, then refresh.
-        fullSync();
-      }
+      // Any network change with a connection (back from offline, or mobile to wifi): sync.
+      if (online) autoSync('network ${results.map((r) => r.name).join('+')}');
     });
     Connectivity().checkConnectivity().then((results) {
       online = results.any((r) => r != ConnectivityResult.none);
       notifyListeners();
+      if (online) autoSync('start');
     });
     // Match the dashboard's 90s polling cadence for the core state.
     _pollTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -101,8 +124,14 @@ class SyncEngine extends ChangeNotifier {
         // on reconnect or the next time the app comes to the front.
         if (_outbox.pending > 0 && !_outbox.draining) _outbox.drain();
         _runPushers();
-        _store.state.refresh();
-        _refreshAlerts();
+        final last = lastFullSync;
+        if (last == null || DateTime.now().difference(last) >= _fullEvery) {
+          // A full pull every few minutes while online, so every domain stays current untouched.
+          autoSync('periodic');
+        } else {
+          _store.state.refresh();
+          _refreshAlerts();
+        }
       }
     });
   }
@@ -171,6 +200,8 @@ class SyncEngine extends ChangeNotifier {
       }
       if (anyOk) {
         lastFullSync = DateTime.now();
+        // Writes made while the pull ran go out now, not on the next tick.
+        if (_outbox.pending > 0 && !_outbox.draining) unawaited(_outbox.drain());
         online = true;
         _recountAlerts(raise: true);
       } else {
@@ -207,6 +238,7 @@ class SyncEngine extends ChangeNotifier {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _pollTimer?.cancel();
     _connSub?.cancel();
     super.dispose();

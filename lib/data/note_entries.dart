@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = ''});
   final String id;
   final String text;
   final int? anchor;
@@ -22,8 +22,11 @@ class NoteEntry {
   final DateTime? created;
   final DateTime? edited;
 
-  NoteEntry copyWith({String? text, DateTime? edited}) =>
-      NoteEntry(id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited);
+  /// 5 Dec 2026: where in the app a note was taken when it is not on a module paragraph ("Calendar · December").
+  final String where;
+
+  NoteEntry copyWith({String? text, DateTime? edited}) => NoteEntry(
+      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -56,6 +59,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       quote: attrs['quote'] ?? '',
       created: DateTime.tryParse(attrs['created'] ?? ''),
       edited: DateTime.tryParse(attrs['edited'] ?? ''),
+      where: attrs['where'] ?? '',
     ));
   }
   return out;
@@ -75,6 +79,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.created != null) b.write(' created=${_iso(e.created!)}');
     if (e.edited != null) b.write(' edited=${_iso(e.edited!)}');
     if (e.quote.isNotEmpty) b.write(' quote="${_esc(e.quote)}"');
+    if (e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
     b.write(' -->\n');
     b.write(e.text.trim());
   }
@@ -89,6 +94,7 @@ String readableNoteText(String text) {
     final head = [
       if (e.created != null) noteTime(e.created!),
       if (e.edited != null) 'edited',
+      if (e.where.isNotEmpty) e.where,
       if (e.quote.isNotEmpty) '"${e.quote}"',
     ].join(' · ');
     return head.isEmpty ? e.text : '$head\n${e.text}';
@@ -117,3 +123,14 @@ String quoteOf(String paragraph, {int words = 6}) {
 
 /// A short id that is unique enough inside one module's note.
 String newNoteId(DateTime now) => 'n${now.microsecondsSinceEpoch.toRadixString(36)}';
+
+/// 5 Dec 2026: "20261205 · 19:40", the note card's date and time line.
+String noteStamp(DateTime t) {
+  final l = t.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${l.year}${two(l.month)}${two(l.day)} · ${two(l.hour)}:${two(l.minute)}';
+}
+
+/// Words in a note, markdown markers left out.
+int noteWordCount(String text) =>
+    RegExp(r"[A-Za-z0-9\u00C0-\u024F'’]+").allMatches(text.replaceAll(RegExp(r'[*=#_`>-]'), ' ')).length;

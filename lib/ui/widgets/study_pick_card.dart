@@ -546,7 +546,7 @@ class _StudyPickCardState extends State<StudyPickCard> {
                         backgroundColor: C.green,
                         foregroundColor: C.textInverse,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sz.rSm)),
+                        shape: Sz.buttonShape,
                       ),
                     ),
                     OutlinedButton(
@@ -556,7 +556,7 @@ class _StudyPickCardState extends State<StudyPickCard> {
                         side: BorderSide(color: _notNowOpen ? C.greenDim : C.border),
                         foregroundColor: _notNowOpen ? C.greenBright : C.text2,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sz.rSm)),
+                        shape: Sz.buttonShape,
                       ),
                       child: const Text('Not now'),
                     ),

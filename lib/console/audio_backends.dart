@@ -56,7 +56,7 @@ class MediaTileReporter {
   }
 }
 
-class JustAudioBackend implements AudioBackend {
+class JustAudioBackend implements AudioBackend, BufferingAudio {
   JustAudioBackend() : _player = AudioPlayer();
   final AudioPlayer _player;
 
@@ -68,6 +68,11 @@ class JustAudioBackend implements AudioBackend {
 
   @override
   Stream<bool> get playingStream => _player.playingStream;
+
+  @override
+  Stream<bool> get bufferingStream => _player.processingStateStream
+      .map((s) => s == ProcessingState.loading || s == ProcessingState.buffering)
+      .distinct();
 
   @override
   Stream<void> get completedStream =>
