@@ -84,7 +84,8 @@ void main() {
       ),
     ));
     await t.pump();
-    for (final k in ['eq-view-cycle', 'eq-view-year', 'eq-moon', 'eq-weather', 'eq-to-gregorian']) {
+    // 5 Dec 2026: one view toggle (cycle, year, planner) in place of the cycle and year pair.
+    for (final k in ['eq-view', 'eq-moon', 'eq-weather', 'eq-to-gregorian']) {
       final chip = find.byKey(Key(k));
       expect(chip, findsOneWidget, reason: k);
       final theme = Theme.of(t.element(chip)).chipTheme;
@@ -92,7 +93,7 @@ void main() {
       expect(theme.checkmarkColor, NavTint.fg, reason: k);
     }
     // BI26112916: the cycle view has no band header any more; the season tint shows on the year view's labels.
-    await t.tap(find.byKey(const Key('eq-view-year')));
+    await t.tap(find.byKey(const Key('eq-view')));
     await t.pump();
     final band = find.byKey(const Key('eq-band-c5'));
     expect(band, findsOneWidget);
@@ -129,7 +130,7 @@ void main() {
     final wide = t.getRect(find.byKey(const Key('key-date-card-d1')));
     final square = t.getRect(find.byKey(const Key('key-date-card-d3')));
     expect(wide.width, greaterThan(square.width * 1.8), reason: 'the most relevant spans the width');
-    expect(t.widget<Text>(find.byKey(const Key('key-date-number-d1'))).data, '5');
+    expect(t.widget<Text>(find.byKey(const Key('key-date-number-d1'))).data, '05', reason: 'two digits at least (5 Dec 2026)');
     expect(find.descendant(of: find.byKey(const Key('key-date-unit-d1')), matching: find.text('DAYS TO')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('key-date-card-d1')), matching: find.textContaining('2000')), findsNothing);
     expect(find.byKey(const Key('delete-date-d1')), findsOneWidget);

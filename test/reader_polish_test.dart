@@ -60,11 +60,12 @@ void main() {
     expect(Narrator.snapSpeed(0.7), 1.0);
   });
 
-  testWidgets('the Listen button is a fully rounded pill', (t) async {
+  // 5 Dec 2026 (Sconl): one button shape across the app, rounded like the iSpark status pills, never a full pill.
+  testWidgets('the Listen button wears the one app button shape', (t) async {
     await pumpLesson(t);
     final button = t.widget<FilledButton>(find.byType(FilledButton).first);
     final shape = button.style!.shape!.resolve(<WidgetState>{});
-    expect(shape, isA<StadiumBorder>());
+    expect(shape, Sz.buttonShape);
     await settle(t);
   });
 
@@ -114,16 +115,12 @@ void main() {
     await settle(t);
   });
 
-  testWidgets('Ask the tutor is a secondary FAB directly above notes, toggles ask mode and shows a selected state', (t) async {
+  // 5 Dec 2026: notes moved to the pen on the app-wide logo button; the tutor is the module's own secondary FAB.
+  testWidgets('Ask the tutor is a secondary FAB, toggles ask mode and shows a selected state', (t) async {
     await pumpLesson(t);
     final tutor = find.byTooltip('Ask the tutor');
-    final notes = find.byTooltip('Notes');
     expect(tutor, findsOneWidget);
-    final tp = t.getCenter(tutor);
-    final np = t.getCenter(notes);
-    expect(tp.dx, closeTo(np.dx, 0.5), reason: 'same column');
-    expect(tp.dy, lessThan(np.dy), reason: 'above notes');
-    expect(np.dy - tp.dy, lessThan(80), reason: 'directly above, no other button between');
+    expect(find.byTooltip('Notes'), findsNothing, reason: 'notes open from the logo button');
     FloatingActionButton fab() => t.widget<FloatingActionButton>(find.ancestor(of: tutor, matching: find.byType(FloatingActionButton)));
     expect(fab().backgroundColor, NavTint.fabBg);
     expect((fab().shape as CircleBorder).side, BorderSide.none);
@@ -139,7 +136,7 @@ void main() {
 
   testWidgets('every secondary FAB wears the same tint as the active bottom-nav tab', (t) async {
     await pumpLesson(t);
-    final notesFab = t.widget<FloatingActionButton>(find.ancestor(of: find.byTooltip('Notes'), matching: find.byType(FloatingActionButton)));
+    final notesFab = t.widget<FloatingActionButton>(find.ancestor(of: find.byTooltip('Ask the tutor'), matching: find.byType(FloatingActionButton)));
     expect(notesFab.backgroundColor, NavTint.fabBg);
     expect(notesFab.foregroundColor, NavTint.fg);
     // the nav tint is the green the active sub-tab is drawn in (shell.dart reads the same three constants)

@@ -83,19 +83,43 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('New note on the same paragraph adds a second entry and the first shows its time', (t) async {
+  // 5 Dec 2026 (Sconl: "when I tap the add button ... it should open a fresh page"): Add turns to a blank page; the
+  // earlier one is a page back, and the stamp line carries the date, time and paragraph.
+  testWidgets('Add opens a fresh page; the earlier note is one page back', (t) async {
     final repo = _FakeNotes()
       ..text = serializeNoteEntries([NoteEntry(id: 'a', text: 'earlier thought', anchor: 1, created: clock)]);
-    await t.pumpWidget(_host(NoteCard(course: 'c', file: 'm.md', anchor: 1, repository: repo, now: () => clock)));
+    await t.pumpWidget(_host(NoteCard(course: 'c', file: 'm.md', title: 'Module 00: Layers by permanence', anchor: 1, repository: repo, now: () => clock)));
     await t.pumpAndSettle();
+    expect(find.text('iSpark: Layers By Permanence'), findsOneWidget);
+    expect(find.textContaining('Paragraph 02'), findsOneWidget);
     await t.tap(find.byKey(const Key('note-new')));
     await t.pumpAndSettle();
-    expect(find.text('earlier thought'), findsOneWidget);
-    expect(find.text(noteTime(clock)), findsOneWidget);
+    expect(find.text('earlier thought'), findsNothing, reason: 'a fresh page, not another box under the last one');
     await t.enterText(find.byKey(const Key('note-field')), 'later thought');
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('2 words'), findsOneWidget);
+    await t.tap(find.byKey(const Key('note-prev')));
+    await t.pumpAndSettle();
+    expect(find.text('earlier thought'), findsOneWidget);
     await t.tap(find.byKey(const Key('note-save')));
     await t.pumpAndSettle();
     expect(parseNoteEntries(repo.text).map((e) => e.text), ['earlier thought', 'later thought']);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the formatting row wraps the selection in markdown', (t) async {
+    final repo = _FakeNotes();
+    await t.pumpWidget(_host(NoteCard(course: 'c', file: 'm.md', anchor: 0, repository: repo, now: () => clock)));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('note-field')), 'key point');
+    final field = t.widget<TextField>(find.byKey(const Key('note-field')));
+    field.controller!.selection = const TextSelection(baseOffset: 0, extentOffset: 9);
+    await t.tap(find.byKey(const Key('note-tool-bold')));
+    await t.pump();
+    expect(field.controller!.text, '**key point**');
+    await t.tap(find.byKey(const Key('note-tool-bullets')));
+    await t.pump();
+    expect(field.controller!.text, '- **key point**');
     await t.pumpWidget(const SizedBox());
   });
 }

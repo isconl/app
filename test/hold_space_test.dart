@@ -59,10 +59,11 @@ void main() {
     await t.pump(const Duration(seconds: 11));
   }
 
-  testWidgets('a search entry above exactly three tabs: Browse, Recent, Device', (t) async {
+  // 5 Dec 2026: the slot that was Device is Audio; this phone's files sit under Browse.
+  testWidgets('a search entry above the tabs: Browse, Recent, Audio', (t) async {
     await pump(t);
     expect(find.text('Search files in hold'), findsOneWidget);
-    for (final l in ['Browse', 'Recent', 'Device']) {
+    for (final l in ['Browse', 'Recent', 'Audio']) {
       expect(find.text(l), findsOneWidget, reason: l);
     }
     expect(find.byKey(const Key('hold-archive')), findsOneWidget, reason: 'OneDrive is a read-only archive link, no longer the browsing surface');
@@ -148,12 +149,14 @@ void main() {
     await end(t);
   });
 
-  testWidgets('Recent shows the newest files; Device offers upload and download', (t) async {
+  testWidgets('Recent shows the newest files; This phone (under Browse) offers upload and download', (t) async {
     await pump(t);
     await t.tap(find.text('Recent'));
     await settle(t);
     expect(find.byKey(const Key('recent-notes.txt')), findsOneWidget);
-    await t.tap(find.text('Device'));
+    await t.tap(find.text('Browse'));
+    await settle(t);
+    await t.tap(find.text('This phone'));
     await settle(t);
     expect(find.byKey(const Key('device-upload')), findsOneWidget);
     expect(find.byKey(const Key('device-download')), findsOneWidget);

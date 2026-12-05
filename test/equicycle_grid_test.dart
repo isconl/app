@@ -109,7 +109,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester);
-    await tester.tap(find.byKey(const Key('eq-view-year')));
+    await tester.tap(find.byKey(const Key('eq-view')));
     await tester.pump();
     for (var c = 1; c <= 13; c++) {
       expect(find.byKey(Key('eq-band-c$c')), findsOneWidget, reason: 'C$c');

@@ -169,7 +169,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('console-player-queue')));
       await tester.pumpAndSettle();
-      expect(find.text('Queue'), findsOneWidget);
+      // 5 Dec 2026: the redesigned queue: Now playing on top, then Up next, Audio and Video.
+      expect(find.text('NOW PLAYING'), findsOneWidget);
+      expect(find.textContaining('Up next'), findsOneWidget);
       expect(find.text('A long module narration'), findsWidgets);
     });
   });

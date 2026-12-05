@@ -265,7 +265,7 @@ void main() {
       expect(joelWaitingText.style?.fontWeight, FontWeight.w600);
 
       // 2. Separators rendered
-      expect(find.text('  ·  '), findsNWidgets(2));
+      expect(find.text(' · '), findsNWidgets(2));
 
       // 3. No "Needs you:" prefix
       expect(find.textContaining('Needs you:'), findsNothing);
@@ -406,5 +406,13 @@ void main() {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
       await tester.pump(const Duration(seconds: 2));
     });
+  });
+
+  // 5 Dec 2026 (Sconl): strip labels in two words, hyphens counted as breaks, a leading number kept.
+  test('strip labels are two words', () {
+    expect(twoWordSignal('study-notes waiting'), 'Notes waiting');
+    expect(twoWordSignal('Backup failing'), 'Backup failing');
+    expect(twoWordSignal('108 tasks overdue'), '108 overdue');
+    expect(twoWordSignal('Rent due'), 'Rent due');
   });
 }

@@ -63,10 +63,12 @@ void main() {
     expect(RegExp(r'FloatingActionButton\(').hasMatch(src), isFalse);
     final i = src.indexOf('FabStack(');
     final block = src.substring(i, i + 1600);
+    // 5 Dec 2026 (Sconl): the app-wide logo button is the one primary everywhere, the module view included; its pen
+    // opens the module's note. The module's own buttons are secondaries stacked above it.
     expect(block.contains("tooltip: 'Scroll to top'"), isTrue);
-    expect(block.indexOf('primary:') < block.indexOf('secondary:'), isTrue);
-    expect(block.indexOf("tooltip: 'Scroll to top'") < block.indexOf('secondary:'), isTrue, reason: 'scroll-to-top is the primary');
-    expect(block.indexOf("tooltip: 'Notes'") > block.indexOf('secondary:'), isTrue, reason: 'notes is secondary');
+    expect(block.contains('primary:'), isFalse, reason: 'the logo button is the primary');
+    expect(block.indexOf("tooltip: 'Scroll to top'") > block.indexOf('secondary:'), isTrue, reason: 'scroll-to-top is secondary');
+    expect(src.contains('NoteSpots.instance.setResolver'), isTrue, reason: 'the pen reads the paragraph in view');
   });
 
   test('no screen builds two raw floating buttons of its own', () {
