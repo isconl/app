@@ -59,7 +59,7 @@ class ProjectsView extends StatelessWidget {
         // BI26112930: QProw's and XKeel's dashboard sits on top of the first tab.
         if (tab == 0) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _FamilyDashboard(all: all, family: cat == 'platform' ? 'XKeel' : (cat == 'product' ? 'QProw' : 'Projects')),
+            _FamilyDashboard(all: all, family: cat == 'platform' ? 'xKeel' : (cat == 'product' ? 'QProw' : 'Projects')),
             for (final project in projects)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: _ProjectTile(project: project)),
           ]);

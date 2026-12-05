@@ -15,6 +15,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
+import 'hold_audio_tab.dart';
 import 'hold_gallery.dart';
 import '../../data/hold_media.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
@@ -79,7 +80,12 @@ class _HoldSpaceState extends State<HoldSpace> {
       onSearch: (ctx) => Navigator.push(ctx, MaterialPageRoute(builder: (_) => _HoldSearch(api: api, onOpen: (e) => _openEntry(ctx, api, e)))),
       top: _HoldHeaderMeter(api: api, refresh: _refresh),
       tabs: [
-        SpaceTab('Browse', _BrowseTab(key: ValueKey('browse-$_refresh'), api: api, queue: queue, picker: _picker, onDir: (d) => _lastDir = d)),
+        // 5 Dec 2026 (Sconl): the folder holds both hold and this phone's files (a switch at its top); the rail slot that
+        // was "this device" is Audio.
+        SpaceTab('Browse', _FilesTab(
+          hold: _BrowseTab(key: ValueKey('browse-$_refresh'), api: api, queue: queue, picker: _picker, onDir: (d) => _lastDir = d),
+          device: _DeviceTab(api: api, queue: queue, picker: _picker, destination: () => _lastDir),
+        )),
         SpaceTab('Overview', _StorageOverviewTab(
           key: ValueKey('storage-$_refresh'),
           api: api,
@@ -88,10 +94,41 @@ class _HoldSpaceState extends State<HoldSpace> {
         )),
         SpaceTab('Gallery', const HoldGalleryTab(), icon: Icons.photo_library_rounded),
         SpaceTab('Recent', _RecentTab(key: ValueKey('recent-$_refresh'), api: api, queue: queue)),
-        SpaceTab('Device', _DeviceTab(api: api, queue: queue, picker: _picker, destination: () => _lastDir)),
+        const SpaceTab('Audio', HoldAudioTab(), icon: Icons.headphones_rounded),
       ],
     );
   }
+}
+
+/// Browse: hold's folders, or this phone's files, one switch at the top.
+class _FilesTab extends StatefulWidget {
+  const _FilesTab({required this.hold, required this.device});
+  final Widget hold, device;
+
+  @override
+  State<_FilesTab> createState() => _FilesTabState();
+}
+
+class _FilesTabState extends State<_FilesTab> {
+  bool _device = false;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+          child: SegmentedButton<bool>(
+            key: const Key('files-source'),
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, icon: Icon(Icons.cloud_outlined, size: 16), label: Text('hold')),
+              ButtonSegment(value: true, icon: Icon(Icons.phone_android_rounded, size: 16), label: Text('This phone')),
+            ],
+            selected: {_device},
+            onSelectionChanged: (v) => setState(() => _device = v.first),
+          ),
+        ),
+        Expanded(child: IndexedStack(index: _device ? 1 : 0, children: [widget.hold, widget.device])),
+      ]);
 }
 
 /// Keeps the upload queue in the local database so it outlives the app.

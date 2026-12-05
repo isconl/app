@@ -109,6 +109,39 @@ class HoldMediaPage {
 }
 
 /// The months a gallery is grouped by, newest first; items without a date go last under "Undated".
+/// 5 Dec 2026 (Sconl: "granular, like to show by date and actual day instead of just month"): one group per day,
+/// "Today", "Yesterday", then "Friday 5 December" (with the year when it is not this year).
+List<({String label, List<HoldMediaItem> items})> groupByDay(List<HoldMediaItem> items, {DateTime? now}) {
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final out = <({String label, List<HoldMediaItem> items})>[];
+  final undated = <HoldMediaItem>[];
+  String? current;
+  for (final i in items) {
+    final m = i.modified?.toLocal();
+    if (m == null) {
+      undated.add(i);
+      continue;
+    }
+    final d = DateTime(m.year, m.month, m.day);
+    final diff = today.difference(d).inDays;
+    final label = diff == 0
+        ? 'Today'
+        : diff == 1
+            ? 'Yesterday'
+            : '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}${d.year == n.year ? '' : ' ${d.year}'}';
+    if (label != current) {
+      out.add((label: label, items: <HoldMediaItem>[]));
+      current = label;
+    }
+    out.last.items.add(i);
+  }
+  if (undated.isNotEmpty) out.add((label: 'Undated', items: undated));
+  return out;
+}
+
 List<({String label, List<HoldMediaItem> items})> groupByMonth(List<HoldMediaItem> items, {DateTime? now}) {
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   final year = (now ?? DateTime.now()).year;

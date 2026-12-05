@@ -453,7 +453,7 @@ class DocketDashboard extends StatelessWidget {
         final roles = {for (final e in engagements) fmt.s(e['name']): fmt.s(e['role'])};
         final families = {
           'QProw': dash.byCategory['Product'] ?? 0,
-          'XKeel': dash.byCategory['Platform'] ?? 0,
+          'xKeel': dash.byCategory['Platform'] ?? 0,
           'iArchitect': dash.byCategory['Practice'] ?? 0,
           'Corporate': dash.byCategory['Corporate'] ?? 0,
         };
@@ -468,9 +468,9 @@ class DocketDashboard extends StatelessWidget {
             ),
             side: [
               DashStat(label: 'QProw products', value: families['QProw']!.toDouble(), icon: Icons.widgets_rounded, color: const Color(0xFF58A6FF),
-                  onTap: onOpenSub == null ? null : () => onOpenSub!(1)),
-              DashStat(label: 'XKeel platforms', value: families['XKeel']!.toDouble(), icon: Icons.hub_rounded, color: const Color(0xFFBC8CFF),
                   onTap: onOpenSub == null ? null : () => onOpenSub!(2)),
+              DashStat(label: 'xKeel platforms', value: families['xKeel']!.toDouble(), icon: Icons.hub_rounded, color: const Color(0xFFBC8CFF),
+                  onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
             ],
             tri: [
               DashStat(label: 'iArchitect', value: families['iArchitect']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),

@@ -13,7 +13,7 @@ import '../../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hold_video.dart';
 
-/// xHold > Gallery (5 Dec 2026): every photo and video in hold as one mosaic, newest first, grouped by month, each row
+/// xHold > Gallery (5 Dec 2026): every photo and video in hold as one mosaic, newest first, grouped by day (5 Dec 2026; by month before), each row
 /// filled edge to edge like Google Photos. Pinch to make the tiles bigger or smaller; tap to open full screen, where
 /// photos zoom and videos play; long press to save to the phone.
 class HoldGalleryTab extends StatefulWidget {
@@ -135,7 +135,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
         icon: Icons.photo_library_outlined,
       );
     }
-    final groups = groupByMonth(_items);
+    final groups = groupByDay(_items);
     return GestureDetector(
       onScaleStart: (_) => _pinchStart = _rowHeight,
       onScaleUpdate: (d) {

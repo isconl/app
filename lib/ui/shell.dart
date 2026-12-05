@@ -117,10 +117,11 @@ const _commandSubs = [
 // BI26112931 (Sconl, 29 Nov 2026): Work is Docket (the landing view, corporate engagements inside), QProw (the
 // products), XKeel (the platforms) and iArchitect (his practice, formerly Practice).
 List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
+  // 5 Dec 2026 (Sconl): iArchitect right after Docket; xKeel with a lowercase x and capital K, QProw with both capitals.
   _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
-  const _SubTab('QProw',      ProjectsView(cat: 'product')),
-  const _SubTab('XKeel',      ProjectsView(cat: 'platform')),
   _SubTab('iArchitect', PracticeView(onOpenSub: openSub)),
+  const _SubTab('QProw',      ProjectsView(cat: 'product')),
+  const _SubTab('xKeel',      ProjectsView(cat: 'platform')),
 ];
 
 // BN26090606: target confirmed by Sconl -- Settings, Files, Ops, Security.
