@@ -46,7 +46,6 @@ class NotifyCenter {
     _lastUseLocation = _prefs.useLocation;
     _prefs.addListener(_onPrefs);
     _weather.locate = _locate;
-    _weather.watch = _watchPlace;
     _weather.onFresh = _planWeather;
     _weather.start(cache: DbWeatherCache(s.db));
     s.store.dayBlock.addListener(_planBlocks);
@@ -65,7 +64,6 @@ class NotifyCenter {
     if (_prefs.useLocation != _lastUseLocation) {
       _lastUseLocation = _prefs.useLocation;
       unawaited(_weather.refresh());
-      _weather.rewatch();
     }
   }
 
@@ -130,21 +128,9 @@ class NotifyCenter {
     }
   }
 
-  /// BI26120502: coarse positions as the phone moves (only after about 3 km), for the weather; nothing when the switch is
-  /// off, off Android, or without the permission. Positions never leave the phone except as the forecast's coordinates.
-  Stream<WeatherPlace> _watchPlace() async* {
-    if (!_prefs.useLocation || kIsWeb || !Platform.isAndroid) return;
-    final perm = await Geolocator.checkPermission();
-    if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return;
-    yield* Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, distanceFilter: 3000),
-    ).map((p) => WeatherPlace.here(p.latitude, p.longitude));
-  }
-
   /// Asks for the location permission now (from the settings switch), then refreshes the forecast.
   Future<void> askLocation() async {
     await _weather.refresh();
-    _weather.rewatch();
   }
 }
 

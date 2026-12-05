@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import '../api/client.dart';
@@ -39,23 +37,6 @@ class StandardArchetype {
       };
 }
 
-/// BI26120501: one section of the standard as the document has it: `## 11 · Archetypes ...` is number `11`, title
-/// `Archetypes ...`, and its markdown down to the next section.
-class StandardSection {
-  const StandardSection({required this.id, required this.number, required this.title, required this.markdown});
-  factory StandardSection.fromJson(Map<String, dynamic> j) =>
-      StandardSection(id: fmt.s(j['id']), number: fmt.s(j['number']), title: fmt.s(j['title']), markdown: fmt.s(j['markdown']));
-  final String id, number, title, markdown;
-
-  /// "§11 Archetypes" or just the title for the preamble, appendices and amendments.
-  String get heading => number.isEmpty ? title : '§$number  $title';
-
-  /// The short title, without the "(new in 4.9.0, A19)" kind of note the document keeps in its headings.
-  String get shortTitle => title.replaceAll(RegExp(r'\s*\((?:new|changed|added|unchanged|rewritten|generali[sz]ed|merged|restated|tightened|extended|named)[^)]*\)\s*$', caseSensitive: false), '');
-
-  Map<String, dynamic> toJson() => {'id': id, 'number': number, 'title': title, 'markdown': markdown};
-}
-
 /// BI26101601: the current course standard, served by hub (`GET /api/learning/standard`, `{version, ...}`),
 /// kept for a day on the device so a module's tag can say "older standard" with no network. Also the
 /// Settings switch that puts the same small tag on every row of a module list.
@@ -77,65 +58,6 @@ class CourseStandard extends ChangeNotifier {
   List<StandardArchetype> archetypes = const [];
   bool showOnList = false;
   bool _loaded = false;
-
-  /// BI26120501: the whole standard, section by section, for the reader; empty until read once.
-  List<StandardSection> sections = const [];
-
-  /// The standard's own date (`2026-11-23`) and when hub served the copy on the phone.
-  String updated = '';
-  DateTime? servedAt;
-  String? _etag;
-  static const _fullKey = 'course.standard.full.v1';
-  bool _fullLoaded = false;
-
-  /// Reads the kept copy of the whole standard (once), then asks hub for a newer one; 304 keeps the copy. Returns null
-  /// on success, or the reason in words.
-  Future<String?> refreshFull(ApiClient api, AppDb db, {DateTime Function()? now}) async {
-    if (!_fullLoaded) {
-      _fullLoaded = true;
-      try {
-        final v = (await db.getSnapshot(_fullKey))?.$1;
-        if (v is Map) _applyFull(v, etag: fmt.s(v['etag']), at: DateTime.fromMillisecondsSinceEpoch(fmt.i(v['at'])));
-        notifyListeners();
-      } catch (_) {}
-    }
-    try {
-      final r = await api.getConditional('/api/learning/standard?full=1', etag: _etag);
-      final at = (now ?? DateTime.now)();
-      if (r.status == 304) {
-        servedAt = at;
-        notifyListeners();
-        return null;
-      }
-      final j = jsonDecode(r.body);
-      if (j is! Map || fmt.lm(j['sections']).isEmpty) return 'The server sent the standard without its sections.';
-      _applyFull(j, etag: r.etag, at: at);
-      notifyListeners();
-      await db.putSnapshot(_fullKey, {
-        'version': current,
-        'updated': updated,
-        'archetypes': [for (final a in archetypes) a.toJson()],
-        'sections': [for (final x in sections) x.toJson()],
-        'etag': _etag ?? '',
-        'at': at.millisecondsSinceEpoch,
-      });
-      return null;
-    } catch (e) {
-      return refreshProblem(e, hasCopy: sections.isNotEmpty);
-    }
-  }
-
-  void _applyFull(Map v, {String? etag, DateTime? at}) {
-    final secs = fmt.lm(v['sections']).map(StandardSection.fromJson).where((x) => x.title.isNotEmpty).toList();
-    if (secs.isEmpty) return;
-    sections = secs;
-    if (fmt.s(v['version']).isNotEmpty) current = fmt.s(v['version']);
-    updated = fmt.s(v['updated']);
-    final arch = _archetypesOf(v['archetypes']);
-    if (arch.isNotEmpty) archetypes = arch;
-    _etag = (etag == null || etag.isEmpty) ? null : etag;
-    servedAt = at;
-  }
 
   /// Reads the cached value and the list switch, then refreshes the standard when the cache is a day old.
   Future<void> ensureLoaded(ApiClient api, AppDb db, {DateTime Function()? now}) async {

@@ -21,8 +21,6 @@ import '../../console/console_recorder.dart';
 import '../../console/console_services.dart';
 import '../../console/ring_math.dart';
 import '../../theme.dart';
-import '../views/hold_videos_sheet.dart';
-import 'hold_video.dart' show SpeakerIcon;
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../console/playlists.dart';
 import 'playlist_views.dart';
@@ -165,10 +163,7 @@ class PlayerFace extends StatelessWidget {
       listenable: player,
       builder: (context, _) {
         final track = player.current;
-        // 5 Dec 2026 (Sconl): the mute control is the bare speaker in the card's top-right corner, a line through it when
-        // muted; the film in the top-left opens hold's videos in the full video player.
-        return Stack(children: [
-          SizedBox(width: double.infinity, child: ConsoleFaceLayout(
+        return ConsoleFaceLayout(
           ring: _ScrubRing(
             enabled: player.duration > Duration.zero,
             onFraction: player.seekFraction,
@@ -215,6 +210,11 @@ class PlayerFace extends StatelessWidget {
             ),
           ]),
           extra: [
+            if (player.hasTrack)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: _MuteToggle(player: player),
+              ),
             if (player.source != null || player.repeat != LoopMode.off)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -233,10 +233,7 @@ class PlayerFace extends StatelessWidget {
                 child: Text(player.error!, style: T.tiny.copyWith(color: C.red)),
               ),
           ],
-          )),
-          Positioned(top: 0, right: 0, child: _MuteToggle(player: player)),
-          Positioned(top: 0, left: 0, child: _VideosButton(services: services)),
-        ]);
+        );
       },
     );
   }
@@ -252,7 +249,6 @@ class PlayerFace extends StatelessWidget {
 }
 
 /// BI26112929: the player starts muted, so sound never starts by itself. One tap unmutes, and the sound eases in.
-/// 5 Dec 2026: just the speaker, a line through it when muted, in the card's top-right corner.
 class _MuteToggle extends StatelessWidget {
   const _MuteToggle({required this.player});
   final ConsolePlayer player;
@@ -263,37 +259,27 @@ class _MuteToggle extends StatelessWidget {
     return Semantics(
       button: true,
       label: muted ? 'Muted, tap to unmute' : 'Sound on, tap to mute',
-      child: Tooltip(
-        message: muted ? 'Unmute' : 'Mute',
-        child: InkWell(
-          key: const ValueKey('console-player-mute'),
-          onTap: player.toggleMute,
-          customBorder: const CircleBorder(),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: SpeakerIcon(muted: muted, size: 20, color: muted ? C.text3 : C.greenBright),
+      child: InkWell(
+        key: const ValueKey('console-player-mute'),
+        onTap: player.toggleMute,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: muted ? C.surface : C.greenBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: muted ? C.border : C.greenDim),
           ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 13, color: muted ? C.text2 : C.greenBright),
+            const SizedBox(width: 6),
+            Text(muted ? 'Muted · tap to unmute' : 'Sound on',
+                style: T.monoSmall.copyWith(fontSize: 10.5, color: muted ? C.text2 : C.greenBright)),
+          ]),
         ),
       ),
     );
   }
-}
-
-/// Opens hold's videos: a list newest first, each played full screen with the video player's controls.
-class _VideosButton extends StatelessWidget {
-  const _VideosButton({required this.services});
-  final ConsoleServices services;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: 'Videos from hold',
-        child: InkWell(
-          key: const ValueKey('console-player-videos'),
-          onTap: () => showHoldVideos(context),
-          customBorder: const CircleBorder(),
-          child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.smart_display_outlined, size: 20, color: C.text2)),
-        ),
-      );
 }
 
 class _PlayerControls extends StatelessWidget {

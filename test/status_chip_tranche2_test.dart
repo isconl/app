@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/ui/status_chip.dart';
 import 'package:isconl/util/equicycle.dart';
-import 'package:isconl/util/cycle_theme.dart';
 
 import 'support/test_services.dart';
 
@@ -29,9 +28,6 @@ void main() {
       expect(cycleChipText(eq2Position(DateTime(2026, 10, 1), _years)), 'reap · 19/28');
       expect(cycleChipText(eq2Position(DateTime(2026, 6, 21), _years)), 'plant · 1/28');
       expect(cycleChipText(eq2Position(DateTime(2026, 6, 20), _years)), 'audit · 28/28');
-      // 5 Dec 2026: the word Compass holds wins over the rotation (one source).
-      expect(cycleChipText(eq2Position(DateTime(2026, 10, 1), _years), word: const CycleWord('Recovery', CycleWordSource.compass)),
-          'recovery · 19/28');
     });
 
     test('Stillweek shows its day; no table shows no chip', () {

@@ -4,7 +4,6 @@ import '../../app_scope.dart';
 import '../../services/course_standard.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
-import '../../util/markdown.dart';
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
 import 'learning.dart' show LessonScreen;
@@ -34,7 +33,6 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
   final _standard = CourseStandard.instance;
   bool _loading = false;
   String? _problem;
-  String _query = '';
 
   @override
   void initState() {
@@ -48,12 +46,10 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
     setState(() => _loading = true);
     await _standard.ensureLoaded(services.api, services.db);
     final problem = await _standard.refresh(services.api, services.db);
-    // BI26120501: the whole standard, section by section (304 keeps the phone's copy).
-    final fullProblem = await _standard.refreshFull(services.api, services.db);
     if (!mounted) return;
     setState(() {
       _loading = false;
-      _problem = problem ?? fullProblem;
+      _problem = problem;
     });
   }
 
@@ -102,17 +98,7 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
               Text(_standard.current == null ? 'Not read yet' : 'Version ${_standard.current}',
                   key: const Key('standards-version'), style: T.title.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              Text(
-                [
-                  if (_standard.updated.isNotEmpty) 'Updated ${_niceDate(_standard.updated)}',
-                  if (_standard.sections.isNotEmpty) '${_standard.sections.length} sections',
-                  '$count archetypes',
-                ].join(' · '),
-                style: T.tiny.copyWith(color: C.text3),
-              ),
-              if (_standard.servedAt != null)
-                Text('Served live at ${_two(_standard.servedAt!.hour)}:${_two(_standard.servedAt!.minute)}, ${_standard.servedAt!.day}/${_standard.servedAt!.month}',
-                    key: const Key('standards-served'), style: T.tiny.copyWith(color: C.greenDim)),
+              Text('$count archetypes · every module is written to one', style: T.tiny.copyWith(color: C.text3)),
             ]),
           ),
           if (_loading) const MiniSpinner(),
@@ -176,7 +162,7 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
       listenable: _standard,
       builder: (context, _) {
         final list = _standard.archetypes;
-        if (list.isEmpty && _standard.sections.isEmpty) {
+        if (list.isEmpty) {
           if (_loading && _standard.current == null) return const Center(child: CircularProgressIndicator());
           // BI26112934: never a blank page. The version when one is known, the real reason, and a way to try again.
           return RefreshIndicator(
@@ -234,73 +220,11 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
                   children: [for (var i = 0; i < list.length; i++) _tile(list[i], i)],
                 );
               }),
-              ..._contents(context),
             ],
           ),
         );
       },
     );
-  }
-
-  static String _two(int n) => n.toString().padLeft(2, '0');
-
-  static String _niceDate(String iso) {
-    final d = DateTime.tryParse(iso);
-    if (d == null) return iso;
-    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${d.day} ${m[d.month - 1]} ${d.year}';
-  }
-
-  /// BI26120501: the whole standard: a search box and the contents, each section opening in the module reader.
-  List<Widget> _contents(BuildContext context) {
-    final all = _standard.sections;
-    if (all.isEmpty) return const [];
-    final q = _query.trim().toLowerCase();
-    final hits = q.isEmpty
-        ? all
-        : all.where((x) => x.title.toLowerCase().contains(q) || x.markdown.toLowerCase().contains(q)).toList();
-    return [
-      const SizedBox(height: 22),
-      Row(children: [
-        Text('The standard', style: T.title.copyWith(fontSize: 16, fontWeight: FontWeight.w800)),
-        const SizedBox(width: 8),
-        Text('${all.length} sections', style: T.tiny.copyWith(color: C.text3)),
-      ]),
-      const SizedBox(height: 10),
-      TextField(
-        key: const Key('standards-search'),
-        onChanged: (v) => setState(() => _query = v),
-        decoration: InputDecoration(
-          isDense: true,
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-          hintText: 'Search every rule',
-          filled: true,
-          fillColor: C.surface,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: C.border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: C.border)),
-        ),
-      ),
-      const SizedBox(height: 8),
-      if (hits.isEmpty)
-        Padding(padding: const EdgeInsets.all(16), child: Text('No section mentions "$_query".', style: T.small.copyWith(color: C.text3))),
-      for (final x in hits)
-        _SectionRow(
-          section: x,
-          snippet: q.isEmpty ? null : _snippet(x.markdown, q),
-          onTap: () => _openSection(context, all.indexOf(x), q),
-        ),
-    ];
-  }
-
-  static String? _snippet(String md, String q) {
-    final i = md.toLowerCase().indexOf(q);
-    if (i < 0) return null;
-    final a = (i - 50).clamp(0, md.length), b = (i + q.length + 70).clamp(0, md.length);
-    return '${a > 0 ? '…' : ''}${md.substring(a, b).replaceAll(RegExp(r'[\n*`#>|]+'), ' ').trim()}${b < md.length ? '…' : ''}';
-  }
-
-  void _openSection(BuildContext context, int index, String query) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _SectionReader(sections: _standard.sections, start: index, version: _standard.current ?? '')));
   }
 
   void _openArchetype(BuildContext context, StandardArchetype a) {
@@ -380,109 +304,4 @@ void openStandardExample(BuildContext context, StandardArchetype a) {
       ),
     ),
   );
-}
-
-
-class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.section, required this.onTap, this.snippet});
-  final StandardSection section;
-  final VoidCallback onTap;
-  final String? snippet;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = RegExp(r'\S+').allMatches(section.markdown).length;
-    return InkWell(
-      key: Key('standards-section-${section.id}'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 34,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: section.number.isEmpty ? C.surface : C.greenBg, borderRadius: BorderRadius.circular(8)),
-            child: section.number.isEmpty
-                ? Icon(Icons.notes_rounded, size: 15, color: C.text3)
-                : Text('§${section.number}', style: T.monoSmall.copyWith(color: C.greenBright, fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(section.shortTitle, style: T.body2.copyWith(fontWeight: FontWeight.w600, color: C.text)),
-              const SizedBox(height: 2),
-              Text(snippet ?? '${(words / 230).ceil()} min read', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3, height: 1.4)),
-            ]),
-          ),
-          Icon(Icons.chevron_right_rounded, color: C.text3, size: 18),
-        ]),
-      ),
-    );
-  }
-}
-
-/// One section at a time in the module reader's typography; swipe or use the arrows for the next and previous.
-class _SectionReader extends StatefulWidget {
-  const _SectionReader({required this.sections, required this.start, required this.version});
-  final List<StandardSection> sections;
-  final int start;
-  final String version;
-
-  @override
-  State<_SectionReader> createState() => _SectionReaderState();
-}
-
-class _SectionReaderState extends State<_SectionReader> {
-  late final PageController _pages = PageController(initialPage: widget.start);
-  late int _i = widget.start;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  void _go(int d) => _pages.animateToPage(_i + d, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.sections[_i];
-    return Scaffold(
-      backgroundColor: C.bg,
-      appBar: AppBar(
-        backgroundColor: C.bg,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.number.isEmpty ? 'Course standard' : 'Section ${s.number}', style: T.tiny.copyWith(color: C.text3)),
-          Text(s.shortTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body.copyWith(fontWeight: FontWeight.w700)),
-        ]),
-        actions: [
-          IconButton(tooltip: 'Previous section', onPressed: _i > 0 ? () => _go(-1) : null, icon: const Icon(Icons.chevron_left_rounded)),
-          IconButton(tooltip: 'Next section', onPressed: _i < widget.sections.length - 1 ? () => _go(1) : null, icon: const Icon(Icons.chevron_right_rounded)),
-        ],
-      ),
-      body: PageView.builder(
-        key: const Key('standards-reader'),
-        controller: _pages,
-        itemCount: widget.sections.length,
-        onPageChanged: (i) => setState(() => _i = i),
-        itemBuilder: (context, i) {
-          final x = widget.sections[i];
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 48),
-            children: [
-              Text(x.heading, style: T.headline.copyWith(fontSize: 22, fontWeight: FontWeight.w800, height: 1.25)),
-              const SizedBox(height: 4),
-              Text('Course standard ${widget.version}', style: T.tiny.copyWith(color: C.text3)),
-              const SizedBox(height: 16),
-              Markdown(x.markdown, variant: MarkdownVariant.reading),
-              const SizedBox(height: 24),
-              Text('${i + 1} of ${widget.sections.length}', textAlign: TextAlign.center, style: T.tiny.copyWith(color: C.text3)),
-            ],
-          );
-        },
-      ),
-    );
-  }
 }

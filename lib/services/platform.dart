@@ -69,18 +69,6 @@ class PlatformBridge {
     return ok ?? false;
   }
 
-  /// xHold Gallery: copy a downloaded file into the phone's shared Pictures, Movies, Music or Download folder (an
-  /// iSconl subfolder), so the phone's own gallery and files apps see it. Returns that folder, or null when the phone
-  /// cannot (web, desktop, Android before 10).
-  Future<String?> saveToPhone(String path, String name, String mime) async {
-    if (kIsWeb) return null;
-    try {
-      return await _channel.invokeMethod<String>('saveToPhone', {'path': path, 'name': name, 'mime': mime});
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Hand a downloaded APK to the system installer. No-op on web - see
   /// updater_stub.dart, which never calls this on that platform anyway.
   /// Returns "installing", or "needs_permission" when Android first has to

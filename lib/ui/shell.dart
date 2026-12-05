@@ -461,27 +461,52 @@ class SubTabBar extends StatelessWidget {
     }
   }
 
-  // 5 Dec 2026 (Sconl: "in the primary views in the subtabs like hub, remove the count beside it"): the landing
-  // sub-tab is its name alone. countFor stays for the bottom bar's badges.
   Widget _buildLandingTab(BuildContext context, bool selected) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onSelect(0),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        alignment: Alignment.center,
-        child: Text(
-          subs[0].label.toUpperCase(),
-          style: T.label.copyWith(
-            // The landing label is Inter ExtraBold (w800) in the app's green, bright when selected and dim
-            // when not (BI26100102). T.label itself is untouched: other labels share it.
-            fontWeight: FontWeight.w800,
-            color: selected ? C.green : C.greenDim,
+    final baseLabel = subs[0].label.toUpperCase();
+    final listenable =
+        services != null && tab != null ? listenableFor(tab!, services!) : null;
+
+    Widget renderWithCount(int? count) {
+      final text =
+          (count != null && count > 0) ? '$baseLabel · $count' : baseLabel;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSelect(0),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
+          child: Text(
+            text,
+            style: T.label.copyWith(
+              // The landing label is Inter ExtraBold (w800) in the app's green, bright when selected and dim
+              // when not (BI26100102). T.label itself is untouched: other labels share it.
+              fontWeight: FontWeight.w800,
+              color: selected ? C.green : C.greenDim,
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
+
+    if (landingCount != null) {
+      return renderWithCount(landingCount);
+    }
+
+    if (listenable != null) {
+      return ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) {
+          final count =
+              services != null && tab != null ? countFor(tab!, services!) : null;
+          return renderWithCount(count);
+        },
+      );
+    }
+
+    final count =
+        services != null && tab != null ? countFor(tab!, services!) : null;
+    return renderWithCount(count);
   }
 
   @override
