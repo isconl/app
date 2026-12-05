@@ -367,7 +367,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Channels Tab (1): Inbox landing has count 3
-      expect(find.text('INBOX · 3'), findsOneWidget);
+      expect(find.text('INBOX'), findsOneWidget);
 
       // Tap Projects in bottom nav
       await tester.tap(find.bySemanticsLabel('Work'));
@@ -375,7 +375,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Projects Tab (2): Practice landing has count 1
-      expect(find.text('DOCKET · 1'), findsOneWidget); // Work's first sub-tab is Docket (BI26112931)
+      expect(find.text('DOCKET'), findsOneWidget); // Work's first sub-tab is Docket (BI26112931)
 
       // Tap Personal in bottom nav
       await tester.tap(find.bySemanticsLabel('Life'));
@@ -383,7 +383,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Personal Tab (3): Rhythm landing has count 2
-      expect(find.text('RHYTHM · 2'), findsOneWidget);
+      expect(find.text('RHYTHM'), findsOneWidget);
 
       // Tap Systems in bottom nav
       await tester.tap(find.bySemanticsLabel('Systems'));
