@@ -156,6 +156,19 @@ class HoldLibrarySource implements AudioLibrarySource {
   @override
   Future<List<LibraryTrack>> files(LibraryFolder folder) async {
     final queue = [folder.path];
+    // BI26120614 (Sconl, 6 Dec): each music upload is its own snapshot, so hold's tree shows one top-level folder per
+    // pull (music-library, music-library-media, ...). The music folder reads all of them.
+    if (folder.kind == LibraryFolderKind.music && folder.path == holdMusicRoot) {
+      try {
+        final top = parseHoldListing(await _list(''));
+        for (final d in top.dirs) {
+          final name = d.split('/').where((x) => x.isNotEmpty).last;
+          if (name != holdMusicRoot && name.startsWith('$holdMusicRoot-')) queue.add(d);
+        }
+      } catch (_) {
+        // The root listing is a bonus; the main folder still loads.
+      }
+    }
     final seen = <String>{};
     final out = <LibraryTrack>[];
     var listed = 0;
@@ -210,7 +223,7 @@ class SplitLibrarySource implements AudioLibrarySource {
 
   @override
   Future<({String url, Map<String, String>? headers})> streamFor(String path) =>
-      (_musicPaths.contains(path) || path.startsWith('$holdMusicRoot/')) ? music.streamFor(path) : other.streamFor(path);
+      (_musicPaths.contains(path) || path.startsWith(holdMusicRoot)) ? music.streamFor(path) : other.streamFor(path);
 }
 
 /// Where Sconl's music sits in hold's archive tree: one folder, gathered on 21 Nov 2026 (snapshot "music-library",
@@ -279,4 +292,31 @@ class AudioCacheIndex {
     }
     return idx;
   }
+}
+
+
+/// BI26120614 (Sconl, 6 Dec: "create the playlists based on how the folders are organized"): the tracks grouped by the
+/// folder they sit in, under the music root, keyed by that folder's path below the pull ("Playlists/hozier"). Tracks
+/// straight in a pull's top folder group under "Singles"-style names of that folder. Folders with one track are kept.
+Map<String, List<LibraryTrack>> tracksByFolder(List<LibraryTrack> tracks) {
+  final out = <String, List<LibraryTrack>>{};
+  for (final t in tracks) {
+    final parts = t.path.split('/').where((x) => x.isNotEmpty).toList();
+    if (parts.length < 3) continue; // <root>/<pull>/<file> with no folder: nothing to name a playlist after
+    final folder = parts.sublist(2, parts.length - 1).join('/');
+    if (folder.isEmpty) continue;
+    out.putIfAbsent(folder, () => []).add(t);
+  }
+  return out;
+}
+
+/// A playlist name from a folder path: the last folder, words split, capitalised ("Playlists/lewis-capaldi" reads
+/// "Lewis Capaldi", "Mixes/mix-gospel" reads "Gospel Mix", "Singles" reads "Singles").
+String folderPlaylistName(String folder) {
+  final last = folder.split('/').last;
+  var words = last.split(RegExp(r'[-_ ]+')).where((w) => w.isNotEmpty).toList();
+  if (words.length > 1 && words.first.toLowerCase() == 'mix') words = [...words.sublist(1), 'mix'];
+  String cap(String w) => w.length <= 3 && w.toUpperCase() == w ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}';
+  final named = words.map((w) => w.toLowerCase() == 'sda' ? 'SDA' : cap(w)).join(' ');
+  return named.isEmpty ? folder : named;
 }

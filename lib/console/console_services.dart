@@ -8,6 +8,7 @@
 library;
 
 import '../data/analytics.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -121,6 +122,24 @@ class ConsoleServices {
     await mode.restore();
     await player.restore();
     await playlists?.load();
+    unawaited(syncFolderPlaylists());
+  }
+
+  /// BI26120614: playlists made from the music folders in hold, kept on the phone. Quietly does nothing offline.
+  Future<int> syncFolderPlaylists() async {
+    final lib = _libraryOf[this], pl = playlists;
+    if (lib == null || pl == null) return 0;
+    try {
+      PlaylistStore.folderName = folderPlaylistName;
+      final music = libraryFolders().firstWhere((f) => f.kind == LibraryFolderKind.music);
+      final tracks = await lib.source.files(music);
+      final byFolder = tracksByFolder(tracks);
+      return await pl.syncFolders({
+        for (final e in byFolder.entries) e.key: [for (final t in e.value) ConsoleTrack(id: t.id, title: t.title, uri: t.uri)],
+      });
+    } catch (_) {
+      return 0;
+    }
   }
 
   /// Authorization headers for a hub audio URL.

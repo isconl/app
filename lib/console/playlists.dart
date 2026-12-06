@@ -95,6 +95,31 @@ class PlaylistStore extends ChangeNotifier {
           if (p.keepOffline) for (final t in p.tracks) t.uri,
       };
 
+  /// BI26120614: one playlist per music folder, id `folder:<path>`, kept on the phone so it plays offline. Its tracks
+  /// follow the folder; its name is set once and Sconl may rename it. Playlists he made himself are never touched.
+  Future<int> syncFolders(Map<String, List<ConsoleTrack>> byFolder) async {
+    var changed = 0;
+    for (final e in byFolder.entries) {
+      final id = 'folder:${e.key}';
+      final p = byId(id);
+      if (p == null) {
+        playlists.add(Playlist(id: id, name: folderName(e.key), tracks: [...e.value], keepOffline: true));
+        changed++;
+      } else if (p.tracks.map((t) => t.id).join('|') != e.value.map((t) => t.id).join('|')) {
+        p.tracks
+          ..clear()
+          ..addAll(e.value);
+        p.updatedMs = DateTime.now().millisecondsSinceEpoch;
+        changed++;
+      }
+    }
+    if (changed > 0) await _changed(null);
+    return changed;
+  }
+
+  /// The display name for a folder playlist (set by the library layer).
+  static String Function(String folder) folderName = (f) => f.split('/').last;
+
   Future<Playlist> create(String name, {List<ConsoleTrack> tracks = const []}) async {
     final p = Playlist(id: _newId(), name: _clean(name), tracks: [...tracks]);
     playlists.insert(0, p);
