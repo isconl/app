@@ -109,4 +109,19 @@ void main() {
       expect(sw.t(k), isNot(const KitL10n(KitLang.en).t(k)));
     }
   });
+
+  testWidgets('BI26120611: three tiles per row, each tinted with its app colour', (t) async {
+    final launched = <Uri>[];
+    await openGrid(t, launched: launched);
+    final apps = gridApps();
+    final first = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[0].id}')));
+    final second = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[1].id}')));
+    final third = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[2].id}')));
+    final fourth = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[3].id}')));
+    expect(first.top, second.top);
+    expect(second.top, third.top, reason: 'three on the first row');
+    expect(fourth.top, greaterThan(first.top), reason: 'the fourth wraps');
+    expect(kitAppTints['deck'], isNotNull);
+    expect(apps.map((a) => a.tint).toSet().length, greaterThan(1), reason: 'apps carry their own colours');
+  });
 }

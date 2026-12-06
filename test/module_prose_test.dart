@@ -121,9 +121,9 @@ void main() {
 
   test('scroll to top is an up chevron, not the bar-and-arrow icon', () {
     final src = File('lib/ui/views/learning.dart').readAsStringSync();
-    final at = src.indexOf("heroTag: 'fab_lesson_scroll_top'");
+    final at = src.indexOf("tip: 'Scroll to top'");
     expect(at, greaterThan(0));
-    final near = src.substring(at, at + 200);
+    final near = src.substring(at - 200, at);
     expect(near.contains('Icons.keyboard_arrow_up_rounded'), isTrue);
     expect(src.contains('Icons.vertical_align_top_rounded'), isFalse);
   });

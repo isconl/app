@@ -647,9 +647,14 @@ class IsparkCharts extends StatelessWidget {
         return (pb.$1 / pb.$2).compareTo(pa.$1 / pa.$2);
       });
     if (ids.isEmpty) return const SizedBox.shrink();
+    // BI26120611 (Sconl, 6 Dec): only the top six tracks get a ring.
+    final shown = ids.length > kTrackRingsShown ? ids.sublist(0, kTrackRingsShown) : ids;
+    ids
+      ..clear()
+      ..addAll(shown);
     return _Card(
       title: 'Track progress',
-      caption: 'Modules done of all modules, per track.',
+      caption: 'Modules done of all modules, your top $kTrackRingsShown tracks.',
       accent: C.amber,
       child: Wrap(spacing: 14, runSpacing: 14, children: [
         for (var i = 0; i < ids.length; i++)
@@ -1047,3 +1052,6 @@ class _SessionRow extends StatelessWidget {
     );
   }
 }
+
+/// How many track rings the iSpark dashboard draws (BI26120611).
+const int kTrackRingsShown = 6;

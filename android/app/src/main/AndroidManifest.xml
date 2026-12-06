@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- BI26112929: weather at the phone's own place. Coarse only (the network fix), rounded to two decimals before use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- BI26112929: time-block notices on the minute (and on a paired watch). USE_EXACT_ALARM is granted to calendar
          apps on Android 13+; SCHEDULE_EXACT_ALARM covers 12. Refused, the app falls back to inexact. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>

@@ -28,6 +28,7 @@ import 'course_standards_view.dart' show openCourseStandards;
 import '../shell.dart' show ShellAppBar, openMenu;
 export '../widgets/reader_comfort.dart' show showReaderComfortSheet;
 import '../widgets/common.dart';
+import '../widgets/global_fab.dart' show GlobalFab, GlobalFabExtra;
 import '../widgets/offline_banner.dart';
 import '../widgets/course_controls.dart';
 import '../widgets/listen_bar.dart';
@@ -2113,8 +2114,43 @@ class _LessonScreenState extends State<LessonScreen> {
         footer: (i, t) => TutorFooter(controller: _tutor, paragraph: i, text: t),
       );
 
+  bool _fabExtrasSet = false;
+
+  /// BI26120611: scroll to top and the tutor, as extras in the logo button's fan.
+  void _publishFabExtras() {
+    if (!mounted) return;
+    GlobalFab.instance.setExtras(this, [
+      GlobalFabExtra(
+        icon: Icons.keyboard_arrow_up_rounded,
+        tip: 'Scroll to top',
+        key: const Key('gfab-top'),
+        onTap: () {
+          if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+        },
+      ),
+      GlobalFabExtra(
+        icon: Icons.school_outlined,
+        tip: 'Ask the tutor',
+        key: const Key('gfab-tutor'),
+        selected: _tutorC?.mode ?? false,
+        onTap: () => _tutor.toggleMode(),
+      ),
+    ]);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fabExtrasSet) return;
+    _fabExtrasSet = true;
+    _tutor.addListener(_publishFabExtras);
+    _publishFabExtras();
+  }
+
   @override
   void dispose() {
+    _tutorC?.removeListener(_publishFabExtras);
+    GlobalFab.instance.clearExtras(this);
     _activity?.end();
     _tutorC?.dispose();
     _resumeDebounce?.cancel();
@@ -2259,50 +2295,8 @@ class _LessonScreenState extends State<LessonScreen> {
       onPointerDown: (_) => _activity?.interact(),
       child: Scaffold(
       extendBodyBehindAppBar: prefs.focus,
-      // BI26100405: scroll-to-top is the one primary FAB; notes is a secondary above it.
-      floatingActionButton: IgnorePointer(
-        ignoring: !barShown,
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 180),
-          offset: Offset(0, barShown ? 0 : 2),
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
-            opacity: barShown ? 1 : 0,
-            // One primary, bottom-right: scroll to top (it appears once you have scrolled a screen).
-            // Notes is secondary: small and grey, above it. Same pattern as the holdings view.
-            child: ListenableBuilder(
-              listenable: _tutor,
-              // 5 Dec 2026: the logo button (app-wide) is the primary here too, and its pen opens this module's note on
-              // the paragraph in view. The module's own buttons stack above it: tutor, then scroll to top.
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.only(bottom: 66, right: 8),
-                child: FabStack(
-              secondary: [
-                if (_showScrollTop)
-                  FabAction(
-                    heroTag: 'fab_lesson_scroll_top',
-                    tooltip: 'Scroll to top',
-                    icon: Icons.keyboard_arrow_up_rounded,
-                    onPressed: () {
-                      if (_scroll.hasClients) {
-                        _scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
-                      }
-                    },
-                  ),
-                FabAction(
-                  heroTag: 'fab_lesson_tutor',
-                  tooltip: 'Ask the tutor',
-                  icon: Icons.school_outlined,
-                  selected: _tutor.mode,
-                  onPressed: () => _tutor.toggleMode(),
-                ),
-              ],
-            ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      // BI26120611 (Sconl, 6 Dec): no FAB of its own. The module view's four small buttons (notes, scroll to top, tutor,
+      // chat) all sit in the logo button's fan (GlobalFab extras, set in didChangeDependencies).
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(kToolbarHeight),
         child: AnimatedSlide(

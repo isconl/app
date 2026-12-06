@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:kit_apps/kit_apps.dart' show AppGridButton;
 import '../services/cycle_word.dart';
 
 import '../app_scope.dart';
@@ -275,6 +276,8 @@ class _NavMenuScreenState extends State<NavMenuScreen> with SingleTickerProvider
                                 overflow: TextOverflow.ellipsis,
                               ),
                       ),
+                      // BI26120611 (Sconl, 6 Dec): with the menu open, the app grid sits on the close button's row, to its left.
+                      const AppGridButton(key: Key('nav-app-grid'), owner: true, current: 'isconl'),
                       IconButton(
                         key: const Key('nav-close'),
                         tooltip: 'Close menu',

@@ -358,7 +358,9 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
       children: [
         if (mode != _CalMode.planner) _cycleHeader(),
         // 5 Dec 2026 (Sconl): the day's weather and events sit above the grid, just under the cycle line.
-        if (mode == _CalMode.gregorian) ...[_dayCard(byDay), const SizedBox(height: 6)],
+        // BI26120611 (Sconl, 6 Dec): in both grids the date and agenda are their own section, outside the calendar tile,
+        // right below the date and theme word, then the calendar tile.
+        if (mode != _CalMode.planner) ...[_dayCard(byDay), const SizedBox(height: 6)],
         if (mode == _CalMode.gregorian)
           Panel(
             padding: const EdgeInsets.all(8),
@@ -717,7 +719,6 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           onSelect: (d) => setState(() => _selected = d),
           onGregorian: () => setState(() => _eqGregorian = true),
           onPlanner: () => setState(() => _eqPlanner = true),
-          dayCard: _dayCard(byDay),
         ),
       ],
     );

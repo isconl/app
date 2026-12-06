@@ -40,6 +40,10 @@ const worldClockFlags = <String, List<Color>>{
   'paris': [Color(0xFF0055A4), Color(0xFFFFFFFF), Color(0xFFEF4135)],
 };
 
+/// 6 Dec 2026 (Sconl: "the tiles in the world map need not be colored by the flags color", BI26120611): every country
+/// map is drawn in one neutral colour; the flag colours stay on the cards' text and wash only.
+const Color worldMapColor = C.text2;
+
 /// A flag colour made readable on the dark card: lifted until it is light enough for text, saturation kept.
 Color _readable(Color c) {
   final hsl = HSLColor.fromColor(c);
@@ -132,7 +136,7 @@ Future<void> pickWorldClockPins(BuildContext context) async {
                     onChanged: !chosen.contains(c.id) && chosen.length >= 3
                         ? null
                         : (v) => setLocal(() => v == true ? chosen.add(c.id) : chosen.remove(c.id)),
-                    secondary: SizedBox(width: 36, height: 24, child: CountryMap(cityId: c.id, color: worldClockColor(c))),
+                    secondary: SizedBox(width: 36, height: 24, child: CountryMap(cityId: c.id, color: worldMapColor)),
                     title: Text(c.city, style: T.w600(T.body2)),
                     subtitle: Text(c.country, style: T.tiny.copyWith(color: C.text3)),
                   ),
@@ -261,7 +265,7 @@ class _StripItem extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(height: 44, child: CountryMap(cityId: city.id, color: c)),
+        SizedBox(height: 44, child: CountryMap(cityId: city.id, color: worldMapColor)),
         const SizedBox(height: 6),
         Text(city.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: c, fontWeight: FontWeight.w700)),
         FittedBox(
@@ -531,12 +535,12 @@ class WorldClockCard extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 8),
-                SizedBox(width: 78, height: 66, child: CountryMap(cityId: city.id, color: c)),
+                SizedBox(width: 78, height: 66, child: CountryMap(cityId: city.id, color: worldMapColor)),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: Align(alignment: Alignment.topLeft, child: pill)),
-                  SizedBox(width: 56, height: 36, child: CountryMap(cityId: city.id, color: c)),
+                  SizedBox(width: 56, height: 36, child: CountryMap(cityId: city.id, color: worldMapColor)),
                 ]),
                 const SizedBox(height: 4),
                 clock,
@@ -575,8 +579,8 @@ class WorldClockCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               height: 150,
-              color: c.withValues(alpha: 0.06),
-              child: CountryMap(cityId: city.id, color: c, span: 26),
+              color: C.surface,
+              child: CountryMap(cityId: city.id, color: worldMapColor, span: 26),
             ),
           ),
           const SizedBox(height: 12),

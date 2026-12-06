@@ -7,6 +7,7 @@ import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
 import '../../data/mutations.dart' show MutationResult;
 import '../../data/note_entries.dart';
+import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
 import '../note_spot.dart';
 import '../views/study_notes_view.dart';
@@ -111,6 +112,8 @@ class _NoteCardState extends State<NoteCard> {
   @override
   void initState() {
     super.initState();
+    // BI26120611: a precise fix for the note's metadata, read in the background while the card is open.
+    unawaited(NoteLocation.instance.refresh());
     _controller.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -197,6 +200,8 @@ class _NoteCardState extends State<NoteCard> {
         quote: _spot.quote,
         created: now,
         where: _spot.isModule ? '' : _spot.place,
+        lat: NoteLocation.instance.current?.lat,
+        lon: NoteLocation.instance.current?.lon,
       );
       _entries = [..._entries, e];
       _currentId = e.id;

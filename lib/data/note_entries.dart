@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = ''});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon});
   final String id;
   final String text;
   final int? anchor;
@@ -25,8 +25,12 @@ class NoteEntry {
   /// 5 Dec 2026: where in the app a note was taken when it is not on a module paragraph ("Calendar · December").
   final String where;
 
+  /// BI26120611 (Sconl, 6 Dec): where the phone was when the note was started, to six decimals, for a later heatmap of
+  /// where he is active. Null when location is off or no fix came.
+  final double? lat, lon;
+
   NoteEntry copyWith({String? text, DateTime? edited}) => NoteEntry(
-      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where);
+      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -60,6 +64,8 @@ List<NoteEntry> parseNoteEntries(String text) {
       created: DateTime.tryParse(attrs['created'] ?? ''),
       edited: DateTime.tryParse(attrs['edited'] ?? ''),
       where: attrs['where'] ?? '',
+      lat: double.tryParse(attrs['lat'] ?? ''),
+      lon: double.tryParse(attrs['lon'] ?? ''),
     ));
   }
   return out;
@@ -80,6 +86,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.edited != null) b.write(' edited=${_iso(e.edited!)}');
     if (e.quote.isNotEmpty) b.write(' quote="${_esc(e.quote)}"');
     if (e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
+    if (e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
     b.write(' -->\n');
     b.write(e.text.trim());
   }

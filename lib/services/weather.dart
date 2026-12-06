@@ -20,6 +20,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'here.dart' show nearestTown;
+
 class WeatherDay {
   const WeatherDay({required this.date, required this.code, required this.max, required this.min, required this.rainChance});
   final String date;
@@ -42,8 +44,9 @@ class WeatherPlace {
   static const nairobi = WeatherPlace('Nairobi', -1.29, 36.82);
 
   /// The phone's position, rounded to two decimals before it is kept or sent anywhere.
+  /// BI26120611: named after the nearest known town within 40 km ("Kisumu"), else "Your location".
   factory WeatherPlace.here(double lat, double lon) =>
-      WeatherPlace('Your location', (lat * 100).roundToDouble() / 100, (lon * 100).roundToDouble() / 100);
+      WeatherPlace(nearestTown(lat, lon) ?? 'Your location', (lat * 100).roundToDouble() / 100, (lon * 100).roundToDouble() / 100);
 }
 
 /// One hour of the short forecast.

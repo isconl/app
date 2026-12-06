@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'apps.g.dart';
 
 /// One app of the estate, as listed in ESTATE in vela's kits/rust/app_shell.rs.
@@ -17,6 +19,10 @@ class KitApp {
 
   /// The id a native module is registered under: the name without its system letter, lower case ("QDeck" is `deck`).
   String get id => bareName(name).toLowerCase();
+
+  /// The app's theme colour, used as a subtle tint on its grid tile (BI26120611, Sconl 6 Dec: "the tiles to be colored
+  /// subtly by the app's themes"). Apps without a theme of their own fall back to a neutral grey.
+  Color get tint => kitAppTints[id] ?? const Color(0xFF8B949E);
 
   /// The tile's letter, the same rule as the web shell's `bare_name`.
   String get mark => bareName(name).substring(0, 1);
@@ -45,3 +51,18 @@ List<KitApp> gridApps({bool owner = false, List<KitApp> from = kitApps}) {
     });
   return owner ? v : v.take(kitAppsVisible).toList();
 }
+
+/// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until vela's ESTATE carries a colour
+/// per app (follow-up row in vela); the generated file is never edited by hand.
+const Map<String, Color> kitAppTints = {
+  'vela': Color(0xFF3FB950), // green: the web
+  'deck': Color(0xFFBC8CFF), // violet: documents
+  'tide': Color(0xFF4FB0A5), // teal: conversations
+  'float': Color(0xFFD29922), // amber: money
+  'quill': Color(0xFFD98A4F), // copper: publishing
+  'slate': Color(0xFFBBC5D1), // silver: slate's own accent
+  'hold': Color(0xFF58A6FF), // blue: hold's own accent
+  'aria': Color(0xFFE07BB0), // rose: video and courses
+  'chest': Color(0xFFD9C15C), // gold: records
+  'link': Color(0xFF6EA6D9), // sky: connections
+};

@@ -56,18 +56,16 @@ void main() {
 
   // The module view: scroll-to-top is the primary, notes is a secondary (read from the source,
   // so a later edit cannot quietly put a second green button back).
-  test('the module view builds its floating buttons only through FabStack', () {
+  test('the module view puts its small buttons in the logo button fan, not a stack of its own', () {
     final src = File('lib/ui/views/learning.dart').readAsStringSync();
-    expect(src.contains('FabStack('), isTrue);
+    // BI26120611 (Sconl, 6 Dec): notes, scroll to top, tutor and chat are the logo's four fan buttons on this view.
+    expect(src.contains('FabStack('), isFalse);
+    expect(src.contains('floatingActionButton:'), isFalse);
     expect(RegExp(r'\bCircleFab\(').hasMatch(src), isFalse, reason: 'no raw green FAB in the module view');
-    expect(RegExp(r'FloatingActionButton\(').hasMatch(src), isFalse);
-    final i = src.indexOf('FabStack(');
-    final block = src.substring(i, i + 1600);
-    // 5 Dec 2026 (Sconl): the app-wide logo button is the one primary everywhere, the module view included; its pen
-    // opens the module's note. The module's own buttons are secondaries stacked above it.
-    expect(block.contains("tooltip: 'Scroll to top'"), isTrue);
-    expect(block.contains('primary:'), isFalse, reason: 'the logo button is the primary');
-    expect(block.indexOf("tooltip: 'Scroll to top'") > block.indexOf('secondary:'), isTrue, reason: 'scroll-to-top is secondary');
+    expect(src.contains('GlobalFab.instance.setExtras(this'), isTrue);
+    expect(src.contains('GlobalFab.instance.clearExtras(this)'), isTrue);
+    expect(src.contains("tip: 'Scroll to top'"), isTrue);
+    expect(src.contains("tip: 'Ask the tutor'"), isTrue);
     expect(src.contains('NoteSpots.instance.setResolver'), isTrue, reason: 'the pen reads the paragraph in view');
   });
 

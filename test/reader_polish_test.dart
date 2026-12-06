@@ -6,6 +6,7 @@ import 'package:isconl/services/narration.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/shell.dart';
 import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/ui/widgets/global_fab.dart';
 import 'package:isconl/util/reader_prefs.dart';
 
 import 'support/test_services.dart';
@@ -116,30 +117,27 @@ void main() {
   });
 
   // 5 Dec 2026: notes moved to the pen on the app-wide logo button; the tutor is the module's own secondary FAB.
-  testWidgets('Ask the tutor is a secondary FAB, toggles ask mode and shows a selected state', (t) async {
+  testWidgets('BI26120611: tutor and scroll to top join the logo fan, and the tutor shows a selected state', (t) async {
     await pumpLesson(t);
-    final tutor = find.byTooltip('Ask the tutor');
-    expect(tutor, findsOneWidget);
-    expect(find.byTooltip('Notes'), findsNothing, reason: 'notes open from the logo button');
-    FloatingActionButton fab() => t.widget<FloatingActionButton>(find.ancestor(of: tutor, matching: find.byType(FloatingActionButton)));
-    expect(fab().backgroundColor, NavTint.fabBg);
-    expect((fab().shape as CircleBorder).side, BorderSide.none);
-    await t.tap(tutor);
+    expect(find.byType(FloatingActionButton), findsNothing, reason: 'the module view has no FAB of its own');
+    List<GlobalFabExtra> extras() => GlobalFab.instance.extras;
     await t.pump();
-    expect(fab().backgroundColor, NavTint.fabBgOn);
-    expect((fab().shape as CircleBorder).side.color, NavTint.border);
-    await t.tap(tutor);
+    expect(extras().map((e) => e.tip), ['Scroll to top', 'Ask the tutor']);
+    GlobalFabExtra tutor() => extras().firstWhere((e) => e.tip == 'Ask the tutor');
+    expect(tutor().selected, isFalse);
+    tutor().onTap();
     await t.pump();
-    expect(fab().backgroundColor, NavTint.fabBg);
+    await t.pump();
+    expect(tutor().selected, isTrue);
+    tutor().onTap();
+    await t.pump();
+    await t.pump();
+    expect(tutor().selected, isFalse);
     await settle(t);
   });
 
-  testWidgets('every secondary FAB wears the same tint as the active bottom-nav tab', (t) async {
+  testWidgets('the fan buttons share the nav tint and are solid', (t) async {
     await pumpLesson(t);
-    final notesFab = t.widget<FloatingActionButton>(find.ancestor(of: find.byTooltip('Ask the tutor'), matching: find.byType(FloatingActionButton)));
-    expect(notesFab.backgroundColor, NavTint.fabBg);
-    expect(notesFab.foregroundColor, NavTint.fg);
-    // the nav tint is the green the active sub-tab is drawn in (shell.dart reads the same three constants)
     expect(NavTint.bg, C.greenBg);
     // BI26111599: the floating buttons are solid, never see-through.
     expect(NavTint.fabBg.a, 1.0);

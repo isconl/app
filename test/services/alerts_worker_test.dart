@@ -8,7 +8,7 @@ void main() {
       final p = placeFrom(placeJson(WeatherPlace.here(-0.0917, 34.768)));
       expect(p.lat, -0.09);
       expect(p.lon, 34.77);
-      expect(p.name, 'Your location');
+      expect(p.name, 'Kisumu', reason: 'BI26120611: a fix is named after the nearest known town');
       expect(placeFrom(null).name, 'Nairobi');
       expect(placeFrom('garbage').name, 'Nairobi');
     });

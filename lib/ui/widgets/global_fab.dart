@@ -19,6 +19,18 @@ import 'note_card.dart';
 /// It steps out of the way over dialogs, sheets and menus, while the keyboard is up, and before sign-in; over the
 /// shell it sits above the bottom bar exactly where the Assistant button used to be, so the views' own small buttons
 /// ([ViewFab]) still stack on its centre line.
+/// One extra button in the logo's fan (BI26120611), stacked between the pen and the chat.
+class GlobalFabExtra {
+  const GlobalFabExtra({required this.icon, required this.tip, required this.key, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String tip;
+  final Key key;
+  final VoidCallback onTap;
+
+  /// A switch that is on (the tutor while ask mode is on).
+  final bool selected;
+}
+
 class GlobalFab extends ChangeNotifier {
   GlobalFab._();
   static final instance = GlobalFab._();
@@ -42,6 +54,25 @@ class GlobalFab extends ChangeNotifier {
   set barHeight(double v) {
     if ((_barHeight - v).abs() < 0.5) return;
     _barHeight = v;
+    _later();
+  }
+
+  /// BI26120611 (Sconl, 6 Dec): a view may add its own small buttons to the fan. The module view is the one that does:
+  /// notes, scroll to top, tutor and chat, all four in the logo's fan. [owner] is the view that set them, so a view
+  /// that leaves clears only its own.
+  List<GlobalFabExtra> _extras = const [];
+  Object? _extrasOwner;
+  List<GlobalFabExtra> get extras => _extras;
+  void setExtras(Object owner, List<GlobalFabExtra> extras) {
+    _extrasOwner = owner;
+    _extras = extras;
+    _later();
+  }
+
+  void clearExtras(Object owner) {
+    if (!identical(_extrasOwner, owner)) return;
+    _extrasOwner = null;
+    _extras = const [];
     _later();
   }
 
@@ -172,6 +203,11 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
     showNoteCard(ctx, spot: NoteSpots.instance.current());
   }
 
+  void _extra(GlobalFabExtra e) {
+    setState(() => _close());
+    e.onTap();
+  }
+
   void _chat() {
     final ctx = _navContext;
     setState(() => _close());
@@ -201,7 +237,10 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                _mini(1, Icons.forum_outlined, 'Chat with the agent', const Key('gfab-chat'), _chat),
+                // Bottom to top: the pen, any view extras (the module view: scroll to top, tutor), then the chat.
+                _mini(g.extras.length + 1, Icons.forum_outlined, 'Chat with the agent', const Key('gfab-chat'), _chat),
+                for (var i = g.extras.length - 1; i >= 0; i--)
+                  _mini(i + 1, g.extras[i].icon, g.extras[i].tip, g.extras[i].key, () => _extra(g.extras[i]), selected: g.extras[i].selected),
                 _mini(0, Icons.edit_outlined, 'Take a note', const Key('gfab-note'), _note),
                 _primary(),
               ],
@@ -213,7 +252,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
   }
 
   /// A fanned-out button: index 0 sits just above the logo, 1 above that. They rise and fade in, staggered.
-  Widget _mini(int i, IconData icon, String tip, Key key, VoidCallback on) {
+  Widget _mini(int i, IconData icon, String tip, Key key, VoidCallback on, {bool selected = false}) {
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
@@ -235,8 +274,9 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
                   label: tip,
                   child: Material(
                     key: key,
-                    color: NavTint.fabBg,
-                    shape: const CircleBorder(side: BorderSide(color: NavTint.border)),
+                    color: selected ? NavTint.fabBgOn : NavTint.fabBg,
+                    // BI26120611 (Sconl, 6 Dec): the small buttons carry no thin green outline.
+                    shape: const CircleBorder(),
                     elevation: 4,
                     child: InkWell(
                       customBorder: const CircleBorder(),

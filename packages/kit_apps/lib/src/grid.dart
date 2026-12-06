@@ -16,6 +16,9 @@ Future<bool> launchInAppBrowser(Uri url) => launchUrl(url, mode: LaunchMode.inAp
 /// Width from which the grid opens as a popover-style dialog instead of a bottom sheet.
 const double kitAppGridWide = 720;
 
+/// Tiles per row in the grid.
+const int kitAppGridColumns = 3;
+
 /// The 2x2 grid icon that opens [showAppGrid]: a 44 px target.
 class AppGridButton extends StatelessWidget {
   const AppGridButton({super.key, this.native = const {}, this.owner = false, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
@@ -89,7 +92,11 @@ class KitAppGrid extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: Text(head.toUpperCase(), style: TokenType.label)),
-            Wrap(spacing: TokenSize.gap, runSpacing: TokenSize.gap, children: [for (final a in apps) _Tile(app: a, grid: this, l: l)]),
+            // BI26120611 (Sconl, 6 Dec): three columns, each tile as wide as a third of the row.
+            LayoutBuilder(builder: (context, c) {
+              final w = ((c.maxWidth - 2 * TokenSize.gap) / kitAppGridColumns).floorToDouble();
+              return Wrap(spacing: TokenSize.gap, runSpacing: TokenSize.gap, children: [for (final a in apps) _Tile(app: a, grid: this, l: l, width: w)]);
+            }),
           ],
         );
     return SingleChildScrollView(
@@ -107,9 +114,10 @@ class KitAppGrid extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.app, required this.grid, required this.l});
+  const _Tile({required this.app, required this.grid, required this.l, this.width = 120});
 
   final KitApp app;
+  final double width;
   final KitAppGrid grid;
   final KitL10n l;
 
@@ -119,13 +127,16 @@ class _Tile extends StatelessWidget {
     final url = app.url();
     final soon = nativeBuilder == null && url == null;
     final me = grid.current == app.id;
+    final tint = app.tint;
     final body = Container(
-      width: 120,
+      key: ValueKey('kit-app-tile-${app.id}'),
+      width: width,
       padding: const EdgeInsets.all(TokenSize.gap),
       decoration: BoxDecoration(
-        color: me ? TokenColors.greenBg : TokenColors.surface,
+        // A subtle wash of the app's own colour over the surface; the current app keeps the green mark.
+        color: me ? TokenColors.greenBg : Color.alphaBlend(tint.withValues(alpha: 0.10), TokenColors.surface),
         borderRadius: BorderRadius.circular(TokenSize.rMd),
-        border: Border.all(color: me ? TokenColors.greenDim : TokenColors.border),
+        border: Border.all(color: me ? TokenColors.greenDim : tint.withValues(alpha: 0.30)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,11 +145,11 @@ class _Tile extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: TokenColors.bgRaised, borderRadius: BorderRadius.circular(TokenSize.rSm)),
-            child: ExcludeSemantics(child: Text(app.mark, style: TokenType.title)),
+            decoration: BoxDecoration(color: tint.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(TokenSize.rSm)),
+            child: ExcludeSemantics(child: Text(app.mark, style: TokenType.title.copyWith(color: tint))),
           ),
           const SizedBox(height: 6),
-          Text(app.name, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold)),
+          Text(app.name, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold), maxLines: 1, overflow: TextOverflow.ellipsis),
           Text(soon ? '${l.t('apps.soon')} · ${app.line}' : app.line, style: TokenType.tiny, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
