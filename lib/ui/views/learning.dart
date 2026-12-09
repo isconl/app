@@ -39,7 +39,6 @@ import '../widgets/study_pick_card.dart';
 import '../../services/study_extras.dart';
 import '../widgets/module_lifecycle.dart';
 import '../widgets/reader.dart';
-import '../widgets/lesson_notes_editor.dart';
 import '../widgets/module_notes_section.dart';
 export '../widgets/lesson_notes_editor.dart' show LessonNotes;
 import '../widgets/standard_tag.dart';
