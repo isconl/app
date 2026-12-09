@@ -1,0 +1,16 @@
+name: kit_tokens
+description: "Design tokens and the dark theme for the shared Flutter kit, generated from the one token source (tokens/tokens.json). Colours, fonts, weights, sizes and type styles, plus a ThemeData built from them."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
