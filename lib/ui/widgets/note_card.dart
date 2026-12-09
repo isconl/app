@@ -158,6 +158,7 @@ class _NoteCardState extends State<NoteCard> {
       final asked = _entries.where((e) => e.id == widget.entryId).toList();
       if (asked.isNotEmpty) {
         final e = asked.first;
+        _pinnedId = e.id;
         _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
       }
       final mine = _entriesHere();
@@ -183,8 +184,25 @@ class _NoteCardState extends State<NoteCard> {
 
   bool _sameWhere(NoteEntry e) => _spot.isModule ? e.anchor == _spot.anchor : e.where == _spot.place;
 
-  /// The pages of the place the card is on; a note written before anchors is shown everywhere.
-  List<NoteEntry> _entriesHere() => _entries.where((e) => _sameWhere(e) || e.id == 'legacy').toList();
+  /// An entry opened on purpose (from All notes or by id); it shows even when it is from another day.
+  String? _pinnedId;
+
+  bool _writtenToday(NoteEntry e) {
+    final t = e.created?.toLocal();
+    if (t == null) return false;
+    final n = _now().toLocal();
+    return t.year == n.year && t.month == n.month && t.day == n.day;
+  }
+
+  /// The pages of the place the card is on. In a module, every page on that paragraph (a note written before anchors
+  /// shows everywhere). Anywhere else in the app, only today's pages (BI26120902, Sconl 9 Dec 2026: "every day, notes to
+  /// refresh ... once synced or distilled, they should be moved to all notes, not to be met in a new note taking
+  /// instance"): earlier days stay in All notes, one tap away.
+  List<NoteEntry> _entriesHere() => _entries.where((e) {
+        if (e.id == _pinnedId) return true;
+        if (_spot.isModule) return _sameWhere(e) || e.id == 'legacy';
+        return _sameWhere(e) && _writtenToday(e);
+      }).toList();
 
   /// Puts what is in the field into the page being edited, starting one if there is none yet.
   void _applyField() {
@@ -311,6 +329,7 @@ class _NoteCardState extends State<NoteCard> {
   void _goTo(NoteEntry e) {
     _applyField();
     setState(() {
+      _pinnedId = e.id;
       _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
       _currentId = e.id;
       _pageKey++;

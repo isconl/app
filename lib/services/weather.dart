@@ -155,7 +155,7 @@ class WeatherService extends ChangeNotifier {
       final find = skipLocate ? null : locate;
       if (find != null) {
         try {
-          final here = await find().timeout(const Duration(seconds: 10));
+          final here = await find().timeout(const Duration(seconds: 20));
           if (here != null) place = here;
         } catch (_) {
           // No fix in time: the last place stands.

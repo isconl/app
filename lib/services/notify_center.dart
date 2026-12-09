@@ -110,14 +110,18 @@ class NotifyCenter {
         locationNote = 'Location permission refused: weather is for Nairobi.';
         return WeatherPlace.nairobi;
       }
+      // BI26120902 (Sconl, 9 Dec 2026: "weather information is still showing me Nairobi"): a low-power request often
+      // gets no fix at all on Android unless another app has asked recently, so the forecast fell back to Nairobi.
+      // Now the last known position is used at once, and a balanced (wifi and cell) fix replaces it when it comes.
       Position? pos;
       try {
         pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 8)),
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15)),
         );
       } catch (_) {
-        pos = await Geolocator.getLastKnownPosition();
+        pos = null;
       }
+      pos ??= await Geolocator.getLastKnownPosition();
       if (pos == null) {
         locationNote = 'No location fix yet: showing the last place.';
         return null;
@@ -137,7 +141,7 @@ class NotifyCenter {
     final perm = await Geolocator.checkPermission();
     if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return;
     yield* Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, distanceFilter: 3000),
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, distanceFilter: 3000),
     ).map((p) => WeatherPlace.here(p.latitude, p.longitude));
   }
 
