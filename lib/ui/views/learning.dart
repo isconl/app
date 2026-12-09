@@ -40,6 +40,7 @@ import '../../services/study_extras.dart';
 import '../widgets/module_lifecycle.dart';
 import '../widgets/reader.dart';
 import '../widgets/lesson_notes_editor.dart';
+import '../widgets/module_notes_section.dart';
 export '../widgets/lesson_notes_editor.dart' show LessonNotes;
 import '../widgets/standard_tag.dart';
 import '../../services/course_standard.dart';
@@ -1519,7 +1520,9 @@ class LessonRow extends StatelessWidget {
     final title = safeModuleTitle(stripEmoji(rawTitle), file);
 
     final pos = lesson['position'] ?? lesson['SEQ'] ?? lesson['seq'] ?? lesson['order'];
-    final numVal = pos != null ? fmt.i(pos) : index + 1;
+    // BI26120903 (Sconl, 9 Dec 2026): the number shown is the module's own number, the one its text, Before This and
+    // Next Module use (`..._module_07_...` is module 07), not its place in the list plus one.
+    final numVal = moduleNumberOf(file) ?? (pos != null ? fmt.i(pos) : index + 1);
     final numStr = numVal.toString().padLeft(2, '0');
     final subtitle = moduleSubtitle(lesson);
     final m = lib?.manifestEntry(courseId, file);
@@ -2414,7 +2417,8 @@ class _LessonScreenState extends State<LessonScreen> {
                     // BI26101207: a Trajectory module's forecast block, read from the served payload.
                     if (Trajectory.tryParse(lessonMap['trajectory'], sconlOnly: lessonMap['sconlOnly'] ?? lessonMap['sconl_only']) case final traj?)
                       TrajectorySection(course: widget.course, file: widget.file, trajectory: traj),
-                    _LessonNotes(course: widget.course, file: widget.file, title: widget.title),
+                    // BI26120903: the module ends on the notes taken in it, not an invitation to write.
+                    ModuleNotesSection(course: widget.course, file: widget.file, title: widget.title),
                     // BI26092613: "Mark as done" button at the end of the module,
                     // full width, in the track colour. Shows "Done · undo" for 5 seconds.
                     Padding(
@@ -2655,4 +2659,9 @@ class _LessonNavButton extends StatelessWidget {
   }
 }
 
-typedef _LessonNotes = LessonNotes;
+
+/// The module's own number from its file name (`20261206_..._module_07_hand_over_v5_0_0.md` is 7), or null.
+int? moduleNumberOf(String file) {
+  final m = RegExp(r'(?:^|_)module_(\d{1,3})(?:_|\.|$)').firstMatch(file);
+  return m == null ? null : int.tryParse(m.group(1)!);
+}
