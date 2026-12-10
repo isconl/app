@@ -7,6 +7,7 @@ import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'buffer.dart';
+import 'chat_proposals.dart';
 import 'circle.dart';
 
 /// Social (5 Dec 2026, Sconl: "have the social view designed well and fully built, and fleshed out, and functional,
@@ -47,6 +48,33 @@ class _SocialViewState extends State<SocialView> {
 
   static DateTime? _when(Object? v) => DateTime.tryParse(fmt.s(v));
 
+  /// BI26121008: only 26 of 876 people had a circle and none a cadence, so nobody was ever "due" and the tiles read 0.
+  /// A person with no CADENCE_DAYS now takes a rhythm from their group (family weekly, close and work fortnightly,
+  /// candidates monthly), and is due when their last touch is older than that. The server's own dueIn still wins.
+  static int? defaultCadence(Map<String, dynamic> p) {
+    final c = fmt.i(p['CADENCE_DAYS'], 0);
+    if (c > 0) return c;
+    final g = '${fmt.s(p['GROUP'])} ${fmt.s(p['CIRCLE'])}'.toLowerCase();
+    if (g.contains('family')) return 7;
+    if (g.contains('personal') || g.contains('friend') || g.contains('inner')) return 14;
+    if (g.contains('wabba') || g.contains('viva') || g.contains('business') || g.contains('work')) return 14;
+    if (g.contains('candidate')) return 30;
+    return null;
+  }
+
+  static int? dueInOf(Map<String, dynamic> p, DateTime now) {
+    if (p['dueIn'] != null) return fmt.i(p['dueIn']);
+    final cad = defaultCadence(p);
+    final last = _when(p['lastTouch']);
+    if (cad == null || last == null) return null;
+    return cad - now.difference(last).inDays;
+  }
+
+  static bool isSorted(Map<String, dynamic> p) {
+    final c = fmt.s(p['CIRCLE']).trim(), g = fmt.s(p['GROUP']).trim();
+    return (c.isNotEmpty && c != '-') || (g.isNotEmpty && g != '-');
+  }
+
   static IconData channelIcon(String c) => switch (c.toLowerCase()) {
         'whatsapp' || 'wa' => Icons.chat_rounded,
         'linkedin' => Icons.work_outline_rounded,
@@ -65,9 +93,15 @@ class _SocialViewState extends State<SocialView> {
         builder: (context, data) {
           final people = fmt.lm(fmt.m(data)['people']);
           final now = DateTime.now();
+          for (final p in people) {
+            p['dueIn'] = dueInOf(p, now);
+          }
           final due = people.where((p) => p['dueIn'] != null && fmt.i(p['dueIn'], 9999) <= 0).toList()
             ..sort((a, b) => fmt.i(a['dueIn']).compareTo(fmt.i(b['dueIn'])));
           final soon = people.where((p) => fmt.i(p['dueIn'], 9999) > 0 && fmt.i(p['dueIn'], 9999) <= 7).length;
+          final sorted = people.where(isSorted).length;
+          final names = {for (final p in people) fmt.s(p['ID']): fmt.s(p['NAME'])};
+          void openReview() => _open('From your chats', ChatProposalsView(names: names));
           final touched = people.where((p) {
             final t = _when(p['lastTouch']);
             return t != null && now.difference(t).inDays < 7;
@@ -95,7 +129,7 @@ class _SocialViewState extends State<SocialView> {
                     label: 'People',
                     value: people.length.toDouble(),
                     icon: Icons.diversity_3_rounded,
-                    sub: '${rings.length} circles',
+                    sub: '$sorted sorted · ${people.length - sorted} to sort',
                     onTap: () => _open('Circle', const SingleChildScrollView(padding: EdgeInsets.all(14), child: CircleView())),
                   ),
                   second: DashStat(label: 'due a word', value: due.length.toDouble(), icon: Icons.notifications_active_outlined, color: C.amber),
@@ -103,11 +137,12 @@ class _SocialViewState extends State<SocialView> {
                 side: [
                   DashStat(label: 'Talked to this week', value: touched.length.toDouble(), icon: Icons.forum_rounded, color: C.cyan),
                   DashStat(
-                    label: 'Chat imports waiting',
+                    label: 'From your chats, to review',
                     value: (_proposals ?? 0).toDouble(),
                     icon: Icons.move_to_inbox_rounded,
                     color: C.violet,
-                    sub: _proposals == null ? 'not read yet' : null,
+                    sub: _proposals == null ? 'could not load' : 'asks, commitments, facts',
+                    onTap: openReview,
                   ),
                 ],
                 tri: [
@@ -117,9 +152,25 @@ class _SocialViewState extends State<SocialView> {
                 ],
               ),
               const SizedBox(height: 6),
+              if ((_proposals ?? 0) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Panel(
+                    child: Row(children: [
+                      const Icon(Icons.move_to_inbox_rounded, color: C.violet),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('$_proposals things from your chats are waiting: asks, commitments and facts about people.', style: T.body2)),
+                      FilledButton.tonal(onPressed: openReview, child: const Text('Review')),
+                    ]),
+                  ),
+                ),
               SectionLabel('Reach out · ${due.length}'),
               if (due.isEmpty)
-                const Panel(child: Text('No one is overdue. Everyone has heard from you inside their rhythm.'))
+                Panel(
+                  child: Text(sorted < 30
+                      ? 'Only $sorted of ${people.length} people are in a circle, so few have a rhythm yet. Sort people into family, friends or work in Circle and their reminders start.'
+                      : 'No one is overdue. Everyone has heard from you inside their rhythm.'),
+                )
               else
                 for (final p in due.take(8)) _personRow(p, overdue: true),
               SectionLabel('Lately · ${touched.length}'),
@@ -127,6 +178,21 @@ class _SocialViewState extends State<SocialView> {
                 const Panel(child: Text('No touches logged in the last seven days.'))
               else
                 for (final p in touched.take(8)) _personRow(p),
+              if (people.length > sorted)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Panel(
+                    child: Row(children: [
+                      const Icon(Icons.sort_rounded, color: C.amber),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('${people.length - sorted} people are not in any circle yet.', style: T.body2)),
+                      TextButton(
+                        onPressed: () => _open('Circle', const SingleChildScrollView(padding: EdgeInsets.all(14), child: CircleView())),
+                        child: const Text('Sort'),
+                      ),
+                    ]),
+                  ),
+                ),
               if (rings.isNotEmpty) ...[
                 const SectionLabel('Circles'),
                 Panel(
