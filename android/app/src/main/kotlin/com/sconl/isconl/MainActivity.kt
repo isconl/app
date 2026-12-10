@@ -295,7 +295,9 @@ class MainActivity : AudioServiceFragmentActivity() {
         val args = arrayOf(since.toString(), "MPESA", "M-PESA")
         contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI, cols, where, args,
-            "${Telephony.Sms.DATE} DESC LIMIT $limit"
+            // BI26121002: oldest first, so a batch capped at [limit] leaves the rest for the next run instead of jumping
+            // the high-water mark past them (DESC skipped every message older than the newest 400).
+            "${Telephony.Sms.DATE} ASC LIMIT $limit"
         )?.use { c ->
             val iId = c.getColumnIndex(Telephony.Sms._ID)
             val iAddr = c.getColumnIndex(Telephony.Sms.ADDRESS)

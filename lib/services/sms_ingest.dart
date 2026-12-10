@@ -132,16 +132,42 @@ class SmsIngest extends ChangeNotifier {
         if (unparsedSamples.length < 20) unparsedSamples.add(u.body);
       }
 
-      if (h.events.isNotEmpty) {
-        final out = await _apiProvider().postJson('/api/ingest/sms', {
-          'events': h.events.map((e) => e.toJson()).toList(),
-          'scanned': h.scanned,
-          'unparsed': h.unparsed.length,
+      // BI26121002 (Sconl, 10 Dec 2026: "fix the SMS import, it keeps failing to actually import"): the batch used to
+      // go to /api/ingest/sms, which hub has answered 501 since the legacy monolith was retired (15 Aug 2026), so every
+      // run failed and the mark never moved. Each movement now goes through the live ledger write (/api/finance/tx,
+      // pulse's finance.transactions.add), one row per transaction code, after checking the ledger for that code (the
+      // NOTE carries `mpesa:<code>`), so a re-read, a retry or the second phone never adds a second row.
+      for (final e in h.events) {
+        final type = e.isOutflow ? 'expense' : (e.isInflow ? 'income' : null);
+        if (type == null || e.amount <= 0) continue; // a balance enquiry moves no money
+        final code = e.code;
+        if (code != null && code.isNotEmpty) {
+          final found = fmt.m(await _apiProvider().getJson(
+              '/api/finance/transactions?q=${Uri.encodeQueryComponent('mpesa:$code')}&limit=1',
+              cold: true,
+              stored: false));
+          if (fmt.lm(found['items']).isNotEmpty) {
+            skippedDuplicate++;
+            continue;
+          }
+        }
+        final who = e.counterparty ?? '';
+        await _apiProvider().postJson('/api/finance/tx', {
+          'type': type,
+          'amount': e.amount,
+          if (e.at != null) 'date': e.at!.toIso8601String().substring(0, 10),
+          'currency': 'KES',
+          'description': who.isNotEmpty ? 'M-Pesa ${e.kind.name}: $who' : 'M-Pesa ${e.kind.name}',
+          if (who.isNotEmpty) 'vendor': who,
+          'tags': ['mpesa', 'sms'],
+          'note': [
+            if (code != null && code.isNotEmpty) 'mpesa:$code',
+            if (e.cost != null && e.cost! > 0) 'fee ${e.cost}',
+            if (e.balance != null) 'balance ${e.balance}',
+          ].join(' '),
         });
-        final m = fmt.m(out);
-        accepted = fmt.i(m['imported']);
-        skippedDuplicate += fmt.i(m['duplicates']);
-        imported += accepted;
+        accepted++;
+        imported++;
       }
 
       // The mark moves ONLY after the agent has taken the batch. A crash before
@@ -157,7 +183,7 @@ class SmsIngest extends ChangeNotifier {
     } on OfflineException {
       lastError = 'Offline - the messages are still on the phone and will import next time.';
     } on ApiException catch (e) {
-      lastError = 'The agent refused the import: ${e.message}';
+      lastError = 'The ledger refused the import: ${e.message}. Nothing was skipped; the next run tries again.';
     } catch (e) {
       lastError = 'Could not read messages ($e).';
     } finally {

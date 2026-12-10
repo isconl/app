@@ -105,10 +105,27 @@ class NotifyCenter {
         return null;
       }
       var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        locationNote = 'Location permission refused: weather is for Nairobi.';
+      if (perm == LocationPermission.denied) {
+        // BI26121002: at launch the notification, SMS and note-location requests can overlap, and Android refuses a
+        // second request while one is showing (PermissionRequestInProgressException). That used to read as "could not
+        // be read" and leave the forecast on Nairobi; now it waits for the other sheet and asks once more.
+        for (var i = 0; i < 3 && perm == LocationPermission.denied; i++) {
+          try {
+            perm = await Geolocator.requestPermission();
+            break;
+          } catch (_) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+            perm = await Geolocator.checkPermission();
+          }
+        }
+      }
+      if (perm == LocationPermission.deniedForever) {
+        locationNote = 'Location permission refused for good: allow it in Android settings, Apps, iSconl, Location.';
         return WeatherPlace.nairobi;
+      }
+      if (perm == LocationPermission.denied) {
+        locationNote = 'Location not allowed yet: tap the weather to ask again.';
+        return null;
       }
       // BI26120902 (Sconl, 9 Dec 2026: "weather information is still showing me Nairobi"): a low-power request often
       // gets no fix at all on Android unless another app has asked recently, so the forecast fell back to Nairobi.

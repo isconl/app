@@ -22,7 +22,7 @@ import '../widgets/sub_tabs.dart';
 import '../../util/tab_memory.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../services/cycle_word.dart';
-import '../../services/notify_center.dart' show DbWeatherCache;
+import '../../services/notify_center.dart' show DbWeatherCache, NotifyCenter;
 import '../../services/weather.dart';
 import 'planning.dart' show PlanningView;
 import 'learning_export_stub.dart'
@@ -651,11 +651,23 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   '${d.max.round()}° / ${d.min.round()}°',
                   if (d.rainChance > 0) '${d.rainChance}% rain',
                   if (now != null) 'feels ${now.feels.round()}°',
-                  w.place.name,
+                  w.located ? w.place.name : '${w.place.name} (not your location)',
                   if (age != null) age < 1 ? 'just updated' : 'updated $age min ago',
                 ].join(' · '),
                 style: T.tiny.copyWith(color: C.text3),
               ),
+              if (!w.located)
+                GestureDetector(
+                  key: const Key('weather-locate'),
+                  onTap: () async {
+                    await NotifyCenter.instance.askLocation();
+                    if (mounted) setState(() {});
+                  },
+                  child: Text(
+                    NotifyCenter.instance.locationNote ?? 'Tap to use where you are.',
+                    style: T.tiny.copyWith(color: C.green),
+                  ),
+                ),
             ]),
           ),
         ]),

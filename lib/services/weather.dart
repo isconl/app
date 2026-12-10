@@ -106,6 +106,11 @@ class WeatherService extends ChangeNotifier {
     return 6371 * math.sqrt(x * x + y * y);
   }
 
+  /// BI26121002 (Sconl, 10 Dec 2026: "focus on fixing the weather location"): true once the forecast is for a real
+  /// fix of the phone. Until then every resume tries again at once, rather than waiting out the 5-minute gate, and the
+  /// calendar says plainly that the place is a fallback.
+  bool located = false;
+
   WeatherNow? now;
   final Map<String, WeatherDay> days = {};
   final List<WeatherHour> hours = [];
@@ -133,7 +138,7 @@ class WeatherService extends ChangeNotifier {
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     rewatch();
     _life = AppLifecycleListener(onResume: () {
-      if (fetchedAt == null || _clock().difference(fetchedAt!) > const Duration(minutes: 5)) refresh();
+      if (!located || fetchedAt == null || _clock().difference(fetchedAt!) > const Duration(minutes: 5)) refresh();
     });
   }
 
@@ -156,7 +161,13 @@ class WeatherService extends ChangeNotifier {
       if (find != null) {
         try {
           final here = await find().timeout(const Duration(seconds: 20));
-          if (here != null) place = here;
+          if (here != null) {
+            place = here;
+            located = !identical(here, WeatherPlace.nairobi);
+            // The position stream is subscribed at start, often before the permission was granted, and then never
+            // again: subscribe now that a fix works, so moving town updates the forecast.
+            if (located && _watching == null) rewatch();
+          }
         } catch (_) {
           // No fix in time: the last place stands.
         }
