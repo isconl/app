@@ -1,0 +1,127 @@
+/// BI26112941 (Sconl, 29 Nov 2026, iSpark note): the yellow "waiting to sync" strip took space at the top of every
+/// view. It now lives on the app bar's cloud as a yellow count, and a tap opens this sheet: where sync stands, when the
+/// server last answered, and every change waiting, grouped by the space it came from, with a Sync now button.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../app_scope.dart';
+import '../../theme.dart';
+import '../../util/fmt.dart' as fmt;
+
+/// Changes waiting or refused, grouped by the view that made them. Pure, so it is tested.
+Map<String, List<Map<String, dynamic>>> groupWaiting(List<Map<String, dynamic>> history) {
+  final out = <String, List<Map<String, dynamic>>>{};
+  for (final r in history) {
+    final st = fmt.s(r['status']);
+    if (st != 'pending' && st != 'failed') continue;
+    final view = fmt.s(r['view']).isEmpty ? 'other' : fmt.s(r['view']);
+    out.putIfAbsent(view, () => []).add(r);
+  }
+  return out;
+}
+
+Future<void> showSyncSheet(BuildContext context) {
+  final services = AppScope.of(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: C.bgRaised,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.55,
+      minChildSize: 0.3,
+      maxChildSize: 0.9,
+      builder: (ctx, scroll) => ListenableBuilder(
+        listenable: Listenable.merge([services.sync, services.outbox]),
+        builder: (ctx, _) {
+          final sync = services.sync;
+          final pending = services.outbox.pending;
+          final (icon, color, headline) = !sync.online
+              ? (Icons.cloud_off_rounded, C.text3, 'Offline')
+              : sync.serverUnreachable
+                  ? (Icons.cloud_queue_rounded, C.amber, 'Server unreachable')
+                  : pending > 0
+                      ? (Icons.cloud_upload_rounded, C.amber, '$pending waiting to sync')
+                      : (Icons.cloud_done_rounded, C.green, 'All synced');
+          final at = sync.servedFromCacheAt;
+          return ListView(
+            key: const Key('sync-sheet'),
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+            children: [
+              Row(children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(icon, color: color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(headline, style: T.title.copyWith(color: color == C.text3 ? C.text : color)),
+                    Text(
+                      !sync.online
+                          ? 'Reading your local copy. Every change is kept and goes out when a network is back.'
+                          : sync.serverUnreachable
+                              ? 'Showing what is on this phone${at == null ? '' : ', last updated ${fmt.ago(at.toIso8601String())}'}.'
+                              : sync.statusLine,
+                      style: T.small.copyWith(color: C.text3),
+                    ),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: const Key('sync-now'),
+                onPressed: sync.online ? () => sync.fullSync() : null,
+                icon: const Icon(Icons.sync_rounded, size: 18),
+                label: const Text('Sync now'),
+              ),
+              const SizedBox(height: 18),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: services.outbox.history(),
+                builder: (ctx, snap) {
+                  final groups = groupWaiting(snap.data ?? const []);
+                  if (snap.connectionState != ConnectionState.done) return const SizedBox(height: 40);
+                  if (groups.isEmpty) return Text('Nothing is waiting.', style: T.small.copyWith(color: C.text3));
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final e in groups.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 6),
+                        child: Text('${e.key.toUpperCase()} · ${e.value.length}',
+                            style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
+                      ),
+                      for (final r in e.value)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.border)),
+                          child: Row(children: [
+                            Icon(fmt.s(r['status']) == 'failed' ? Icons.error_outline_rounded : Icons.schedule_rounded,
+                                size: 16, color: fmt.s(r['status']) == 'failed' ? C.red : C.amber),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(fmt.s(r['label']), style: T.body2),
+                                if (fmt.s(r['status']) == 'failed' && fmt.s(r['error']).isNotEmpty)
+                                  Text(fmt.s(r['error']), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.red)),
+                              ]),
+                            ),
+                            Text(fmt.ago(DateTime.fromMillisecondsSinceEpoch(fmt.i(r['created_at'])).toIso8601String()), style: T.monoSmall),
+                          ]),
+                        ),
+                    ],
+                  ]);
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
