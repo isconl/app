@@ -65,16 +65,24 @@ void main() {
   });
 
   testWidgets('a module ends on its own notes, with paragraph and quote', (t) async {
-    final repo = _FakeNotes('<!-- note id=a1 anchor=2 created=2026-12-09T10:06:00Z quote="Friendly Warning" -->\nwrite the script\n\n'
+    final repo = _FakeNotes('<!-- note id=a1 anchor=2 created=2026-12-09T10:06:00Z quote="Friendly Warning" distilled=acted -->\nwrite the script\n\n'
         '<!-- note id=a2 created=2026-12-09T10:10:00Z -->\nabout the whole module');
     await t.pumpWidget(_host(SingleChildScrollView(
         child: ModuleNotesSection(course: 'sconl-real-talk', file: 'x_module_07_hand_over_v5_0_0.md', repository: repo))));
     await t.pumpAndSettle();
     expect(find.text('YOUR NOTES ON THIS MODULE · 2'), findsOneWidget);
     expect(find.text('write the script'), findsOneWidget);
-    expect(find.text('"Friendly Warning"'), findsOneWidget);
     expect(find.textContaining('Paragraph 03'), findsOneWidget);
     expect(find.textContaining('Whole module'), findsOneWidget);
+    // BI26121001: a distilled/pending chip on each note, and every note collapsed to one line until opened.
+    expect(find.text('Distilled · acted'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('"Friendly Warning"'), findsNothing);
+    expect(t.widget<Text>(find.byKey(const Key('module-note-text-a1'))).maxLines, 1);
+    await t.tap(find.byKey(const Key('module-note-toggle-a1')));
+    await t.pumpAndSettle();
+    expect(find.text('"Friendly Warning"'), findsOneWidget);
+    expect(t.widget<Text>(find.byKey(const Key('module-note-text-a1'))).maxLines, isNull);
   });
 
   testWidgets('a module with no notes says so', (t) async {

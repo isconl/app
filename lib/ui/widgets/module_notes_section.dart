@@ -36,6 +36,10 @@ class ModuleNotesSection extends StatefulWidget {
 class _ModuleNotesSectionState extends State<ModuleNotesSection> {
   List<NoteEntry> _entries = const [];
   bool _loaded = false;
+
+  /// BI26121001 (Sconl, 10 Dec): "the actual messages collapsible so that we save on real estate". Every note starts
+  /// as one line; the chevron opens it in place, a tap on the card still opens the note card.
+  final Set<String> _open = {};
   LessonNotesRepository? _repo;
 
   @override
@@ -119,6 +123,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
       if (e.anchor != null) 'Paragraph ${(e.anchor! + 1).toString().padLeft(2, '0')}' else 'Whole module',
       if (e.edited != null) 'edited',
     ].join(' · ');
+    final open = _open.contains(e.id);
     return Padding(
       key: Key('module-note-${e.id}'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -129,10 +134,10 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
           borderRadius: BorderRadius.circular(Sz.rMd),
           onTap: () => _open(entry: e),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Sz.rMd),
-              border: const Border(left: BorderSide(color: C.greenDim, width: 3)),
+              border: Border(left: BorderSide(color: e.isDistilled || e.id == 'legacy' ? C.greenDim : C.amber, width: 3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,10 +145,20 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
                 Row(children: [
                   const Icon(Icons.sticky_note_2_outlined, size: 14, color: C.text3),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(meta, style: T.tiny.copyWith(color: C.text3))),
-                  const Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
+                  Expanded(child: Text(meta, style: T.tiny.copyWith(color: C.text3), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  // An old plain-text note has no marker to stamp, so it carries no chip rather than a wrong one.
+                  if (e.id != 'legacy') _DistilledChip(status: e.distilled, key: Key('module-note-status-${e.id}')),
+                  InkWell(
+                    key: Key('module-note-toggle-${e.id}'),
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => open ? _open.remove(e.id) : _open.add(e.id)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: C.text3),
+                    ),
+                  ),
                 ]),
-                if (e.quote.isNotEmpty) ...[
+                if (open && e.quote.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
                     '"${e.quote}"',
@@ -152,9 +167,12 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
                     style: T.small.copyWith(color: C.text2, fontStyle: FontStyle.italic, height: 1.5),
                   ),
                 ],
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
-                  _plain(e.text),
+                  open ? _plain(e.text) : _plain(e.text).replaceAll(RegExp(r'\s*\n\s*'), ' '),
+                  key: Key('module-note-text-${e.id}'),
+                  maxLines: open ? null : 1,
+                  overflow: open ? TextOverflow.visible : TextOverflow.ellipsis,
                   style: T.body2.copyWith(color: C.text, height: 1.6),
                 ),
               ],
@@ -171,4 +189,31 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
       .replaceAll(RegExp(r'\*\*|__|==|~~'), '')
       .replaceAll(RegExp(r'^\s*[-*]\s+', multiLine: true), '• ')
       .trim();
+}
+
+/// Whether a session has distilled the note yet: "Distilled · acted" in green once the notes ledger has it, "Pending"
+/// in amber until then (BI26121001).
+class _DistilledChip extends StatelessWidget {
+  const _DistilledChip({super.key, required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = status.isNotEmpty;
+    final color = done ? C.green : C.amber;
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(done ? Icons.check_circle_rounded : Icons.schedule_rounded, size: 11, color: color),
+        const SizedBox(width: 4),
+        Text(done ? 'Distilled · $status' : 'Pending', style: T.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
 }

@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = ''});
   final String id;
   final String text;
   final int? anchor;
@@ -29,8 +29,14 @@ class NoteEntry {
   /// where he is active. Null when location is off or no fix came.
   final double? lat, lon;
 
+  /// BI26121001 (Sconl, 10 Dec): whether a session has distilled this note, and how. The notes tooling stamps
+  /// `distilled=<status>` (acted, filed, read or dropped, from the notes ledger) on the note's marker; only the status
+  /// travels, never the outcome text. Empty means not yet distilled.
+  final String distilled;
+  bool get isDistilled => distilled.isNotEmpty;
+
   NoteEntry copyWith({String? text, DateTime? edited}) => NoteEntry(
-      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon);
+      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -66,6 +72,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       where: attrs['where'] ?? '',
       lat: double.tryParse(attrs['lat'] ?? ''),
       lon: double.tryParse(attrs['lon'] ?? ''),
+      distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
     ));
   }
   return out;
@@ -87,6 +94,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.quote.isNotEmpty) b.write(' quote="${_esc(e.quote)}"');
     if (e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
     if (e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
+    if (e.distilled.isNotEmpty) b.write(' distilled=${e.distilled}');
     b.write(' -->\n');
     b.write(e.text.trim());
   }

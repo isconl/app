@@ -54,10 +54,10 @@ void main() {
     testWidgets('sections are numbered from 0 as k.0 with their two-word label, and no canonical id shows', (t) async {
       await _pump(t, _v4);
       final eyebrows = t.widgetList<Text>(find.byKey(const Key('movement-eyebrow'))).map((x) => x.data).toList();
-      // BI26101106: the two-word label is gone from headings; only the computed number stays.
+      // BI26101106: the computed number stays as the eyebrow. BI26121001: the heading carries its two-word label.
       expect(eyebrows, ['0.0', '1.0', '2.0']);
       expect(find.text('Setting Out'), findsNothing);
-      expect(find.textContaining('Where This Module Begins', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Setting Out: Where This Module Begins', findRichText: true), findsOneWidget);
       final text = _allText(t);
       for (final id in ['orient', 'grasp', 'apply', '{', '}']) {
         expect(text.contains(id), isFalse, reason: 'the canonical id or its braces showed: $id');

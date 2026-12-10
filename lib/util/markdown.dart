@@ -170,9 +170,11 @@ class Markdown extends StatelessWidget {
         // open with a gap.
         final top = _reading ? (first ? 0.0 : (block.level <= 2 ? 30.0 : 22.0)) : 12.0;
         final bottom = _reading ? (block.level <= 2 ? 10.0 : 7.0) : 4.0;
+        // BI26121001 (Sconl, 10 Dec): "I want the whole two part title to be visible for all sections", so a 4.x
+        // movement heading reads "Expert Eye: Selling For Founders", as the notes list already shows it.
         final headingText = Text.rich(
           _inline(
-            block.text,
+            block.uiLabel.isEmpty ? block.text : '${block.uiLabel}: ${block.text}',
             style.copyWith(
               fontSize: size,
               height: _reading ? 1.28 : null,
@@ -181,8 +183,7 @@ class Markdown extends StatelessWidget {
             ),
           ),
         );
-        // BI26101106: a heading shows the authored text only. The two-word label is gone; the
-        // computed number stays as a small muted mark.
+        // BI26101106: the computed number stays as a small muted mark above the heading.
         final eyebrow = block.number;
         return Padding(
           padding: EdgeInsets.only(top: top, bottom: bottom),

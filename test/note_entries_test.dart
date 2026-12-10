@@ -57,4 +57,15 @@ void main() {
   test('quoteOf takes the first words without tags or markdown', () {
     expect(quoteOf('**{concept} Fixed Base:** the base phrase has three parts, and each one'), 'Fixed Base: the base phrase has');
   });
+
+  test('the distilled status stamped by the notes tooling survives a round trip and an edit (BI26121001)', () {
+    const text = '<!-- note id=a created=2026-12-10T04:14:00Z distilled=filed -->\nkeep me\n\n<!-- note id=b -->\nnot yet';
+    final es = parseNoteEntries(text);
+    expect(es.map((e) => e.distilled), ['filed', '']);
+    expect(es.first.isDistilled, isTrue);
+    final again = parseNoteEntries(serializeNoteEntries([es.first.copyWith(text: 'kept, edited'), es.last]));
+    expect(again.first.distilled, 'filed');
+    expect(again.last.isDistilled, isFalse);
+    expect(parseNoteEntries('<!-- note id=x distilled="<b>" -->\nx').first.distilled, '');
+  });
 }
