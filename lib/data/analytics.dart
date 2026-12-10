@@ -283,6 +283,9 @@ class Analytics extends ChangeNotifier {
 
   final Map<String, AnalyticsDay?> _remoteCache = {};
 
+  /// BI26121003: the other devices' timers for [date], summed, as last pulled (empty before the first pull).
+  Future<Map<String, int>> remoteSeconds(DateTime date) async => (await _readRemote(date))?.seconds ?? const {};
+
   /// Writes what is pending into its day.
   Future<void> flush() async {
     final store = _store;

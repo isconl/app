@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 import '../app_scope.dart' show AppServices;
+import '../data/analytics.dart' show Analytics;
 import '../data/db.dart';
 import '../services/narration.dart' show NarrationState;
 
@@ -132,7 +133,7 @@ class MemoryActivityStore implements ActivityStore {
 
 /// Records sessions. One per app; the reader and the narration player call it.
 class LearningActivity extends ChangeNotifier {
-  LearningActivity(this.store, {DateTime Function()? clock, bool lifecycle = true}) : _clock = clock ?? DateTime.now {
+  LearningActivity(this.store, {DateTime Function()? clock, bool lifecycle = true, this.analytics}) : _clock = clock ?? DateTime.now {
     if (lifecycle) {
       _life = AppLifecycleListener(onPause: pause, onHide: pause, onInactive: pause, onResume: resume, onShow: resume);
     }
@@ -141,13 +142,20 @@ class LearningActivity extends ChangeNotifier {
   final ActivityStore store;
   final DateTime Function() _clock;
 
+  /// BI26121003 (Sconl, 10 Dec 2026: "I have two phones both with the isconl app installed"): reading time also goes
+  /// into the analytics day record, one timer per module (`st:<course>/<module>`), which already syncs through hub to
+  /// every device with a max merge (BI26112933). [sessionsSince] reads the other phones' timers back as sessions, so
+  /// both phones show the same activity. Null in tests that do not exercise it.
+  final Analytics? analytics;
+  final Expando<int> _reportedMs = Expando<int>('reportedMs');
+
   static final Expando<LearningActivity> _byApp = Expando<LearningActivity>('LearningActivity');
 
   /// The one recorder for this app, on the phone's database.
   static LearningActivity of(AppServices services) {
     final existing = _byApp[services];
     if (existing != null) return existing;
-    final a = LearningActivity(DbActivityStore(services.db));
+    final a = LearningActivity(DbActivityStore(services.db), analytics: Analytics.instance);
     // Narration playing counts as engaged time, eyes on the page or not.
     final n = services.narrator;
     n.addListener(() => a.setListening(n.state == NarrationState.playing));
@@ -259,6 +267,7 @@ class LearningActivity extends ChangeNotifier {
       } else {
         await store.update(s.id!, s.toRow());
       }
+      _report(s);
       version++;
       notifyListeners();
     } catch (_) {
@@ -278,9 +287,47 @@ class LearningActivity extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds the active time written since the last report to today's shared timer for the module.
+  void _report(ActivitySession s) {
+    final a = analytics;
+    if (a == null) return;
+    final prev = _reportedMs[s] ?? 0;
+    final secs = (s.activeMs - prev) ~/ 1000;
+    if (secs <= 0) return;
+    a.addSeconds(studyTimerKey(s.course, s.file), secs);
+    _reportedMs[s] = prev + secs * 1000;
+  }
+
+  /// The other devices' reading, one session per module per day, from the pulled analytics days.
+  Future<List<ActivitySession>> _remoteSince(DateTime from) async {
+    final a = analytics;
+    if (a == null || !a.attached) return const [];
+    final out = <ActivitySession>[];
+    final now = _clock();
+    var d = DateTime(from.year, from.month, from.day);
+    for (var i = 0; i < 400 && !d.isAfter(now); i++, d = DateTime(d.year, d.month, d.day + 1)) {
+      final secs = await a.remoteSeconds(d);
+      for (final e in secs.entries) {
+        final m = parseStudyTimerKey(e.key);
+        if (m == null || e.value <= 0) continue;
+        final start = DateTime(d.year, d.month, d.day, 12);
+        out.add(ActivitySession(
+          course: m.course,
+          file: m.file,
+          title: m.file,
+          kind: 'read',
+          started: start,
+          ended: start.add(Duration(seconds: e.value)),
+          activeMs: e.value * 1000,
+        ));
+      }
+    }
+    return out;
+  }
+
   Future<List<ActivitySession>> sessionsSince(DateTime from) async {
     final rows = await store.since(from);
-    final out = rows.map(ActivitySession.fromRow).toList();
+    final out = [...rows.map(ActivitySession.fromRow), ...await _remoteSince(from)];
     final s = current;
     // The session running now counts, even before its first write.
     if (s != null && !out.any((x) => x.id != null && x.id == s.id) && !s.started.isBefore(from)) out.add(s);
@@ -492,4 +539,21 @@ class LearningStats {
 
   /// Change against the previous period as a fraction (0.25 is 25% up); null when there is nothing to compare.
   static double? change(double now, double before) => before <= 0 ? null : (now - before) / before;
+}
+
+
+/// BI26121003: the shared timer key for a module, within signal's 120-character key limit.
+String studyTimerKey(String course, String file) {
+  final f = file.endsWith('.md') ? file.substring(0, file.length - 3) : file;
+  final k = 'st:$course/$f';
+  return k.length <= 120 ? k : k.substring(0, 120);
+}
+
+/// The module a shared timer key names, or null when it is not a study timer.
+({String course, String file})? parseStudyTimerKey(String key) {
+  if (!key.startsWith('st:')) return null;
+  final rest = key.substring(3);
+  final i = rest.indexOf('/');
+  if (i <= 0 || i == rest.length - 1) return null;
+  return (course: rest.substring(0, i), file: '${rest.substring(i + 1)}.md');
 }
