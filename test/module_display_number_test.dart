@@ -7,11 +7,13 @@ import 'package:isconl/ui/widgets/reader.dart';
 void main() {
   const f2 = 'x_sconl_leverage_plan_module_02_the_interviewer_seat_v4_9_0.md';
 
-  test('the list position wins, then the module_NN in the file name, then the content', () {
+  test('the module_NN in the file name wins, then the list position', () {
     expect(moduleDisplayNumber(f2, const {}, [const {'file': 'a.md', 'position': 0}, const {'file': f2, 'position': 2}]), '02');
     expect(moduleDisplayNumber(f2, const {'order': 99000}, const []), '02', reason: 'never the sort key when the file names it');
     expect(moduleDisplayNumber('intro.md', const {}, [const {'file': 'intro.md', 'position': 0}]), '00');
     expect(moduleDisplayNumber('intro.md', const {}, const []), isNull);
+    // BI26120912: a list position that disagrees with the file's own number never wins.
+    expect(moduleDisplayNumber(f2, const {}, [const {'file': f2, 'position': 5}]), '02');
   });
 
   testWidgets('the number follows the course name, in a lighter grey', (t) async {

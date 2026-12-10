@@ -6,6 +6,8 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../../util/markdown.dart';
+import '../../services/alerts.dart';
+import '../../services/chat_actions.dart';
 import '../widgets/parity9c_widgets.dart';
 import '../widgets/common.dart';
 import 'cover_pane.dart';
@@ -167,6 +169,12 @@ class _ChatSheetState extends State<ChatSheet> {
     final text = raw.trim();
     if (text.isEmpty || _busy) return;
     final services = AppScope.of(context);
+    // BI26120612: a reminder is done on the phone, offline too, before the agent is asked anything.
+    final reminder = parseReminder(text, DateTime.now());
+    if (reminder != null) {
+      await _setReminder(text, reminder);
+      return;
+    }
     if (!services.sync.online) {
       toast(context, 'Chat needs the live agent - you are offline.',
           error: true);
@@ -285,6 +293,33 @@ class _ChatSheetState extends State<ChatSheet> {
   /// Returns true if /act understood it at all -- ambiguous, gated, or
   /// executed -- meaning the normal streaming chat turn should NOT also run.
   /// Ported from dashboard/app.js's tryAction() (~9524-9551).
+  /// BI26120612: schedules the notification, files the task (queued when offline), and says plainly what was done.
+  Future<void> _setReminder(String text, ChatReminder r) async {
+    final services = AppScope.of(context);
+    HapticFeedback.selectionClick();
+    _input.clear();
+    setState(() => _messages.add(_Msg('user', text)));
+    await services.db.addChat('user', text);
+    final now = DateTime.now();
+    var notified = false;
+    try {
+      notified = await AlertService.instance.scheduleReminder(id: reminderId(r), body: r.what, when: r.at);
+    } catch (_) {}
+    final d = r.at;
+    final due = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final task = await services.mutations.addTask(title: r.what, due: due, status: DateTime(d.year, d.month, d.day) == DateTime(now.year, now.month, now.day) ? 'today' : 'next', tag: 'reminder');
+    final when = describeWhen(r.at, now);
+    final reply = [
+      notified ? 'Reminder set for $when: ${r.what}.' : 'Noted for $when: ${r.what}. This phone could not schedule the alert, so it is in Work only.',
+      if (!r.timeGiven) 'No time was said, so I picked $when; say "remind me ... at 3pm" to change it.',
+      task.ok ? (task.queued ? 'The task is queued and syncs when you are back online.' : 'It is in Work as a task, due $due.') : 'The task could not be saved: ${task.error}.',
+    ].join(' ');
+    if (!mounted) return;
+    setState(() => _messages.add(_Msg('agent', reply)..via = 'phone'));
+    _jumpToEnd();
+    await services.db.addChat('agent', reply);
+  }
+
   Future<bool> _tryAction(String text) async {
     final services = AppScope.of(context);
     final res =

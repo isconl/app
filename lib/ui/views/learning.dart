@@ -1705,8 +1705,8 @@ class ReadingBar extends StatelessWidget {
   }
 }
 
-/// BI26113001: the module's number as the module list prints it (two digits), for the reader's header. The list's own
-/// position field first (as LessonRow reads it, never the sort key, BI26111897), then the `module_NN` in the file name,
+/// BI26113001: the module's number as the module list prints it (two digits), for the reader's header. The `module_NN`
+/// in the file name first (BI26120912), then the list's own position field (as LessonRow reads it, never the sort key, BI26111897), then the `module_NN` in the file name,
 /// then the module's place in the course's list. Null when none is known.
 String? moduleDisplayNumber(String file, Map<String, dynamic> lesson, List<Map<String, dynamic>> allLessons) {
   int? posOf(Map<String, dynamic> l) {
@@ -1714,15 +1714,14 @@ String? moduleDisplayNumber(String file, Map<String, dynamic> lesson, List<Map<S
     return p == null ? null : int.tryParse('$p');
   }
 
-  int? n;
+  // BI26120912 (Sconl, 9 Dec 2026): the header agrees with the list and the module's own text, so the `module_NN` in
+  // the file name wins over the list position, the same order LessonRow uses since BI26120903.
+  int? n = moduleNumberOf(file.split('/').last);
+  if (n != null) return n.toString().padLeft(2, '0');
   final i = allLessons.indexWhere((l) => '${l['file'] ?? ''}' == file);
   if (i >= 0) n = posOf(allLessons[i]) ?? i + 1;
-  if (n == null) {
-    final m = RegExp(r'module_(\d{1,3})(?:_|\.|$)').firstMatch(file.split('/').last);
-    if (m != null) n = int.parse(m.group(1)!);
-  }
   n ??= posOf(lesson);
-  return n == null ? null : n.toString().padLeft(2, '0');
+  return n?.toString().padLeft(2, '0');
 }
 
 class LessonScreen extends StatefulWidget {

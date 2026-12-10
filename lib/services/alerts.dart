@@ -204,6 +204,31 @@ class AlertService {
     }
   }
 
+  /// BI26120612: a reminder Sconl asked for in the chat. Its own channel, and never muted by a notification
+  /// switch, since he asked for it by name. Replaces an earlier one with the same [id].
+  Future<bool> scheduleReminder({required int id, required String body, required DateTime when}) async {
+    if (!_ready) return false;
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'isconl_reminders',
+        'Reminders',
+        channelDescription: 'Reminders set from the chat',
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    );
+    await _plugin.cancel(id);
+    await _plugin.zonedSchedule(
+      id,
+      'Reminder',
+      body,
+      tz.TZDateTime.from(when, tz.UTC),
+      details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+    return true;
+  }
+
   /// BI26100707: one local notification at [when] on the device clock, so a kit
   /// expiry reminder or a missed check-in nudge needs no signal. Scheduling the
   /// same [id] again replaces the earlier one.

@@ -197,9 +197,11 @@ class _NoteCardState extends State<NoteCard> {
   /// The pages of the place the card is on. In a module, every page on that paragraph (a note written before anchors
   /// shows everywhere). Anywhere else in the app, only today's pages (BI26120902, Sconl 9 Dec 2026: "every day, notes to
   /// refresh ... once synced or distilled, they should be moved to all notes, not to be met in a new note taking
-  /// instance"): earlier days stay in All notes, one tap away.
+  /// instance"): earlier days stay in All notes, one tap away. BI26120910: a page a session has distilled (its marker
+  /// carries distilled=, stamped by the notes tooling) leaves the card everywhere, a module included; All notes keeps it.
   List<NoteEntry> _entriesHere() => _entries.where((e) {
-        if (e.id == _pinnedId) return true;
+        if (e.id == _pinnedId || e.id == _currentId) return true;
+        if (e.isDistilled) return false;
         if (_spot.isModule) return _sameWhere(e) || e.id == 'legacy';
         return _sameWhere(e) && _writtenToday(e);
       }).toList();
