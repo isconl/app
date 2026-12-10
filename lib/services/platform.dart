@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 /// Bridge to MainActivity.kt (channel "isconl/platform"). None of this
@@ -67,6 +68,20 @@ class PlatformBridge {
     final ok = await _channel.invokeMethod<bool>(
         'openFile', {'path': path, 'mime': mime});
     return ok ?? false;
+  }
+
+  /// BI26121007: the first pages of a downloaded PDF as PNG images, drawn by Android's PdfRenderer. Null where the
+  /// phone cannot (web, desktop, a damaged file); `total` is the PDF's page count.
+  Future<({int total, List<Uint8List> pages})?> renderPdf(String path, {int width = 1080, int pages = 6}) async {
+    if (kIsWeb) return null;
+    try {
+      final r = await _channel.invokeMethod<Map<Object?, Object?>>('renderPdf', {'path': path, 'width': width, 'pages': pages});
+      if (r == null) return null;
+      final list = [for (final x in (r['pages'] as List<Object?>? ?? const [])) if (x is Uint8List) x];
+      return (total: (r['total'] as int?) ?? list.length, pages: list);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// xHold Gallery: copy a downloaded file into the phone's shared Pictures, Movies, Music or Download folder (an

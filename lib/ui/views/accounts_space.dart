@@ -283,15 +283,34 @@ class _SignUpsTabState extends State<_SignUpsTab> {
                 child: Wrap(spacing: 8, children: [
                   Pill('Costs money', key: const Key('filter-paid'), selected: _paid, onTap: () => setState(() => _paid = !_paid)),
                   Pill('Renews in 30 days', key: const Key('filter-soon'), selected: _soon, onTap: () => setState(() => _soon = !_soon)),
-                  for (final st in const ['active', 'trial', 'cancelled', 'unknown'])
+                  for (final st in const ['active', 'trial', 'retiring', 'retired', 'cancelled', 'unknown'])
                     Pill(st, key: Key('filter-$st'), selected: _status == st, onTap: () => setState(() => _status = _status == st ? '' : st)),
                 ]),
               ),
-              if (shown.isEmpty) const EmptyState('No sign-ups', 'Add one, or import a list.', icon: Icons.mark_email_unread_rounded),
+              if (shown.isEmpty)
+                EmptyState(all.isEmpty ? 'No sign-ups yet' : 'None match', all.isEmpty
+                    ? 'Add one, or import a list. An account being retired (an old Google Photos, say) is tracked here as retiring, with its checklist: export, in hold, count verified, deleted.'
+                    : 'Clear a filter to see the rest.', icon: Icons.mark_email_unread_rounded),
               for (final s in shown)
                 _card(key: Key('signup-${s.service}-${s.address}'), [
-                  Text(s.service, style: T.body.copyWith(fontWeight: FontWeight.w700)),
-                  Text('${s.address} · ${s.status}${s.plan.isEmpty ? '' : ' · ${s.plan}'}', style: T.small.copyWith(color: C.text3)),
+                  Row(children: [
+                    Expanded(child: Text(s.service, style: T.body.copyWith(fontWeight: FontWeight.w700))),
+                    _statusChip(s.status),
+                  ]),
+                  Text('${s.address}${s.plan.isEmpty ? '' : ' · ${s.plan}'}', style: T.small.copyWith(color: C.text3)),
+                  if (s.retiring)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(spacing: 10, runSpacing: 2, children: [
+                        for (final (k, label) in retireSteps)
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(s.retire.containsKey(k) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                                size: 14, color: s.retire.containsKey(k) ? C.green : C.text3),
+                            const SizedBox(width: 4),
+                            Text(s.retire.containsKey(k) ? '$label: ${s.retire[k]}' : label, style: T.tiny),
+                          ]),
+                      ]),
+                    ),
                   if (s.costsMoney) Text('${s.currency} ${s.monthlyCost.toStringAsFixed(2)} a month${s.renewal == null ? '' : ' · renews ${s.renewal!.toIso8601String().substring(0, 10)}'}', style: T.small),
                   Text('2FA ${s.twoFaOn ? 'on' : 'off'}${s.bitwardenItem.isEmpty ? '' : ' · Bitwarden: ${s.bitwardenItem}'}', style: T.small),
                   Text(lastSeenLabel(s.lastSeen, s.lastSeenSource, now), style: T.tiny.copyWith(color: C.text3)),
@@ -409,6 +428,23 @@ class _SignUpsTabState extends State<_SignUpsTab> {
 /// (soonest reset first, so a seat climbs as its reset nears). The list re-ranks every minute. The reset button on the
 /// right says "this seat is spent": its pools reset a full window (168 h) from now and it drops to the bottom; a long
 /// press sets the hours exactly (for a reading like "Refreshes in 97h 43m").
+/// BI26121009: a sign-up's lifecycle as a coloured chip.
+Widget _statusChip(String status) {
+  final c = switch (status) {
+    'active' => C.green,
+    'trial' => C.cyan,
+    'retiring' => C.amber,
+    'retired' || 'cancelled' => C.text3,
+    _ => C.text2,
+  };
+  return Container(
+    key: Key('signup-status-$status'),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10), border: Border.all(color: c.withValues(alpha: 0.5))),
+    child: Text(status, style: T.tiny.copyWith(color: c, fontWeight: FontWeight.w600)),
+  );
+}
+
 class _SeatsTab extends StatefulWidget {
   const _SeatsTab({super.key, required this.api, required this.now});
   final AccountsApi api;
@@ -513,17 +549,27 @@ class _SeatsTabState extends State<_SeatsTab> {
     }
     if (seats.isEmpty) return const EmptyState('No AI seats', 'Seats appear when slate reports an account.', icon: Icons.smart_toy_rounded);
     final now = widget.now();
-    final free = seats.where((s) => s.status == 'available').length;
+    final read = seats.where((s) => s.hasReading).length;
+    final free = seats.where((s) => s.shownStatus == 'available').length;
     return ListView(children: [
+      if (read == 0)
+        _card(key: const Key('seats-no-readings'), [
+          Text('No machine reports agy usage', style: T.body.copyWith(fontWeight: FontWeight.w700, color: C.amber)),
+          Text('These ${seats.length} seats are listed from slate, but no machine has sent a usage reading since the Windows '
+              'machine went, so none can be called free or spent. Tap ↻ on a seat when it runs out to record its reset.',
+              style: T.small.copyWith(color: C.text2)),
+        ]),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Text('$free of ${seats.length} free now. Tap ↻ when a seat runs out; hold it to set the hours.',
+        child: Text(read == 0
+            ? '${seats.length} seats, none read yet. Tap ↻ when a seat runs out; hold it to set the hours.'
+            : '$free of ${seats.length} free now ($read read). Tap ↻ when a seat runs out; hold it to set the hours.',
             key: const Key('seats-summary'), style: T.small.copyWith(color: C.text2)),
       ),
       for (final s in seats)
         _card(key: Key('seat-${s.account}'), [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 6, right: 8), child: StatusDot(_dot(s.status), glow: s.status == 'available')),
+            Padding(padding: const EdgeInsets.only(top: 6, right: 8), child: StatusDot(_dot(s.shownStatus), glow: s.shownStatus == 'available')),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${s.account} (${s.provider})', style: T.body.copyWith(fontWeight: FontWeight.w700)),

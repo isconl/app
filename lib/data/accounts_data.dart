@@ -106,8 +106,15 @@ class SignUp {
     this.status = 'active',
     this.lastSeen,
     this.lastSeenSource = '',
+    this.retire = const {},
   });
   final String service, address, url, plan, currency, bitwardenItem, status, lastSeenSource;
+
+  /// BI26121009: the retirement checklist for a retiring or retired account (export, hold_snapshot, verified_count,
+  /// deleted), as pulse sends it once it takes those fields. Read only here; empty until then.
+  final Map<String, String> retire;
+
+  bool get retiring => status == 'retiring' || status == 'retired';
   final double monthlyCost;
   final DateTime? renewal, lastSeen;
   final bool twoFaOn;
@@ -128,6 +135,7 @@ class SignUp {
         status: fmt.s(m['status']).isEmpty ? 'active' : fmt.s(m['status']),
         lastSeen: AccountAddress._d(m['last_seen']),
         lastSeenSource: fmt.s(m['last_seen_source']),
+        retire: {for (final e in fmt.m(m['retire']).entries) if (fmt.s(e.value).isNotEmpty) e.key: fmt.s(e.value)},
       );
 
   Map<String, dynamic> toJson() => {
@@ -181,6 +189,14 @@ class AiSeat {
 
   bool get isAgy => provider == 'agy';
 
+  /// BI26121009: true when some machine has reported this seat's usage. pulse marks a seat "available" by default,
+  /// so a seat nobody has read must not be shown as free.
+  bool get hasReading =>
+      fiveHourPct != null || sevenDayPct != null || sessionsToday > 0 || machine.isNotEmpty || resetsAt != null || geminiResetsAt != null;
+
+  /// The status to show: "unread" when no reading backs pulse's "available".
+  String get shownStatus => !hasReading && status == 'available' ? 'unread' : status;
+
   static AiSeat from(Map<String, dynamic> m) => AiSeat(
         resetsAt: AccountAddress._d(m['resets_at']),
         geminiResetsAt: AccountAddress._d(m['gemini_resets_at']),
@@ -227,9 +243,17 @@ String seatQuotaLine(AiSeat s, DateTime now) {
     pool(s.isAgy ? 'Claude/GPT' : 'Week', s.resetsAt),
     if (s.isAgy) pool('Gemini', s.geminiResetsAt),
   ].where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return 'No reset time yet';
+  if (parts.isEmpty) return s.hasReading ? 'No reset time yet' : 'No reading: no machine reports this seat';
   return parts.join(' · ');
 }
+
+/// BI26121009: the steps of retiring an account, in order, with their labels.
+const retireSteps = <(String, String)>[
+  ('export', 'Export taken'),
+  ('hold_snapshot', 'In hold (snapshot)'),
+  ('verified_count', 'Count verified'),
+  ('deleted', 'Deleted by Sconl'),
+];
 
 /// Warns on an address that is the only recovery route for [threshold] or more others.
 Map<String, List<String>> recoveryChain(List<AccountAddress> all) {

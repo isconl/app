@@ -20,6 +20,7 @@ import 'hold_gallery.dart';
 import '../../data/hold_media.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../data/hold_offline.dart';
+import '../../services/platform.dart';
 
 /// BH26101801: hold as the file manager of the Systems space. The shared search entry sits above exactly three tabs:
 /// Browse (the hold tree), Recent (what was opened, added or changed, and the uploads in flight) and Device (the
@@ -305,11 +306,41 @@ class _PreviewBody extends StatefulWidget {
 class _PreviewBodyState extends State<_PreviewBody> {
   Uint8List? _bytes;
   String? _error;
+  List<Uint8List>? _pdf;
+  int _pdfTotal = 0;
+  bool _pdfLoading = false;
+
+  /// BI26121007: an archived PDF (a certificate scan, say) is fetched once and its first pages drawn on the phone.
+  Future<void> _loadPdf() async {
+    setState(() => _pdfLoading = true);
+    try {
+      final f = await HoldMediaApi(AppScope.of(context).api).download(_mediaItemOf(widget.entry));
+      final r = await PlatformBridge.instance.renderPdf(f.path, pages: 6);
+      if (!mounted) return;
+      setState(() {
+        _pdfLoading = false;
+        _pdf = r?.pages ?? const [];
+        _pdfTotal = r?.total ?? 0;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _pdfLoading = false;
+          _pdf = const [];
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     final k = widget.entry.kind;
+    if (k == 'pdf' && widget.entry.source == 'archive' && widget.entry.size <= 64 * 1024 * 1024) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadPdf();
+      });
+    }
     if ((k == 'image' && widget.entry.size <= 12 * 1024 * 1024) || k == 'text') {
       widget.api.read(widget.entry.path, length: k == 'text' ? 64 * 1024 : null).then((b) {
         if (mounted) setState(() => _bytes = b);
@@ -329,8 +360,35 @@ class _PreviewBodyState extends State<_PreviewBody> {
       preview = ClipRRect(borderRadius: BorderRadius.circular(Sz.rMd), child: Image.memory(_bytes!, key: const Key('hold-preview-image'), fit: BoxFit.contain, height: 260));
     } else if (e.kind == 'text' && _bytes != null) {
       preview = Panel(child: Text(utf8.decode(_bytes!, allowMalformed: true), key: const Key('hold-preview-text'), style: T.small, maxLines: 14, overflow: TextOverflow.ellipsis));
-    } else if (e.kind == 'image' || e.kind == 'text') {
-      preview = const Padding(padding: EdgeInsets.all(24), child: Center(child: MiniSpinner()));
+    } else if (e.kind == 'pdf' && _pdf != null && _pdf!.isNotEmpty) {
+      final shown = _pdf!.length;
+      preview = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 460,
+          child: ListView.separated(
+            key: const Key('hold-preview-pdf'),
+            itemCount: shown,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (_, i) => ClipRRect(
+              borderRadius: BorderRadius.circular(Sz.rMd),
+              child: InteractiveViewer(maxScale: 4, child: Image.memory(_pdf![i], fit: BoxFit.fitWidth, gaplessPlayback: true)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _pdfTotal > shown ? 'Pages 1 to $shown of $_pdfTotal. Open it for the rest.' : (_pdfTotal == 1 ? 'One page.' : '$_pdfTotal pages.'),
+          style: T.small.copyWith(color: C.text2),
+        ),
+      ]);
+    } else if (e.kind == 'image' || e.kind == 'text' || (e.kind == 'pdf' && _pdfLoading)) {
+      preview = Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const MiniSpinner(),
+          if (e.kind == 'pdf') ...[const SizedBox(height: 8), Text('Fetching the PDF from the archive…', style: T.small.copyWith(color: C.text2))],
+        ])),
+      );
     } else {
       preview = EmptyState('No inline preview', 'Open it in its own app, or save it to the phone.', icon: _iconFor(e));
     }
@@ -1087,6 +1145,17 @@ class _HoldSearchState extends State<_HoldSearch> {
 
 // ── Storage Overview (BI26102801 / BH26102801) ──────────────────────────────
 
+/// BI26121007: the archive's real figures in one line, for when hold reports no quota.
+String holdArchiveLine(HoldUsage u) {
+  final parts = <String>[
+    '${fmtStorageBytes(u.totalUsed)} in hold',
+    if (u.fileCount > 0) '${dashCompact(u.fileCount.toDouble())} files',
+    if (u.photos > 0) '${dashCompact(u.photos.toDouble())} photos',
+    if (u.videos > 0) '${dashCompact(u.videos.toDouble())} videos',
+  ];
+  return parts.join(' · ');
+}
+
 class _HoldHeaderMeter extends StatefulWidget {
   const _HoldHeaderMeter({required this.api, required this.refresh});
   final HoldApi api;
@@ -1139,15 +1208,17 @@ class _HoldHeaderMeterState extends State<_HoldHeaderMeter> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${fmtStorageBytes(u.totalUsed)} of ${fmtStorageBytes(u.quotaBytes)} used ($pct%)',
+                  u.metered
+                      ? '${fmtStorageBytes(u.totalUsed)} of ${fmtStorageBytes(u.quotaBytes)} used ($pct%)'
+                      : holdArchiveLine(u),
                   key: const Key('hold-meter-label'),
                   style: T.small.copyWith(color: C.text2, fontWeight: FontWeight.w500),
                 ),
                 Icon(Icons.cloud_outlined, size: 14, color: C.text3),
               ],
             ),
-            const SizedBox(height: 4),
-            ClipRRect(
+            if (u.metered) const SizedBox(height: 4),
+            if (u.metered) ClipRRect(
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
                 value: u.fraction,
@@ -1247,7 +1318,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
           children: [
             Text('Tenant plan: Personal', style: T.body.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            Text('Total quota: ${u != null ? fmtStorageBytes(u.quotaBytes) : "15.0 GB"}', style: T.body),
+            Text(u != null && !u.metered ? 'No quota: Backblaze B2, paid by the gigabyte' : 'Total quota: ${u != null ? fmtStorageBytes(u.quotaBytes) : "15.0 GB"}', style: T.body),
             const SizedBox(height: 4),
             Text('Used storage: ${u != null ? fmtStorageBytes(u.totalUsed) : "0 B"}', style: T.body),
             const SizedBox(height: 12),
@@ -1292,7 +1363,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
     // BI26112930: xHold's dashboard. The square is storage used against the plan, free space beneath; beside it the
     // trash and old versions that can be cleared; the strip counts files, folders and kinds; then where the space goes.
     String b(double v) => fmtStorageBytes(v.round());
-    final files = u.byFolder.fold<int>(0, (a, x) => a + x.files);
+    final files = u.fileCount > 0 ? u.fileCount : u.byFolder.fold<int>(0, (a, x) => a + x.files);
     final biggest = _largest.isEmpty ? null : _largest.first;
     final dash = SpaceDashboard(
       key: const Key('xhold-dashboard'),
@@ -1303,16 +1374,19 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
           format: b,
           icon: Icons.cloud_done_rounded,
           color: u.fraction > 0.9 ? C.red : C.greenBright,
-          sub: '${(u.fraction * 100).round()}% of ${fmtStorageBytes(u.quotaBytes)}',
+          sub: u.metered ? '${(u.fraction * 100).round()}% of ${fmtStorageBytes(u.quotaBytes)}' : 'in the archive, no quota',
         ),
-        second: DashStat(
-          label: 'free',
-          value: (u.quotaBytes - u.totalUsed).clamp(0, u.quotaBytes).toDouble(),
-          format: b,
-          icon: Icons.inventory_2_outlined,
-          color: C.cyan,
-        ),
-        footer: ClipRRect(
+        second: u.metered
+            ? DashStat(
+                label: 'free',
+                value: (u.quotaBytes - u.totalUsed).clamp(0, u.quotaBytes).toDouble(),
+                format: b,
+                icon: Icons.inventory_2_outlined,
+                color: C.cyan,
+              )
+            : DashStat(label: 'photos', value: u.photos.toDouble(), format: dashCompact, icon: Icons.photo_library_rounded, color: C.cyan,
+                sub: '${dashCompact(u.videos.toDouble())} videos'),
+        footer: !u.metered ? null : ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(value: u.fraction, minHeight: 5, backgroundColor: C.surface, color: u.fraction > 0.9 ? C.red : C.greenBright),
           ),
@@ -1324,15 +1398,17 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
       ],
       tri: [
         DashStat(label: 'files', value: files.toDouble(), format: dashCompact, color: C.text),
-        DashStat(label: 'folders', value: u.byFolder.length.toDouble(), color: C.greenBright),
-        DashStat(label: 'kinds of file', value: u.byType.length.toDouble(), color: const Color(0xFF58A6FF)),
+        DashStat(label: u.metered ? 'folders' : 'buckets', value: u.byFolder.length.toDouble(), color: C.greenBright),
+        u.metered
+            ? DashStat(label: 'kinds of file', value: u.byType.length.toDouble(), color: const Color(0xFF58A6FF))
+            : DashStat(label: 'photos and videos', value: (u.photos + u.videos).toDouble(), format: dashCompact, color: const Color(0xFF58A6FF)),
       ],
       blocks: [
         DashBlock(
-          title: 'By kind',
-          caption: 'What the space holds, by file type.',
+          title: u.metered ? 'By kind' : 'By bucket',
+          caption: u.metered ? 'What the space holds, by file type.' : 'Where the archive space goes: snapshots of one family count as one bucket.',
           accent: const Color(0xFF58A6FF),
-          child: DashBreakdown(items: {for (final x in u.byType) x.label: x.bytes}, format: b),
+          child: DashBreakdown(items: {for (final x in (u.metered ? u.byType : u.byFolder.take(8))) x.label: x.bytes}, format: b),
           pair: [
             DashStat(label: 'Largest file', value: (biggest?.size ?? 0).toDouble(), format: b, sub: biggest?.name, icon: Icons.insert_drive_file_rounded,
                 onTap: biggest == null ? null : () => widget.onOpenEntry(biggest)),
@@ -1359,13 +1435,13 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${fmtStorageBytes(u.totalUsed)} of ${fmtStorageBytes(u.quotaBytes)} used',
+                u.metered ? '${fmtStorageBytes(u.totalUsed)} of ${fmtStorageBytes(u.quotaBytes)} used' : '${fmtStorageBytes(u.totalUsed)} in hold',
                 key: const Key('storage-headline'),
                 style: T.headline.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
               ),
               const SizedBox(height: 4),
               Text(
-                '${(u.fraction * 100).toStringAsFixed(1)}% of your 15 GB quota used',
+                u.metered ? '${(u.fraction * 100).toStringAsFixed(1)}% of your ${fmtStorageBytes(u.quotaBytes)} quota used' : holdArchiveLine(u),
                 style: T.small.copyWith(color: C.text2),
               ),
               const SizedBox(height: 14),

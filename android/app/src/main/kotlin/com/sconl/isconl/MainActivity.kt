@@ -180,6 +180,49 @@ class MainActivity : AudioServiceFragmentActivity() {
                         }
                     }
                 }
+                // BI26121007: xHold PDF preview. Draws up to `pages` pages of a downloaded PDF as PNGs, `width` pixels
+                // wide, with Android's own PdfRenderer (no library), off the main thread.
+                "renderPdf" -> {
+                    val path = call.argument<String>("path")
+                    val width = (call.argument<Int>("width") ?: 1080).coerceIn(200, 2000)
+                    val pages = (call.argument<Int>("pages") ?: 6).coerceIn(1, 20)
+                    if (path == null) {
+                        result.error("ARG", "path required", null)
+                    } else {
+                        Thread {
+                            try {
+                                val out = ArrayList<ByteArray>()
+                                var total = 0
+                                val fd = android.os.ParcelFileDescriptor.open(File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                                val r = android.graphics.pdf.PdfRenderer(fd)
+                                try {
+                                        total = r.pageCount
+                                        for (i in 0 until minOf(pages, r.pageCount)) {
+                                            val pg = r.openPage(i)
+                                            try {
+                                                val h = (width.toLong() * pg.height / maxOf(1, pg.width)).toInt().coerceAtLeast(1)
+                                                val bmp = android.graphics.Bitmap.createBitmap(width, h, android.graphics.Bitmap.Config.ARGB_8888)
+                                                bmp.eraseColor(android.graphics.Color.WHITE)
+                                                pg.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                                val bos = java.io.ByteArrayOutputStream()
+                                                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bos)
+                                                bmp.recycle()
+                                                out.add(bos.toByteArray())
+                                            } finally {
+                                                pg.close()
+                                            }
+                                        }
+                                } finally {
+                                    r.close()
+                                    fd.close()
+                                }
+                                runOnUiThread { result.success(mapOf("total" to total, "pages" to out)) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("PDF", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
                 "openFile" -> {
                     val path = call.argument<String>("path")
                     val mime = call.argument<String>("mime") ?: "application/octet-stream"

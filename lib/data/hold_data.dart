@@ -132,8 +132,17 @@ class HoldUsage {
     this.bySource = const [],
     this.byType = const [],
     this.computedAt,
+    this.metered = true,
+    this.fileCount = 0,
+    this.photos = 0,
+    this.videos = 0,
   });
   final int quotaBytes;
+  /// BI26121007: false when the figures come from hold's archive index (Backblaze B2, paid by the gigabyte, no quota).
+  final bool metered;
+  final int fileCount;
+  final int photos;
+  final int videos;
   final int usedBytes;
   final int versionsBytes;
   final int trashBytes;
@@ -143,7 +152,7 @@ class HoldUsage {
   final DateTime? computedAt;
 
   int get totalUsed => usedBytes + versionsBytes + trashBytes;
-  double get fraction => quotaBytes > 0 ? (totalUsed / quotaBytes).clamp(0.0, 1.0) : 0.0;
+  double get fraction => metered && quotaBytes > 0 ? (totalUsed / quotaBytes).clamp(0.0, 1.0) : 0.0;
 
   static HoldUsage from(Map<String, dynamic> m) {
     final ca = fmt.i(m['computed_at']);
@@ -307,6 +316,17 @@ SortSuggestion? suggestSort(HoldEntry e, {String root = 'sconl/Crate'}) {
   }
 }
 
+/// BI26121007: the bucket a top archive folder belongs to: "october-cold-002" -> "october-cold",
+/// "certificates-20261210" -> "certificates", "photos-2019" stays as it is; call recordings and phone backups are
+/// gathered into one bucket each.
+String holdBucketOf(String name) {
+  final n = name.toLowerCase();
+  if (n.startsWith('recording-') || RegExp(r'^\d{8}_\d{4}_recording').hasMatch(n)) return 'recordings';
+  if (n.startsWith('phone-')) return 'phone backups';
+  final m = RegExp(r'^(.*?)-(\d{1,3}|\d{8})$').firstMatch(name);
+  return m == null ? name : m.group(1)!;
+}
+
 class HttpHoldApi implements HoldApi {
   HttpHoldApi(this.api);
   final ApiClient api;
@@ -394,8 +414,52 @@ class HttpHoldApi implements HoldApi {
 
   @override
   Future<HoldUsage> usage({bool refresh = false}) async {
-    final r = await _get('usage', {if (refresh) 'refresh': 'true'});
-    return HoldUsage.from(r);
+    try {
+      final r = await _get('usage', {if (refresh) 'refresh': 'true'});
+      return HoldUsage.from(r);
+    } on HoldException catch (e) {
+      if (e.retryable) rethrow;
+      return archiveUsage();
+    }
+  }
+
+  /// BI26121007: hold has no /usage route on the live hub (404), so the real figures come from the archive index:
+  /// the root listing's bytes and file count, the top folders grouped into their buckets (october-cold-001..003 is
+  /// one bucket), and the photo and video counts from the media index. B2 has no quota, so nothing is drawn as a share.
+  Future<HoldUsage> archiveUsage() async {
+    final root = await _get('list', {'path': '', 'limit': '500', 'sort': 'size', 'dir': 'desc'});
+    Map<String, dynamic> media = const {};
+    try {
+      media = fmt.m(await api.getJson('/api/hold/media?kind=all&limit=1', stored: false));
+    } on Object {
+      media = const {};
+    }
+    final archive = fmt.m(root['archive']);
+    final groups = <String, List<int>>{};
+    for (final x in fmt.lm(root['items'])) {
+      if (x['folder'] != true) continue;
+      final name = fmt.s(x['name']);
+      final bucket = holdBucketOf(name);
+      final g = groups.putIfAbsent(bucket, () => [0, 0]);
+      g[0] += fmt.i(x['size']);
+      g[1] += 1;
+    }
+    final byFolder = [
+      for (final e in groups.entries) HoldUsageSegment(key: e.key, label: e.key, bytes: e.value[0], files: e.value[1]),
+    ]..sort((a, b) => b.bytes.compareTo(a.bytes));
+    final used = fmt.i(archive['bytes']) > 0 ? fmt.i(archive['bytes']) : byFolder.fold<int>(0, (a, x) => a + x.bytes);
+    final built = DateTime.tryParse(fmt.s(root['built']));
+    return HoldUsage(
+      quotaBytes: 0,
+      usedBytes: used,
+      byFolder: byFolder,
+      bySource: [HoldUsageSegment(key: 'archive', label: 'Archive (B2)', bytes: used, files: fmt.i(archive['files']))],
+      computedAt: built,
+      metered: false,
+      fileCount: fmt.i(archive['files']),
+      photos: fmt.i(media['images']),
+      videos: fmt.i(media['videos']),
+    );
   }
 
   @override
