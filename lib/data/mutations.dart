@@ -603,6 +603,15 @@ class Mutations {
         refresh: _store.plans,
       );
 
+  /// BI26121005: a plan's status (active, achieved, missed), as the Friday check sets it.
+  Future<MutationResult> setPlanStatus(String id, String status) => _write(
+        path: '/api/plans/update',
+        body: {'id': id, 'status': status},
+        label: 'Plan · $status',
+        view: 'planning',
+        refresh: _store.plans,
+      );
+
   // ---------- notifications ----------
 
   Future<MutationResult> markSeen({List<String>? ids, bool all = false}) =>

@@ -8,6 +8,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/compass_home.dart';
 import '../widgets/compass_reviews.dart';
+import '../widgets/compass_week.dart';
 import '../widgets/cycle_gauge.dart';
 import '../widgets/parity3b_widgets.dart';
 import '../widgets/plan_actions.dart';
@@ -102,6 +103,9 @@ class _PlanningViewState extends State<PlanningView> {
   int _horizon = 0;
 
   Widget _nowBody(BuildContext context, List<Map<String, dynamic>> plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // BI26121005: the week's three and what slate holds for him lead the planning page.
+        CompassWeek(plans: plans),
+        const CompassSlate(),
         const CompassFocus(),
         const SizedBox(height: 12),
         const CycleGaugeCard(),
@@ -159,14 +163,7 @@ class _PlanningViewState extends State<PlanningView> {
           tabs: [
             SpaceTab(
               compassTabs[0],
-              _tab(context, (plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const CompassFocus(),
-                    const SizedBox(height: 12),
-                    const CycleGaugeCard(),
-                    const AdherenceCard(),
-                    const CompassReviews(),
-                    _goals(context, plans, 0),
-                  ])),
+              _tab(context, (plans) => _nowBody(context, plans)),
             ),
             SpaceTab(
               compassTabs[1],
