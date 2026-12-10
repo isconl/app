@@ -11,6 +11,7 @@ import 'app_nav.dart';
 import 'console/audio_backends.dart' show ensureBackgroundAudio;
 import 'console/console_services.dart';
 import 'app_scope.dart';
+import 'ui/update_flow.dart' show offerUpdateIfNewer;
 import 'data/analytics.dart';
 import 'services/notify_center.dart';
 import 'data/db.dart' show AppDb;
@@ -315,6 +316,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _runClockPass();
     // 5 Dec 2026: back in front with a connection means a sync, no tap needed.
     if (state == AppLifecycleState.resumed) _clockServices?.sync.resumed();
+    if (state == AppLifecycleState.resumed) _offerUpdate();
     // BI26111402: notes go out when the app comes back and as it is put away.
     if (state == AppLifecycleState.resumed ||
         state == AppLifecycleState.paused) {
@@ -351,6 +353,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (_clockServices != null) return;
     _clockServices = services;
     _runClockPass();
+    _offerUpdate();
+  }
+
+  /// BI26121004: a newer build is offered on open and on every return to the front, never dug for in Settings.
+  void _offerUpdate() {
+    final s = _clockServices;
+    if (s == null || kIsWeb) return;
+    unawaited(offerUpdateIfNewer(() => rootNavigatorKey.currentContext, s.updater).catchError((_) {}));
   }
 
   void _startCloseFeed(AppServices services) {

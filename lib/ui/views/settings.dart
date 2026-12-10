@@ -81,10 +81,10 @@ class _SettingsViewState extends State<SettingsView> {
     ('Journal access', 'who may read the journal', 1),
     ('News watch', 'topics followed', 1),
     ('Status briefs', 'the morning and evening briefs', 1),
+    ('Sync & updates', 'sync state, queued changes and app updates', 2),
     ('Account', 'server, sign out and biometric lock', 2),
     ('Biometric lock', 'fingerprint to open the app', 2),
     ('Passkeys', 'sign-in keys', 2),
-    ('Sync & updates', 'sync state, queued changes and app updates', 2),
   ];
 
   static List<SpaceHit> hitsFor(BuildContext context) => [
@@ -137,6 +137,168 @@ class _SettingsViewState extends State<SettingsView> {
 
               ],
               if (part == 2) ...[
+              // ---- sync & updates (BI26121004): first in its tab, so the state of the phone and the app build is
+              // never dug for. Sync runs itself (open, resume, network, every 90 s, after writes); this is the view of it.
+              const SectionLabel('Sync & updates'),
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: KvRow('State', sync.statusLine)),
+                        ListenableBuilder(
+                          listenable: services.outbox,
+                          builder: (context, _) => services.outbox.pending > 0
+                              ? Badge2('${services.outbox.pending}',
+                                  color: C.amberBg, textColor: C.amber)
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                    ListenableBuilder(
+                      listenable: services.outbox,
+                      builder: (context, _) => KvRow(
+                          'Queued',
+                          services.outbox.pending == 0
+                              ? 'nothing waiting'
+                              : fmt.plural(
+                                  services.outbox.pending, 'change')),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: sync.online
+                              ? () async {
+                                  await sync.fullSync();
+                                  await services.modules.check(force: true);
+                                  await services.modules.prefetchAll();
+                                  if (context.mounted) {
+                                    toast(context, 'Full offline mirror updated (${services.modules.downloadedCount} modules cached)');
+                                  }
+                                }
+                              : null,
+                          icon: const Icon(Icons.download_for_offline_rounded, size: 16),
+                          label: const Text('Download all for offline'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: sync.online
+                              ? () => sync.fullSync()
+                              : null,
+                          icon: const Icon(Icons.sync_rounded, size: 16),
+                          label: const Text('Sync now'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: sync.online
+                              ? () async {
+                                  try {
+                                    await services.mutations
+                                        .post('/api/vault/sync', {});
+                                    if (context.mounted) {
+                                      toast(context,
+                                          'Vault -> OneDrive sync started');
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      toast(context, 'Could not start',
+                                          error: true);
+                                    }
+                                  }
+                                }
+                              : null,
+                          icon: const Icon(Icons.cloud_upload_rounded,
+                              size: 16),
+                          label: const Text('Push to OneDrive'),
+                        ),
+                      ],
+                    ),
+                    ListenableBuilder(
+                      listenable: services.modules,
+                      builder: (context, _) {
+                        final mod = services.modules;
+                        if (mod.prefetching) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Downloading offline library: ${mod.prefetchDone}/${mod.prefetchTotal} modules…',
+                                    style: T.tiny.copyWith(color: C.cyan)),
+                                const SizedBox(height: 4),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    value: mod.prefetchTotal > 0 ? mod.prefetchDone / mod.prefetchTotal : null,
+                                    minHeight: 4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Offline status: ${mod.downloadedCount}/${mod.knownCount} learning modules, tasks, calendar & full vault cached locally in SQLite.',
+                            style: T.tiny.copyWith(color: C.text3),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(),
+                    KvRow('Installed', 'v${updater.installedVersion}',
+                        mono: true),
+                    if (updater.latestVersion != null)
+                      KvRow('Latest', 'v${updater.latestVersion}',
+                          mono: true),
+                    if (updater.state != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(updater.state!,
+                            style: T.small.copyWith(color: C.text3)),
+                      ),
+                    if (updater.busy && updater.progress > 0) ...[
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                            value: updater.progress, minHeight: 5),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: updater.busy || !sync.online
+                              ? null
+                              : () => runUpdateFlow(context, updater),
+                          icon: updater.busy
+                              ? const MiniSpinner()
+                              : const Icon(Icons.system_update_rounded,
+                                  size: 16),
+                          label: const Text('Check for update'),
+                        ),
+                        const ApkLinkButton(),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Updates come from your own agent, not an app store and '
+                      'not GitHub directly - so this phone holds no second '
+                      'credential. Every build is signed with the same key, '
+                      'which is what lets it install over the last one.',
+                      style: T.tiny,
+                    ),
+                  ],
+                ),
+              ),
+
+
               // ---- account: connection + security, regrouped from two
               // separate top-level sections into one - both are "who is
               // signed in and how is that guarded", not two different topics.
@@ -304,168 +466,6 @@ class _SettingsViewState extends State<SettingsView> {
               if (widget.showIntegrations) ...[
                 const IntegrationsSection(),
               ],
-
-              // ---- sync & updates: regrouped from two separate sections
-              // into one - "keeping this phone current" is one topic whether
-              // it's data or the app binary itself.
-              const SectionLabel('Sync & updates'),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: KvRow('State', sync.statusLine)),
-                        ListenableBuilder(
-                          listenable: services.outbox,
-                          builder: (context, _) => services.outbox.pending > 0
-                              ? Badge2('${services.outbox.pending}',
-                                  color: C.amberBg, textColor: C.amber)
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
-                    ListenableBuilder(
-                      listenable: services.outbox,
-                      builder: (context, _) => KvRow(
-                          'Queued',
-                          services.outbox.pending == 0
-                              ? 'nothing waiting'
-                              : fmt.plural(
-                                  services.outbox.pending, 'change')),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: sync.online
-                              ? () async {
-                                  await sync.fullSync();
-                                  await services.modules.check(force: true);
-                                  await services.modules.prefetchAll();
-                                  if (context.mounted) {
-                                    toast(context, 'Full offline mirror updated (${services.modules.downloadedCount} modules cached)');
-                                  }
-                                }
-                              : null,
-                          icon: const Icon(Icons.download_for_offline_rounded, size: 16),
-                          label: const Text('Download all for offline'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: sync.online
-                              ? () => sync.fullSync()
-                              : null,
-                          icon: const Icon(Icons.sync_rounded, size: 16),
-                          label: const Text('Sync now'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: sync.online
-                              ? () async {
-                                  try {
-                                    await services.mutations
-                                        .post('/api/vault/sync', {});
-                                    if (context.mounted) {
-                                      toast(context,
-                                          'Vault -> OneDrive sync started');
-                                    }
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      toast(context, 'Could not start',
-                                          error: true);
-                                    }
-                                  }
-                                }
-                              : null,
-                          icon: const Icon(Icons.cloud_upload_rounded,
-                              size: 16),
-                          label: const Text('Push to OneDrive'),
-                        ),
-                      ],
-                    ),
-                    ListenableBuilder(
-                      listenable: services.modules,
-                      builder: (context, _) {
-                        final mod = services.modules;
-                        if (mod.prefetching) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Downloading offline library: ${mod.prefetchDone}/${mod.prefetchTotal} modules…',
-                                    style: T.tiny.copyWith(color: C.cyan)),
-                                const SizedBox(height: 4),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
-                                  child: LinearProgressIndicator(
-                                    value: mod.prefetchTotal > 0 ? mod.prefetchDone / mod.prefetchTotal : null,
-                                    minHeight: 4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            'Offline status: ${mod.downloadedCount}/${mod.knownCount} learning modules, tasks, calendar & full vault cached locally in SQLite.',
-                            style: T.tiny.copyWith(color: C.text3),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(),
-                    KvRow('Installed', 'v${updater.installedVersion}',
-                        mono: true),
-                    if (updater.latestVersion != null)
-                      KvRow('Latest', 'v${updater.latestVersion}',
-                          mono: true),
-                    if (updater.state != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(updater.state!,
-                            style: T.small.copyWith(color: C.text3)),
-                      ),
-                    if (updater.busy && updater.progress > 0) ...[
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                            value: updater.progress, minHeight: 5),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: updater.busy || !sync.online
-                              ? null
-                              : () => runUpdateFlow(context, updater),
-                          icon: updater.busy
-                              ? const MiniSpinner()
-                              : const Icon(Icons.system_update_rounded,
-                                  size: 16),
-                          label: const Text('Check for update'),
-                        ),
-                        const ApkLinkButton(),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Updates come from your own agent, not an app store and '
-                      'not GitHub directly - so this phone holds no second '
-                      'credential. Every build is signed with the same key, '
-                      'which is what lets it install over the last one.',
-                      style: T.tiny,
-                    ),
-                  ],
-                ),
-              ),
 
               ],
               if (part == 0) ...[
