@@ -106,6 +106,7 @@ class _PlanningViewState extends State<PlanningView> {
         // BI26121005: the week's three and what slate holds for him lead the planning page.
         CompassWeek(plans: plans),
         const CompassSlate(),
+        const CompassNotes(),
         const CompassFocus(),
         const SizedBox(height: 12),
         const CycleGaugeCard(),

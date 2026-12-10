@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:slate_ui/slate_ui.dart' show RowSummary, SlateClient, TodayData;
+import 'package:slate_ui/slate_ui.dart' show RowDetailScreen, RowSummary, SlateClient, TodayData;
 
 import '../../app_scope.dart';
+import '../../data/note_entries.dart';
 import '../../services/slate_hub_client.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
@@ -192,6 +193,110 @@ class _CompassSlateState extends State<CompassSlate> {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text('· ${r.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small),
                 ),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+}
+
+
+/// BI26121010 (Sconl, 10 Dec 2026: Compass "syncing with slate on notes and tasks"): his study notes as planning
+/// input. Notes still waiting for a session to act on them, newest first, and the ones already acted on with the slate
+/// row each became; a row opens in place (hub reads it by id alone, project `_`). Read from the phone's own notes, so it
+/// works offline; the `distilled=` and `row=` stamps arrive from the notes ledger (`_kit/bin/learning/notes.js stamp`).
+class NotesDigest {
+  const NotesDigest(this.pending, this.filed, this.pendingCount);
+  final List<NoteEntry> pending;
+  final List<NoteEntry> filed;
+  final int pendingCount;
+}
+
+/// The newest [take] pending notes and the newest [take] notes that carry a row id, from module note texts.
+NotesDigest notesDigest(Iterable<String> texts, {int take = 3}) {
+  final all = [for (final t in texts) ...parseNoteEntries(t).where((e) => e.id != 'legacy' && e.text.trim().isNotEmpty)];
+  int byNewest(NoteEntry a, NoteEntry b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0));
+  final pending = all.where((e) => !e.isDistilled).toList()..sort(byNewest);
+  final filed = all.where((e) => e.row.isNotEmpty).toList()..sort(byNewest);
+  return NotesDigest(pending.take(take).toList(), filed.take(take).toList(), pending.length);
+}
+
+class CompassNotes extends StatefulWidget {
+  const CompassNotes({super.key, this.texts});
+
+  /// Module note texts, for tests; the phone's own notes otherwise.
+  final List<String>? texts;
+
+  @override
+  State<CompassNotes> createState() => _CompassNotesState();
+}
+
+class _CompassNotesState extends State<CompassNotes> {
+  Future<NotesDigest>? _load;
+
+  Future<NotesDigest> _fetch() async {
+    final texts = widget.texts ?? [for (final r in await AppScope.of(context).db.allLessonNotes()) fmt.s(r['text'])];
+    return notesDigest(texts);
+  }
+
+  void _open(String id) {
+    final app = AppScope.of(context);
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RowDetailScreen(client: HubSlateClient(app.api), stepUp: passkeyWriteStepUp(app.api, app.session.passkeys), id: id, project: '_'),
+      ),
+    );
+  }
+
+  String _line(NoteEntry e) {
+    final t = e.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length > 90 ? '${t.substring(0, 89)}…' : t;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _load ??= _fetch();
+    return FutureBuilder<NotesDigest>(
+      future: _load,
+      builder: (context, snap) {
+        final d = snap.data;
+        return Panel(
+          key: const Key('compass-notes'),
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Expanded(child: Text('Notes into plans', style: T.label)),
+              if (d != null) Text('${d.pendingCount} waiting to be acted on', key: const Key('compass-notes-count'), style: T.tiny),
+            ]),
+            const SizedBox(height: 6),
+            if (d == null)
+              Text('Reading your notes...', style: T.small.copyWith(color: C.text3))
+            else ...[
+              if (d.pending.isEmpty) Text('Every note has been acted on.', style: T.small.copyWith(color: C.text2)),
+              for (final e in d.pending)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text('· ${_line(e)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small),
+                ),
+              if (d.filed.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Became work', style: T.small.copyWith(color: C.text2, fontWeight: FontWeight.w600)),
+                for (final e in d.filed)
+                  InkWell(
+                    key: Key('compass-note-row-${e.row}'),
+                    onTap: () => _open(e.row),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(children: [
+                        Badge2(e.row, color: C.greenBg, textColor: C.greenBright),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_line(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small)),
+                      ]),
+                    ),
+                  ),
+              ],
             ],
           ]),
         );

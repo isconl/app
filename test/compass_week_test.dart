@@ -24,4 +24,13 @@ void main() {
     expect(isCheckDay(DateTime(2026, 12, 10)), isFalse); // Thursday
     expect(isCheckDay(DateTime(2026, 12, 11)), isTrue); // Friday
   });
+
+  test('notes digest: pending newest first with a count, and filed notes carry their row (BI26121010)', () {
+    const a = '<!-- note id=a1 created=2026-12-01T10:00:00Z -->\nold pending\n\n<!-- note id=a2 created=2026-12-09T10:00:00Z distilled=filed row=BI26120910 -->\nfiled one';
+    const b = '<!-- note id=b1 created=2026-12-10T08:00:00Z -->\nnew pending\n\n<!-- note id=b2 created=2026-12-08T08:00:00Z distilled=read -->\nread only';
+    final d = notesDigest([a, b]);
+    expect(d.pendingCount, 2);
+    expect(d.pending.map((e) => e.text), ['new pending', 'old pending']);
+    expect(d.filed.map((e) => e.row), ['BI26120910']);
+  });
 }

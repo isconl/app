@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = ''});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = ''});
   final String id;
   final String text;
   final int? anchor;
@@ -35,8 +35,12 @@ class NoteEntry {
   final String distilled;
   bool get isDistilled => distilled.isNotEmpty;
 
+  /// BI26121010: the slate row that holds the action this note became (`row=BI26120910`), stamped beside
+  /// `distilled=` from the notes ledger. Only the id travels; empty when none was filed.
+  final String row;
+
   NoteEntry copyWith({String? text, DateTime? edited}) => NoteEntry(
-      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled);
+      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled, row: row);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -73,6 +77,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       lat: double.tryParse(attrs['lat'] ?? ''),
       lon: double.tryParse(attrs['lon'] ?? ''),
       distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
+      row: RegExp(r'^[A-Z]{1,3}\d{6,10}[a-z]?$').hasMatch(attrs['row'] ?? '') ? attrs['row']! : '',
     ));
   }
   return out;
@@ -95,6 +100,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
     if (e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
     if (e.distilled.isNotEmpty) b.write(' distilled=${e.distilled}');
+    if (e.row.isNotEmpty) b.write(' row=${e.row}');
     b.write(' -->\n');
     b.write(e.text.trim());
   }

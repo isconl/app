@@ -7,7 +7,9 @@ import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import 'common.dart';
+import 'dashboard/dashboard_grid.dart';
 import 'dashboard/space_dashboard.dart';
+import 'dashboard/stat_tile.dart';
 
 /// BI26100915: the Compass home on the phone, the same three parts the web console draws (BI26092644): Focus (the
 /// season line, the 60/30/10 mix with its prompts, the keystone habits by slot), Horizons (the goals, passed in) and
@@ -179,11 +181,51 @@ class _CompassFocusState extends State<CompassFocus> {
         if (_failed && eq == null) Text('The calendar did not answer.', style: T.small.copyWith(color: C.text3)),
         if (eq != null && eq['stillweek'] == true)
           const Panel(child: Text('The Stillweek belongs to no cycle: rest and review.')),
-        if (cycle != null) _mixCard(cycle, eq ?? const {}),
+        if (cycle != null) ...[_focusTiles(cycle, eq ?? const {}), const SizedBox(height: 12), _mixCard(cycle, eq ?? const {})],
         const SizedBox(height: 12),
         _habits(context),
       ],
     );
+  }
+
+  /// BI26121010 (Sconl, 10 Dec 2026: Compass "more intuitive, elegant"): the focus reads first as four dashboard
+  /// tiles, the same tiles as the Systems dashboard, each opening the choice it names. The mix bar and the prompts
+  /// stay below for the detail.
+  Widget _focusTiles(Map<String, dynamic> cycle, Map<String, dynamic> eq) {
+    final parts = mixParts(fmt.m(cycle['mix']));
+    final day = (eq['day'] is num) ? (eq['day'] as num).toInt() : 0;
+    final p = mixPrompts(cycle, day);
+    final nextKey = fmt.s(fmt.m(cycle['next'])['cycleKey']);
+    final thisKey = cycleKeyOf(eq) ?? '';
+    final tenth = parts.length >= 3 ? parts[2].word : null;
+    return DashboardGrid(key: const Key('compass-focus-tiles'), items: [
+      DashItem(StatTile(
+        key: const ValueKey('focus-primary'),
+        label: 'Primary focus',
+        value: parts.isEmpty ? null : parts.first.word,
+        caption: parts.isEmpty ? null : 'carries ${parts.first.weight} in every 100 this cycle',
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('focus-day'),
+        label: 'Cycle day',
+        value: day > 0 ? '$day' : null,
+        caption: day >= 15 ? 'second half: time to name what comes next' : 'first half: build on the primary',
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('focus-tenth'),
+        label: 'The 10% word',
+        value: p.emptyTenth || tenth == null ? 'open' : tenth,
+        caption: p.emptyTenth ? 'tap to name it' : 'the experiment this cycle',
+        onTap: p.emptyTenth && thisKey.isNotEmpty ? () => _askWord(thisKey, 'Fill the 10% slot') : null,
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('focus-next'),
+        label: 'Next cycle',
+        value: p.held ? 'held' : (p.queuedWord ?? (p.chooseNext ? 'not chosen' : 'later')),
+        caption: p.chooseNext ? 'tap to choose the word entering at 10%' : 'chosen from day 15',
+        onTap: p.chooseNext && nextKey.isNotEmpty ? () => _askWord(nextKey, 'The word that enters at 10%') : null,
+      )),
+    ]);
   }
 
   Widget _mixCard(Map<String, dynamic> cycle, Map<String, dynamic> eq) {

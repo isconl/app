@@ -68,4 +68,14 @@ void main() {
     expect(again.last.isDistilled, isFalse);
     expect(parseNoteEntries('<!-- note id=x distilled="<b>" -->\nx').first.distilled, '');
   });
+
+  test('a row id stamped beside distilled= reads and round-trips; a malformed one is dropped (BI26121010)', () {
+    const t = '<!-- note id=n1 created=2026-12-09T10:00:00Z distilled=filed row=BI26120910 -->\nfresh notes daily\n\n<!-- note id=n2 distilled=acted row=not-a-row -->\nother';
+    final es = parseNoteEntries(t);
+    expect(es[0].row, 'BI26120910');
+    expect(es[0].distilled, 'filed');
+    expect(es[1].row, '');
+    expect(serializeNoteEntries(es), contains('distilled=filed row=BI26120910 -->'));
+    expect(parseNoteEntries(serializeNoteEntries(es))[0].row, 'BI26120910');
+  });
 }
