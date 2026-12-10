@@ -17,6 +17,9 @@ import 'circle.dart';
 /// publishing (Buffer) underneath, saying plainly when it is not connected.
 class SocialView extends StatefulWidget {
   const SocialView({super.key, this.compose = false});
+
+  /// Days until this person is due a touch (zero or less is due now); shared with the Systems Today row.
+  static int? dueInOf(Map<String, dynamic> p, DateTime now) => _SocialViewState.dueInOf(p, now);
   final bool compose;
 
   @override

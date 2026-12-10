@@ -8,8 +8,55 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/dashboard/dashboard.dart';
 import '../shell.dart' show SecondaryScreen;
+import '../../data/note_entries.dart';
+import '../../study/learning_activity.dart';
+import 'ispark_dashboard.dart' show StudyActivityView;
 import 'slate.dart';
+import 'slate_decisions.dart';
+import 'social.dart';
+import 'study_notes_view.dart';
 import 'systems_dash_model.dart';
+
+/// BI26121004 (Sconl, 10 Dec: "the dashboard to be more deliberate with actual helpful stats"): the four figures he
+/// acts on today. Null means not known yet, shown as the empty state rather than a guessed zero.
+class TodayFigures {
+  const TodayFigures({this.streak, this.notesPending, this.decisions, this.wabbaDue});
+  final int? streak;
+  final int? notesPending;
+  final int? decisions;
+  final int? wabbaDue;
+}
+
+/// Counts from the snapshots and the phone's own notes, so every figure works offline from the last sync.
+Future<TodayFigures> computeTodayFigures(AppServices services) async {
+  final now = DateTime.now();
+  int? streak, pending, decisions, wabba;
+  try {
+    final sessions = await LearningActivity.of(services).sessionsSince(now.subtract(const Duration(days: 400)));
+    streak = LearningStats.compute(sessions: sessions, now: now).currentStreak;
+  } catch (_) {}
+  try {
+    var n = 0;
+    for (final row in await services.db.allLessonNotes()) {
+      n += parseNoteEntries(fmt.s(row['text'])).where((e) => !e.isDistilled).length;
+    }
+    pending = n;
+  } catch (_) {}
+  final dec = services.store.slateDecisions.value;
+  if (dec != null) {
+    decisions = fmt.lm(fmt.m(dec)['groups']).fold<int>(0, (a, g) => a + fmt.lm(g['rows']).length);
+  }
+  final circle = services.store.circle.value;
+  if (circle != null) {
+    wabba = fmt.lm(fmt.m(circle)['people']).where((p) {
+      final g = '${fmt.s(p['GROUP'])} ${fmt.s(p['CIRCLE'])} ${fmt.s(p['ORG'])}'.toLowerCase();
+      if (!g.contains('wabba')) return false;
+      final d = SocialView.dueInOf(p, now);
+      return d != null && d <= 0;
+    }).length;
+  }
+  return TodayFigures(streak: streak, notesPending: pending, decisions: decisions, wabbaDue: wabba);
+}
 
 /// BI26100131: the Systems landing as a dashboard. Engines marked down show
 /// red and open Ops; the slate split opens the Slate view's Register tab. Figures with no source
@@ -26,8 +73,10 @@ class SystemsDashboard extends StatelessWidget {
     this.onOpenSlate,
     this.latestVersion,
     this.updateAvailable = false,
+    this.today = const TodayFigures(),
   });
   final SystemsDash dash;
+  final TodayFigures today;
   final int outboxPending;
   final String installedVersion;
 
@@ -54,7 +103,40 @@ class SystemsDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final syncTone = ageTone(dash.syncAge);
+    void push(String title, Widget child) => Navigator.push(
+        context, MaterialPageRoute<void>(builder: (_) => SecondaryScreen(title: title, child: child)));
+    String? n(int? v) => v?.toString();
     return DashboardGrid(items: [
+      // BI26121004: Today first, each figure opens the place where he acts on it.
+      DashItem(StatTile(
+        key: const ValueKey('today-streak'),
+        label: 'Study streak',
+        value: n(today.streak),
+        unit: 'd',
+        caption: 'days in a row with reading',
+        onTap: () => push('Study activity', StudyActivityView(data: AppScope.of(context).store.learning.value)),
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('today-notes'),
+        label: 'Notes to distil',
+        value: n(today.notesPending),
+        caption: 'study notes not yet acted on',
+        onTap: () => push('Study notes', const StudyNotesView()),
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('today-decisions'),
+        label: 'Waiting on you',
+        value: n(today.decisions),
+        caption: 'slate decisions and hands steps',
+        onTap: () => push('Decisions & Risks', const DecisionsView()),
+      )),
+      DashItem(StatTile(
+        key: const ValueKey('today-wabba'),
+        label: 'wabba follow-ups',
+        value: n(today.wabbaDue),
+        caption: 'people due a touch now',
+        onTap: () => push('Buffer', const SocialView()),
+      )),
       DashItem(
         DashTile(
           label: 'Fleet health',
@@ -154,10 +236,31 @@ class SystemsDashboardHost extends StatefulWidget {
 }
 
 class _SystemsDashboardHostState extends State<SystemsDashboardHost> {
+  TodayFigures _today = const TodayFigures();
+  bool _computing = false;
+
+  Future<void> _refreshToday() async {
+    if (_computing || !mounted) return;
+    _computing = true;
+    try {
+      final t = await computeTodayFigures(AppScope.of(context));
+      if (mounted) setState(() => _today = t);
+    } finally {
+      _computing = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final st = AppScope.of(context).store;
+      for (final s in [st.slateDecisions, st.circle]) {
+        s.hydrate().then((_) {
+          if (mounted) s.refresh().whenComplete(_refreshToday);
+        });
+      }
+      _refreshToday();
       // The App tile is state-aware on its own: a quiet look for a newer build,
       // shown as text. Installing stays in Settings (runUpdateFlow).
       AppScope.of(context).updater.refreshAvailability();
@@ -193,6 +296,7 @@ class _SystemsDashboardHostState extends State<SystemsDashboardHost> {
           onOpenSub: widget.onOpenSub,
           latestVersion: u.latestVersion,
           updateAvailable: u.updateAvailable,
+          today: _today,
         );
       },
     );
