@@ -39,7 +39,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
 
   /// BI26121001 (Sconl, 10 Dec): "the actual messages collapsible so that we save on real estate". Every note starts
   /// as one line; the chevron opens it in place, a tap on the card still opens the note card.
-  final Set<String> _open = {};
+  final Set<String> _expanded = {};
   LessonNotesRepository? _repo;
 
   @override
@@ -123,7 +123,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
       if (e.anchor != null) 'Paragraph ${(e.anchor! + 1).toString().padLeft(2, '0')}' else 'Whole module',
       if (e.edited != null) 'edited',
     ].join(' · ');
-    final open = _open.contains(e.id);
+    final open = _expanded.contains(e.id);
     return Padding(
       key: Key('module-note-${e.id}'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -151,7 +151,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
                   InkWell(
                     key: Key('module-note-toggle-${e.id}'),
                     customBorder: const CircleBorder(),
-                    onTap: () => setState(() => open ? _open.remove(e.id) : _open.add(e.id)),
+                    onTap: () => setState(() => open ? _expanded.remove(e.id) : _expanded.add(e.id)),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: C.text3),
