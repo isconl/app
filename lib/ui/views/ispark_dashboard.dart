@@ -36,8 +36,12 @@ import 'learning.dart' show LearningGroup;
 
 /// Builds [LearningStats] for the library snapshot [data], live.
 class LearningStatsBuilder extends StatefulWidget {
-  const LearningStatsBuilder({super.key, required this.data, required this.builder});
+  const LearningStatsBuilder({super.key, required this.data, required this.builder, this.showSources = false});
   final dynamic data;
+
+  /// BI26121104: a line under the charts naming where the numbers came from (this phone, the server), with a retry
+  /// when the server could not be read, so empty charts are never a mystery.
+  final bool showSources;
   final Widget Function(BuildContext context, LearningStats stats, Map<String, TrackInfo> tracks, LearningActivity a) builder;
 
   @override
@@ -50,7 +54,10 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
   Map<String, TrackInfo> _tracks = const {};
   Map<String, int> _server = const {};
   bool _serverLoaded = false;
+  String? _serverError;
+  int _serverTries = 0;
   Timer? _timer;
+  Timer? _retry;
   int _seen = -1;
 
   @override
@@ -74,6 +81,7 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
   void dispose() {
     _a?.removeListener(_maybe);
     _timer?.cancel();
+    _retry?.cancel();
     super.dispose();
   }
 
@@ -81,13 +89,33 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
     if (_a!.version != _seen) _compute();
   }
 
+  // BI26121104 (Sconl, 11 Dec 2026: "the data and analytics here need to work"): the server's activity days used to
+  // be read once, and a failure was swallowed, so a bad network at open left the year and the totals short with no
+  // sign why. Now a failure is kept, shown on the sources line, and retried three times (15 s, 45 s, 2 min 15 s).
   Future<void> _loadServer(AppServices services) async {
+    _serverTries++;
     try {
       final c = await HubStudyExtrasApi(services.api).studyContributions();
       _server = {for (final d in c.days) d.date: d.count};
-    } catch (_) {}
+      _serverError = null;
+    } catch (e) {
+      _serverError = _plainError(e);
+      if (_serverTries < 4 && mounted) {
+        _retry?.cancel();
+        _retry = Timer(Duration(seconds: 15 * math.pow(3, _serverTries - 1).toInt()), () {
+          if (mounted) _loadServer(services);
+        });
+      }
+    }
     _serverLoaded = true;
-    _compute();
+    if (mounted) _compute();
+  }
+
+  void _retryNow() {
+    _retry?.cancel();
+    _serverTries = 0;
+    setState(() => _serverError = null);
+    _loadServer(AppScope.of(context));
   }
 
   Future<void> _compute() async {
@@ -147,7 +175,59 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
     if (s == null || !_serverLoaded && s.sessionsCount == 0) {
       return const Padding(padding: EdgeInsets.all(40), child: Center(child: MiniSpinner(size: 20)));
     }
-    return widget.builder(context, s, _tracks, _a!);
+    final body = widget.builder(context, s, _tracks, _a!);
+    if (!widget.showSources) return body;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      body,
+      LearningSourcesLine(
+        sessions: s.sessionsCount,
+        serverDays: _server.values.where((v) => v > 0).length,
+        serverError: _serverError,
+        onRetry: _retryNow,
+      ),
+    ]);
+  }
+}
+
+String _plainError(Object e) {
+  final t = e.toString();
+  if (RegExp(r'SocketException|Failed host lookup|Connection (refused|reset)|Network', caseSensitive: false).hasMatch(t)) {
+    return 'no connection to the server';
+  }
+  if (RegExp(r'\b401\b|\b403\b|unauthori|sign in', caseSensitive: false).hasMatch(t)) return 'signed out of the server';
+  if (RegExp(r'\b404\b').hasMatch(t)) return 'the server does not serve study activity yet';
+  if (RegExp(r'Timeout', caseSensitive: false).hasMatch(t)) return 'the server took too long';
+  return 'the server could not be read';
+}
+
+/// BI26121104: where the dashboard's numbers come from, in one quiet line, and a retry when the server failed.
+class LearningSourcesLine extends StatelessWidget {
+  const LearningSourcesLine({super.key, required this.sessions, required this.serverDays, this.serverError, this.onRetry});
+  final int sessions;
+  final int serverDays;
+  final String? serverError;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final bad = serverError != null;
+    return Padding(
+      key: const Key('ispark-sources'),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 24),
+      child: Row(children: [
+        Icon(bad ? Icons.cloud_off_rounded : Icons.cloud_done_rounded, size: 14, color: bad ? C.amber : C.text3),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '$sessions ${sessions == 1 ? 'session' : 'sessions'} from your phones · '
+            '${bad ? 'server: $serverError' : '$serverDays active ${serverDays == 1 ? 'day' : 'days'} from the server'}',
+            style: T.tiny.copyWith(color: bad ? C.amber : C.text3),
+          ),
+        ),
+        if (bad && onRetry != null)
+          TextButton(key: const Key('ispark-sources-retry'), onPressed: onRetry, child: const Text('Retry')),
+      ]),
+    );
   }
 }
 
@@ -188,8 +268,8 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         decoration: BoxDecoration(
           color: C.panel,
           borderRadius: BorderRadius.circular(16),
@@ -207,10 +287,10 @@ class _Card extends StatelessWidget {
             Expanded(child: Text(title.toUpperCase(), style: T.label.copyWith(letterSpacing: 0.9, color: C.text2))),
           ]),
           if (caption != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(caption!, style: T.tiny.copyWith(color: C.text3)),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           child,
         ]),
       );
@@ -291,6 +371,19 @@ class _DashPairs {
 
 // ── the dashboard ──────────────────────────────────────────────────────────
 
+/// BI26121104: a quiet section head between groups of cards.
+class _Section extends StatelessWidget {
+  const _Section(this.title, {this.first = false});
+  final String title;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(2, first ? 4 : 12, 2, 10),
+        child: Text(title, style: T.title.copyWith(fontSize: 15, color: C.text2)),
+      );
+}
+
 class IsparkDashboard extends StatelessWidget {
   const IsparkDashboard({super.key, required this.data});
   final dynamic data;
@@ -298,6 +391,7 @@ class IsparkDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LearningStatsBuilder(
         data: data,
+        showSources: true,
         builder: (context, s, tracks, a) => IsparkCharts(stats: s, tracks: tracks, activity: a),
       );
 }
@@ -317,12 +411,16 @@ class IsparkCharts extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // BI26112930: the shared layout on top (square hero, two rows, the three-stat strip), then iSpark's own
-            // large cards, each followed by two small ones.
+            // large cards, each followed by two small ones. BI26121104: grouped under three quiet section heads
+            // (At a glance, Rhythm, Progress) so the long page reads in parts.
+            const _Section('At a glance', first: true),
             SpaceDashboard(top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
+            const _Section('Rhythm'),
             _last30(s),
             _pair(_DashPairs.after30(s)),
             _whenYouLearn(s),
             _pair(_DashPairs.afterWhen(s)),
+            const _Section('Progress'),
             _whereTimeGoes(s, tracks),
             _trackRings(s, tracks),
             _finishingPace(s),
@@ -378,10 +476,10 @@ class IsparkCharts extends StatelessWidget {
       ];
 
   Widget _pair(List<DashStat> two) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 16),
         child: Row(children: [
           Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[0]))),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[1]))),
         ]),
       );

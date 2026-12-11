@@ -330,14 +330,26 @@ class _SpaceViewState extends State<SpaceView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // BI26121104 (Sconl, 11 Dec 2026: "a sort of title or label or header in the view that lets me know what rail
+        // view I am in"): in rail mode the icons carry no words, so the view names itself: the space, then the
+        // destination open now. Tabs mode already shows the destination names, so it stays as it was.
+        ValueListenableBuilder<SpaceNav>(
+          valueListenable: SpaceNavMode.mode,
+          builder: (context, mode, _) => mode == SpaceNav.rail
+              ? SpaceViewLabel(
+                  space: spaceTitles[widget.space] ?? _titleCase(widget.space),
+                  destination: _tabs[_railIndex].label,
+                )
+              : const SizedBox.shrink(),
+        ),
         if (widget.top != null)
           Padding(
-            padding: EdgeInsets.fromLTRB(14, 10, 14, hasSearch ? 0 : 6),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, hasSearch ? 0 : 8),
             child: widget.top,
           ),
         if (hasSearch)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: KeyedSubtree(
               key: widget.searchKey ?? Key('${widget.space}-search-entry'),
               child: SpaceSearchEntry(hint: widget.searchHint!, onTap: _search),
@@ -345,7 +357,7 @@ class _SpaceViewState extends State<SpaceView> {
           ),
         if (widget.subtitle != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(widget.subtitle!, key: widget.subtitleKey, style: T.small.copyWith(color: C.text3)),
           ),
         Expanded(
@@ -385,6 +397,52 @@ class _SpaceViewState extends State<SpaceView> {
     try {
       writeTabIndex(AppScope.of(context).db, widget.space, i);
     } catch (_) {}
+  }
+}
+
+String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// BI26121104: the label at the top of a space in rail mode: the space's name as a small green eyebrow, then the
+/// destination open now in the title size. It changes with a short cross-fade when another rail icon is tapped.
+class SpaceViewLabel extends StatelessWidget {
+  const SpaceViewLabel({super.key, required this.space, required this.destination});
+  final String space;
+  final String destination;
+
+  @override
+  Widget build(BuildContext context) {
+    // Overview is the space's own dashboard, so it is named by the space alone.
+    final overview = destination == 'Overview';
+    return Padding(
+      key: const Key('space-view-label'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
+      child: Semantics(
+        header: true,
+        label: overview ? space : '$space, $destination',
+        excludeSemantics: true,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(a), child: child),
+          ),
+          child: Row(
+            key: ValueKey('$space/$destination'),
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(space, style: T.label.copyWith(color: C.green, letterSpacing: 0.6)),
+                  const SizedBox(height: 3),
+                  Text(overview ? 'Overview' : destination,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline.copyWith(fontSize: 22)),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

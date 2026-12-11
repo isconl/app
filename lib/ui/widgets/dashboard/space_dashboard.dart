@@ -148,9 +148,10 @@ class SpaceDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 12), child: top)),
+        if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 14), child: top)),
         rise(LayoutBuilder(builder: (context, c) {
-          const gap = 10.0;
+          // BI26121104: a little more air between the hero and its side cards, app-wide.
+          const gap = Sz.gap;
           final half = (c.maxWidth - gap) / 2;
           final square = half.clamp(140.0, 320.0);
           final rowH = (square - gap) / 2;
@@ -170,20 +171,20 @@ class SpaceDashboard extends StatelessWidget {
             ]),
           );
         })),
-        const SizedBox(height: 10),
+        const SizedBox(height: Sz.gap),
         rise(DashTriStrip(stats: tri)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         for (final b in blocks) ...[
           rise(DashLargeCard(block: b)),
           if (b.pair.isNotEmpty) ...[
             rise(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var k = 0; k < b.pair.length && k < 2; k++) ...[
-                if (k == 1) const SizedBox(width: 10),
+                if (k == 1) const SizedBox(width: Sz.gap),
                 Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: b.pair[k]))),
               ],
               if (b.pair.length == 1) const Expanded(child: SizedBox()),
             ])),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
           ],
         ],
       ],
