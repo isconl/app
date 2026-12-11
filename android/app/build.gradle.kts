@@ -40,7 +40,8 @@ android {
 
     defaultConfig {
         applicationId = "com.sconl.isconl"
-        minSdk = flutter.minSdkVersion
+        // BI26121006: the health plugin (Health Connect) needs API 26.
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

@@ -14,6 +14,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math show max;
 import 'dart:math' show Random;
 
 import 'package:flutter/widgets.dart';
@@ -22,6 +23,9 @@ import '../console/console_mode.dart' show ConsoleKeyValue;
 
 /// BI26112933: the other devices' share of a day, summed, as pulled from the server.
 String analyticsRemoteKey(DateTime d) => analyticsDayKey(d).replaceFirst('analytics.day.', 'analytics.remote.');
+
+/// BI26121006: counters named `g:...` are gauges (a reading for the day, set rather than added).
+bool isGaugeKey(String k) => k.startsWith('g:');
 
 String analyticsDayKey(DateTime d) =>
     'analytics.day.${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -53,7 +57,9 @@ class AnalyticsDay {
       };
 
   void merge(AnalyticsDay o) {
-    o.counts.forEach((k, v) => counts[k] = (counts[k] ?? 0) + v);
+    // BI26121006: a gauge (`g:` prefix, e.g. last night's sleep minutes) is a reading, not an event count, so two
+    // sources of the same reading keep the larger rather than adding up.
+    o.counts.forEach((k, v) => counts[k] = isGaugeKey(k) ? math.max(counts[k] ?? 0, v) : (counts[k] ?? 0) + v);
     o.seconds.forEach((k, v) => seconds[k] = (seconds[k] ?? 0) + v);
     for (var i = 0; i < 24; i++) {
       hours[i] += o.hours[i];
@@ -172,6 +178,35 @@ class Analytics extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// BI26121006: sets gauge [name] (must start with `g:`) on the day of [date] to [value]. Re-reading the same day
+  /// replaces the value, so repeated reads never add up; the server keeps the largest per device, day and key.
+  void setGauge(DateTime date, String name, int value) {
+    assert(isGaugeKey(name));
+    if (!isGaugeKey(name) || value < 0) return;
+    final day = DateTime(date.year, date.month, date.day);
+    final key = analyticsDayKey(day);
+    final g = _gauges.putIfAbsent(key, () => {});
+    if (g[name] == value) return;
+    g[name] = value;
+    _gaugeDates[key] = day;
+    _cache.remove(key);
+    notifyListeners();
+  }
+
+  final Map<String, Map<String, int>> _gauges = {};
+  final Map<String, DateTime> _gaugeDates = {};
+
+  /// Gauge [name] for [date] from this phone, falling back to the other phones' share; null when none has it.
+  Future<int?> gauge(DateTime date, String name) async {
+    final day = DateTime(date.year, date.month, date.day);
+    final key = analyticsDayKey(day);
+    final pending = _gauges[key]?[name];
+    if (pending != null) return pending;
+    final local = (await _read(key, day)).counts[name];
+    if (local != null) return local;
+    return (await _readRemote(day))?.counts[name];
+  }
+
   void addSeconds(String name, int secs) {
     if (secs <= 0) return;
     final d = _today();
@@ -249,6 +284,7 @@ class Analytics extends ChangeNotifier {
       if (remote != null) d.merge(remote);
       final p = _pending[key];
       if (p != null) d.merge(p);
+      _gauges[key]?.forEach((k, v) => d.counts[k] = v);
       if (i == 0) {
         for (final e in _running.entries) {
           d.seconds[e.key] = (d.seconds[e.key] ?? 0) + now.difference(e.value).inSeconds.clamp(0, 4 * 3600);
@@ -289,18 +325,26 @@ class Analytics extends ChangeNotifier {
   /// Writes what is pending into its day.
   Future<void> flush() async {
     final store = _store;
-    if (store == null || _pending.isEmpty) return;
+    if (store == null || (_pending.isEmpty && _gauges.isEmpty)) return;
     final batch = Map.of(_pending);
     _pending.clear();
-    for (final e in batch.entries) {
-      final day = await _read(e.key, e.value.date);
-      day.merge(e.value);
+    final gauges = Map.of(_gauges);
+    _gauges.clear();
+    final keys = {...batch.keys, ...gauges.keys};
+    for (final key in keys) {
+      final date = batch[key]?.date ?? _gaugeDates[key]!;
+      final day = await _read(key, date);
+      final p = batch[key];
+      if (p != null) day.merge(p);
+      gauges[key]?.forEach((k, v) => day.counts[k] = v);
       try {
-        await store.write(e.key, jsonEncode(day.toJson()));
-        _cache.remove(e.key);
-        await _markDirty(e.key.substring('analytics.day.'.length));
+        await store.write(key, jsonEncode(day.toJson()));
+        _cache.remove(key);
+        await _markDirty(key.substring('analytics.day.'.length));
       } catch (_) {
-        _pending.putIfAbsent(e.key, () => AnalyticsDay(e.value.date)).merge(e.value);
+        if (p != null) _pending.putIfAbsent(key, () => AnalyticsDay(date)).merge(p);
+        final g = gauges[key];
+        if (g != null) _gauges.putIfAbsent(key, () => {}).addAll(g);
       }
     }
   }
@@ -396,6 +440,8 @@ class Analytics extends ChangeNotifier {
   @visibleForTesting
   void resetForTest() {
     _pending.clear();
+    _gauges.clear();
+    _gaugeDates.clear();
     _cache.clear();
     _remoteCache.clear();
     _running.clear();

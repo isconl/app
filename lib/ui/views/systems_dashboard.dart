@@ -12,6 +12,9 @@ import '../../data/note_entries.dart';
 import '../../study/learning_activity.dart';
 import 'ispark_dashboard.dart' show StudyActivityView;
 import 'slate.dart';
+import 'health_view.dart';
+import '../../services/health_metrics.dart';
+import '../../data/analytics.dart' show Analytics;
 import 'slate_decisions.dart';
 import 'social.dart';
 import 'study_notes_view.dart';
@@ -20,8 +23,13 @@ import 'systems_dash_model.dart';
 /// BI26121004 (Sconl, 10 Dec: "the dashboard to be more deliberate with actual helpful stats"): the four figures he
 /// acts on today. Null means not known yet, shown as the empty state rather than a guessed zero.
 class TodayFigures {
-  const TodayFigures({this.streak, this.notesPending, this.decisions, this.wabbaDue});
+  const TodayFigures({this.streak, this.notesPending, this.decisions, this.wabbaDue, this.sleepMin, this.sleepAvgMin,
+      this.sleepTrend = const []});
   final int? streak;
+  /// BI26121006: last night's sleep and the 7-night average, minutes, from Health Connect via the day gauges.
+  final int? sleepMin;
+  final int? sleepAvgMin;
+  final List<double> sleepTrend;
   final int? notesPending;
   final int? decisions;
   final int? wabbaDue;
@@ -55,7 +63,25 @@ Future<TodayFigures> computeTodayFigures(AppServices services) async {
       return d != null && d <= 0;
     }).length;
   }
-  return TodayFigures(streak: streak, notesPending: pending, decisions: decisions, wabbaDue: wabba);
+  int? sleep, sleepAvg;
+  var sleepTrend = const <double>[];
+  try {
+    // A fresh read books new gauges when Health Connect is connected; the gauges alone work offline and on the
+    // second phone.
+    await HealthMetrics.instance.read();
+    final g = await sleepFromGauges(Analytics.instance, now: now);
+    sleep = g.lastNight;
+    sleepAvg = g.avg7;
+    sleepTrend = g.trend;
+  } catch (_) {}
+  return TodayFigures(
+      streak: streak,
+      notesPending: pending,
+      decisions: decisions,
+      wabbaDue: wabba,
+      sleepMin: sleep,
+      sleepAvgMin: sleepAvg,
+      sleepTrend: sleepTrend);
 }
 
 /// BI26100131: the Systems landing as a dashboard. Engines marked down show
@@ -129,6 +155,17 @@ class SystemsDashboard extends StatelessWidget {
         value: n(today.decisions),
         caption: 'slate decisions and hands steps',
         onTap: () => push('Decisions & Risks', const DecisionsView()),
+      )),
+      // BI26121006: sleep from the watch, through Health Connect.
+      DashItem(StatTile(
+        key: const ValueKey('today-sleep'),
+        label: 'Sleep',
+        value: sleepLabel(today.sleepMin),
+        trend: today.sleepTrend,
+        caption: today.sleepAvgMin == null
+            ? 'connect the watch through Health Connect'
+            : 'last night · 7-night avg ${sleepLabel(today.sleepAvgMin)}',
+        onTap: () => push('Health', const HealthView()),
       )),
       DashItem(StatTile(
         key: const ValueKey('today-wabba'),
