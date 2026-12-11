@@ -9,6 +9,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show ShellAppBar;
 import '../widgets/common.dart';
 import '../widgets/space_header.dart';
+import 'docket_engagement.dart';
 
 /// Corporate Engagements, from /api/corporate.
 ///
@@ -478,6 +479,15 @@ class DocketDashboard extends StatelessWidget {
               DashStat(label: 'roles held', value: roles.values.where((r) => r.isNotEmpty).toSet().length.toDouble(), color: C.amber),
             ],
             blocks: [
+              // BI26120613: each engagement's workspace (follow-ups, tasks, documents) one tap from the landing.
+              DashBlock(
+                title: 'Engagements',
+                caption: 'Who to follow up, what is due, and the documents, per engagement.',
+                accent: C.amber,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final e in docketEngagements(store.corporate.value)) EngagementCard(engagement: e),
+                ]),
+              ),
               DashBlock(
                 title: 'On the docket',
                 caption: 'Each corporate engagement and the role in it.',

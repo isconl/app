@@ -285,6 +285,9 @@ HoldMediaItem _mediaItemOf(HoldEntry e) => HoldMediaItem(
       modified: e.modified,
     );
 
+/// BI26120613: the same preview (PDF pages drawn, Open, Save to phone) for a file found elsewhere, e.g. Docket.
+Future<void> openHoldEntry(BuildContext context, HoldApi api, HoldEntry e) => _openEntry(context, api, e);
+
 /// 5 Dec 2026: photos, videos and sound files open full screen (zoom, play with full controls, save to the phone); the
 /// rest open in a sheet with a preview where one is possible, and Open and Save to phone buttons.
 Future<void> _openEntry(BuildContext context, HoldApi api, HoldEntry e) async {
