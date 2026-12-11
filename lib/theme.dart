@@ -123,8 +123,10 @@ class Sz {
   /// pills (about a third of the height), never a full pill and never a sharp box. Every button theme reads this.
   static const rButton = 12.0;
   static const buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(rButton)));
-  static const pad = TokenSize.pad; // card padding
-  static const gap = TokenSize.gap; // grid gap
+  // BI26121104 (Sconl, 11 Dec 2026: "some of the elements feel claustrophobic to each other, this is throughout the
+  // whole app"): two steps more room than the token file's 14 and 10, for every card and grid that reads these.
+  static const pad = TokenSize.pad + 2; // card padding
+  static const gap = TokenSize.gap + 2; // grid gap
 
   /// Below this width, the web build gets the phone-shaped [Shell] instead
   /// of [DesktopShell] - see ui/adaptive_shell.dart.
