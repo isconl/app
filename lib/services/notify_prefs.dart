@@ -20,7 +20,9 @@ enum NotifyKind {
   clock('Clock', 'A clock entry the work-hours book could not take'),
   readiness('Readiness', 'Kit expiry reminders and missed check-in nudges'),
   weatherMorning('Morning weather', "Today's forecast for where you are"),
-  weatherRain('Rain coming', 'When rain is likely in the next two hours');
+  weatherRain('Rain coming', 'When rain is likely in the next two hours'),
+  habits('Habit reminders', 'At the times set on each habit, asking whether it is done'),
+  focus('Focus session', 'When a focus session reaches its planned end');
 
   const NotifyKind(this.label, this.detail);
   final String label;
