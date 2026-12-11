@@ -1,0 +1,349 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import 'package:video_player/video_player.dart';
+
+import '../../console/card_video.dart';
+import '../../theme.dart';
+import '../note_spot.dart';
+import 'brand.dart' show MonoBrandMark;
+import 'note_card.dart';
+
+/// 5 Dec 2026 (Sconl's note): the logo button is the one primary floating button, on every view, at any time.
+///
+/// It lives above the navigator (MaterialApp.builder), so no view can lose it. A tap spins the logo and fans out two
+/// buttons above it: a pen for a note (the card knows the view it was opened on, [NoteSpots]) and the agent chat.
+/// It steps out of the way over dialogs, sheets and menus, while the keyboard is up, and before sign-in; over the
+/// shell it sits above the bottom bar exactly where the Assistant button used to be, so the views' own small buttons
+/// ([ViewFab]) still stack on its centre line.
+/// One extra button in the logo's fan (BI26120611), stacked between the pen and the chat.
+class GlobalFabExtra {
+  const GlobalFabExtra({required this.icon, required this.tip, required this.key, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String tip;
+  final Key key;
+  final VoidCallback onTap;
+
+  /// A switch that is on (the tutor while ask mode is on).
+  final bool selected;
+}
+
+class GlobalFab extends ChangeNotifier {
+  GlobalFab._();
+  static final instance = GlobalFab._();
+
+  final observer = NoteSpotObserver();
+
+  /// The navigator the overlay opens its cards on.
+  GlobalKey<NavigatorState>? navigatorKey;
+
+  /// Set by the shell while it is on screen (after sign-in).
+  bool _shellUp = false;
+  bool get shellUp => _shellUp;
+  set shellUp(bool v) {
+    if (_shellUp == v) return;
+    _shellUp = v;
+    _later();
+  }
+
+  /// The shell's bottom bar height, so the button sits above it on the shell's own page.
+  double _barHeight = 0;
+  set barHeight(double v) {
+    if ((_barHeight - v).abs() < 0.5) return;
+    _barHeight = v;
+    _later();
+  }
+
+  /// BI26120611 (Sconl, 6 Dec): a view may add its own small buttons to the fan. The module view is the one that does:
+  /// notes, scroll to top, tutor and chat, all four in the logo's fan. [owner] is the view that set them, so a view
+  /// that leaves clears only its own.
+  List<GlobalFabExtra> _extras = const [];
+  Object? _extrasOwner;
+  List<GlobalFabExtra> get extras => _extras;
+  void setExtras(Object owner, List<GlobalFabExtra> extras) {
+    _extrasOwner = owner;
+    _extras = extras;
+    _later();
+  }
+
+  void clearExtras(Object owner) {
+    if (!identical(_extrasOwner, owner)) return;
+    _extrasOwner = null;
+    _extras = const [];
+    _later();
+  }
+
+  /// Opens the chat (set by the shell; the chat card lives with the chat view).
+  void Function(BuildContext context)? openChat;
+
+  /// A view can hide the button for a moment (a full-screen video).
+  int _hidden = 0;
+  void hide() {
+    _hidden++;
+    _later();
+  }
+
+  void show() {
+    if (_hidden > 0) _hidden--;
+    _later();
+  }
+
+  bool _scheduled = false;
+  void _later() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      notifyListeners();
+    });
+  }
+
+  double get lift {
+    final pages = NoteSpots.instance.stack.whereType<PageRoute<dynamic>>().length;
+    return pages <= 1 ? _barHeight : 0;
+  }
+
+  bool get overPopup => NoteSpots.instance.stack.isNotEmpty && NoteSpots.instance.stack.last is PopupRoute;
+
+  bool get visible => _shellUp && _hidden == 0 && !overPopup;
+
+  /// Wraps the app (MaterialApp.builder).
+  static Widget wrap(BuildContext context, Widget? child) => ListenableBuilder(
+        listenable: CardVideo.instance,
+        builder: (context, _) {
+          final v = CardVideo.instance;
+          final c = v.controller;
+          // Picture in picture: the floating window shows the video alone, not the whole app shrunk.
+          final pip = v.inPip && c != null && c.value.isInitialized;
+          return Stack(children: [
+            if (child != null) Positioned.fill(child: Offstage(offstage: pip, child: child)),
+            if (pip)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c))),
+                ),
+              ),
+            if (!pip) const _GlobalFabLayer(),
+          ]);
+        },
+      );
+}
+
+class _GlobalFabLayer extends StatefulWidget {
+  const _GlobalFabLayer();
+
+  @override
+  State<_GlobalFabLayer> createState() => _GlobalFabLayerState();
+}
+
+class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProviderStateMixin {
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    GlobalFab.instance.addListener(_changed);
+    NoteSpots.instance.addListener(_routes);
+  }
+
+  @override
+  void dispose() {
+    GlobalFab.instance.removeListener(_changed);
+    NoteSpots.instance.removeListener(_routes);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// Route changes arrive mid-build; redraw after the frame, and fold the fan away when a page or card opens.
+  void _routes() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        if (GlobalFab.instance.overPopup) _close(animate: false);
+      });
+    });
+  }
+
+  void _toggle() {
+    HapticFeedback.lightImpact();
+    setState(() => _open = !_open);
+    // The logo turns a full revolution on every press, forward to open and back to close.
+    if (_open) {
+      _spin.forward(from: 0);
+    } else {
+      _spin.reverse(from: 1);
+    }
+  }
+
+  void _close({bool animate = true}) {
+    if (!_open) return;
+    _open = false;
+    if (animate) {
+      _spin.reverse(from: 1);
+    } else {
+      _spin.value = 0;
+    }
+  }
+
+  BuildContext? get _navContext => GlobalFab.instance.navigatorKey?.currentContext;
+
+  void _note() {
+    final ctx = _navContext;
+    setState(() => _close());
+    if (ctx == null) return;
+    showNoteCard(ctx, spot: NoteSpots.instance.current());
+  }
+
+  void _extra(GlobalFabExtra e) {
+    setState(() => _close());
+    e.onTap();
+  }
+
+  void _chat() {
+    final ctx = _navContext;
+    setState(() => _close());
+    if (ctx == null) return;
+    GlobalFab.instance.openChat?.call(ctx);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GlobalFab.instance;
+    final mq = MediaQuery.of(context);
+    final keyboard = mq.viewInsets.bottom > 0;
+    final show = g.visible && !keyboard;
+    final bottom = 16 + (g.lift > 0 ? g.lift : mq.viewPadding.bottom);
+    return Positioned(
+      right: 16 + mq.viewPadding.right,
+      bottom: bottom,
+      child: IgnorePointer(
+        ignoring: !show,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 160),
+          opacity: show ? 1 : 0,
+          child: AnimatedSlide(
+            duration: const Duration(milliseconds: 180),
+            offset: show ? Offset.zero : const Offset(0, 0.4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // Bottom to top: the pen, any view extras (the module view: scroll to top, tutor), then the chat.
+                _mini(g.extras.length + 1, Icons.forum_outlined, 'Chat with the agent', const Key('gfab-chat'), _chat),
+                for (var i = g.extras.length - 1; i >= 0; i--)
+                  _mini(i + 1, g.extras[i].icon, g.extras[i].tip, g.extras[i].key, () => _extra(g.extras[i]), selected: g.extras[i].selected),
+                _mini(0, Icons.edit_outlined, 'Take a note', const Key('gfab-note'), _note),
+                _primary(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A fanned-out button: index 0 sits just above the logo, 1 above that. They rise and fade in, staggered.
+  Widget _mini(int i, IconData icon, String tip, Key key, VoidCallback on, {bool selected = false}) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      child: !_open
+          ? const SizedBox(width: 56)
+          : TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 200 + i * 70),
+              curve: Curves.easeOutBack,
+              builder: (_, v, child) => Opacity(
+                opacity: v.clamp(0, 1),
+                child: Transform.translate(offset: Offset(0, (1 - v) * 18), child: child),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12, right: 8),
+                // Above the navigator there is no Overlay for a tooltip; the label goes to Semantics instead.
+                child: Semantics(
+                  button: true,
+                  label: tip,
+                  child: Material(
+                    key: key,
+                    color: selected ? NavTint.fabBgOn : NavTint.fabBg,
+                    // BI26120611 (Sconl, 6 Dec): the small buttons carry no thin green outline.
+                    shape: const CircleBorder(),
+                    elevation: 4,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: on,
+                      child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 19, color: NavTint.fg)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _primary() => Semantics(
+        button: true,
+        label: _open ? 'Close' : 'Notes and chat',
+        child: Material(
+          key: const Key('gfab-logo'),
+          color: C.green,
+          shape: const CircleBorder(),
+          elevation: 6,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _toggle,
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _spin,
+                  builder: (_, child) => Transform.rotate(
+                    angle: Curves.easeInOutCubic.transform(_spin.value) * 2 * math.pi,
+                    child: child,
+                  ),
+                  child: const MonoBrandMark(color: C.textInverse, size: 24),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Reports its child's height after layout (the shell's bottom bar, so the logo button sits above it).
+class ReportHeight extends SingleChildRenderObjectWidget {
+  const ReportHeight({super.key, required this.onHeight, super.child});
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _ReportHeightBox(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) => (renderObject as _ReportHeightBox).onHeight = onHeight;
+}
+
+class _ReportHeightBox extends RenderProxyBox {
+  _ReportHeightBox(this.onHeight);
+  ValueChanged<double> onHeight;
+  double? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final h = size.height;
+    if (h != _last) {
+      _last = h;
+      onHeight(h);
+    }
+  }
+}
