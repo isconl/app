@@ -155,3 +155,22 @@ String noteStamp(DateTime t) {
 /// Words in a note, markdown markers left out.
 int noteWordCount(String text) =>
     RegExp(r"[A-Za-z0-9\u00C0-\u024F'’]+").allMatches(text.replaceAll(RegExp(r'[*=#_`>-]'), ' ')).length;
+
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _monthsLong = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/// BI26121103: a note's day the way Sconl reads it, "Friday, December 11 2026".
+String noteLongDate(DateTime t) {
+  final l = t.toLocal();
+  return '${_weekdays[l.weekday - 1]}, ${_monthsLong[l.month - 1]} ${l.day} ${l.year}';
+}
+
+/// BI26121103: the long date with the time, "Friday, December 11 2026 · 19:40".
+String noteLongStamp(DateTime t) {
+  final l = t.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${noteLongDate(l)} · ${two(l.hour)}:${two(l.minute)}';
+}
