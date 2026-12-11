@@ -59,7 +59,7 @@ void main() {
     expect(projectTabOf('archived'), 2);
   });
 
-  testWidgets('Practice: the entry above Overview, Documents and Enquiries', (t) async {
+  testWidgets('iArchitect (BI26121108): the entry above Overview, Practices, Enquiries and Documents', (t) async {
     await pump(t, const PracticeView());
     expect(find.text('Search documents and enquiries'), findsOneWidget);
     for (final l in practiceTabLabels) {
@@ -117,7 +117,7 @@ void main() {
     expect(corp.firstWhere((h) => h.title == 'File the report').tab, 2);
     expect(corp.firstWhere((h) => h.title == 'Pick a vendor').tab, 2);
     expect(corp.firstWhere((h) => h.title == 'Swen').tab, 3);
-    expect(prac.firstWhere((h) => h.title == 'My CV').tab, 1);
+    expect(prac.firstWhere((h) => h.title == 'My CV').tab, 3); // BI26121108: Overview, Practices, Enquiries, Documents
     await end(t);
   });
 }
