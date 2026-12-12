@@ -276,11 +276,14 @@ class _QFloatAssetsState extends State<QFloatAssets> {
 }
 
 class QFloatActivity extends StatefulWidget {
-  const QFloatActivity({super.key, required this.fin, required this.api, required this.sms, required this.onImport, required this.onOpenTx});
+  const QFloatActivity({super.key, required this.fin, required this.api, required this.sms, required this.onImport, required this.onOpenTx, this.onPaste});
   final Map<String, dynamic> fin;
   final ApiClient api;
   final SmsIngest sms;
   final VoidCallback onImport;
+
+  /// Paste an M-Pesa message by hand (it used to sit in the old qfloat dial).
+  final VoidCallback? onPaste;
   final void Function(Tx) onOpenTx;
 
   @override
@@ -323,6 +326,16 @@ class _QFloatActivityState extends State<QFloatActivity> {
               ),
               const SizedBox(height: 8),
               status,
+              if (widget.onPaste != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('activity-sms-paste'),
+                    onPressed: widget.onPaste,
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    label: const Text('Paste a message'),
+                  ),
+                ),
             ]);
           },
         ),

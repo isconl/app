@@ -16,7 +16,7 @@ import 'ledger_tools.dart';
 import 'qfloat_tabs.dart';
 import '../widgets/ledger_visuals.dart';
 import '../widgets/sms_import_status.dart';
-import '../widgets/speed_dial.dart';
+import '../widgets/global_fab.dart';
 import '../widgets/space_header.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 
@@ -42,11 +42,27 @@ class _FinanceViewState extends State<FinanceView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadMonth();
+      _publishFabExtras();
+    });
+  }
+
+  /// BI26121105 (Sconl, 11 Dec 2026: "the fab to be designed well with four secondary fabs, the notes, chat, receipt
+  /// etc instead of two items"): QFloat adds its two money actions to the logo button's fan, so the one button on
+  /// screen opens four: the pen, add a transaction, capture a receipt and the chat. No second button competes with it
+  /// on the rail's corner. Paste a message and the SMS import live in Activity.
+  void _publishFabExtras() {
+    if (!mounted) return;
+    GlobalFab.instance.setExtras(this, [
+      GlobalFabExtra(icon: Icons.edit_rounded, tip: 'Add a transaction', key: const Key('qfloat-add'), onTap: () => _addTxSheet(context)),
+      GlobalFabExtra(icon: Icons.receipt_long_rounded, tip: 'Capture a receipt', key: const Key('qfloat-receipt'), onTap: () => _captureReceipt(context)),
+    ]);
   }
 
   @override
   void dispose() {
+    GlobalFab.instance.clearExtras(this);
     _tabs.dispose();
     super.dispose();
   }
@@ -91,30 +107,10 @@ class _FinanceViewState extends State<FinanceView> {
                   api: services.api,
                   sms: services.sms,
                   onImport: () => _importSms(ctx),
+                  onPaste: () => _pasteMessage(ctx),
                   onOpenTx: (t) => showTransactionSheet(ctx, t, _accountNameIn(fin, t.accountId)),
                 ))),
           ],
-        ),
-        // BI26121105: one speed dial on the logo button's centre line (it used to be a green button plus two small
-        // ones at the bottom corner, under the logo button). Four actions, labelled, over a dimmed page.
-        ListenableBuilder(
-          listenable: services.sms,
-          builder: (context, _) => SpeedDial(
-            tooltip: 'Money actions',
-            icon: Icons.add_rounded,
-            actions: [
-              SpeedDialAction(key: const Key('qfloat-add'), icon: Icons.edit_rounded, label: 'Add a transaction', onTap: () => _addTxSheet(context)),
-              SpeedDialAction(key: const Key('qfloat-receipt'), icon: Icons.receipt_long_rounded, label: 'Capture a receipt', onTap: () => _captureReceipt(context)),
-              SpeedDialAction(key: const Key('qfloat-paste'), icon: Icons.content_paste_rounded, label: 'Paste a message', onTap: () => _pasteMessage(context)),
-              SpeedDialAction(
-                key: const Key('qfloat-sms'),
-                icon: Icons.sms_rounded,
-                label: services.sms.busy ? 'Importing ${services.sms.progressDone} of ${services.sms.progressTotal}' : 'Import M-Pesa SMS',
-                busy: services.sms.busy,
-                onTap: () => _importSms(context),
-              ),
-            ],
-          ),
         ),
       ],
     );
