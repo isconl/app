@@ -113,7 +113,7 @@ void main() {
     final c = t.getRect(find.byKey(const Key('c')));
     expect(a.top, b.top);
     expect(c.top, greaterThan(a.top));
-    expect(c.width, closeTo(a.width * 2 + 10, 0.5));
+    expect(c.width, closeTo(a.width * 2 + Sz.gap, 0.5));
   });
 
   test('updatedAgo words', () {

@@ -40,7 +40,7 @@ class _SyncUpdateHeroState extends State<SyncUpdateHero> {
     // Ask once per visit whether a newer build exists, so the Version tile is current without a tap.
     if (!_checked && services.sync.online && !services.updater.busy && services.updater.latestVersion == null) {
       _checked = true;
-      services.updater.check().catchError((_) => null);
+      services.updater.refreshAvailability().catchError((_) {});
     }
   }
 

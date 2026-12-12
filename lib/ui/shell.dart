@@ -181,9 +181,13 @@ class _ShellState extends State<Shell> {
           (fresh) => AlertService.instance.showAgentAlerts(fresh);
       services.sync.start();
       // BI26121107: a fresh install pulls every space and the newest phone backup back; other phones back up daily.
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      unawaited(RestoreService.of(services).maybeFirstRun(
-          say: (m) => messenger?.showSnackBar(SnackBar(content: Text(m)))));
+      unawaited(RestoreService.of(services).maybeFirstRun(say: (m) {
+        // The shell may be gone, or not yet under a Scaffold, by the time a step reports.
+        if (!mounted) return;
+        try {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(m)));
+        } catch (_) {}
+      }));
       // BI26100531: "What's new" once after an update; never blocks the shell and fails quietly.
       maybeShowWhatsNew(context);
       services.sync.fullSync(wake: true).then((_) async {

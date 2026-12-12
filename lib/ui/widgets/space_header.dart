@@ -55,6 +55,10 @@ class SpaceNavMode {
 const Map<String, IconData> spaceTabIcons = {
   // BI26102890: the five-destination list (space_manifest.dart). Activity is slot 5 in every space.
   'Activity': Icons.history_rounded,
+  // BI26121102, BI26121108: Rhythm's Insights, iSocial's From chats and Publishing.
+  'Insights': Icons.insights_rounded,
+  'From chats': Icons.forum_rounded,
+  'Publishing': Icons.campaign_rounded,
   'Notices': Icons.notifications_rounded,
   'Register': Icons.view_list_rounded,
   'Equicycle': Icons.blur_circular_rounded,

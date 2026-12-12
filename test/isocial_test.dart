@@ -9,7 +9,7 @@ import 'package:isconl/ui/views/isocial.dart';
 import 'support/test_services.dart';
 
 void main() {
-  final people = [
+  final people = <Map<String, dynamic>>[
     {'ID': 'p1', 'NAME': 'Ann', 'CIRCLE': 'family', 'lastTouch': '2026-01-01'},
     {'ID': 'p2', 'NAME': 'Ben', 'CIRCLE': 'family'},
     {'ID': 'p3', 'NAME': 'Cy', 'CIRCLE': 'work'},

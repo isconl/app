@@ -82,11 +82,11 @@ void main() {
     await t.pump(const Duration(seconds: 11));
   }
 
-  testWidgets('the space is a search over exactly three tabs: Overview, Transactions, Plan', (t) async {
+  testWidgets('the space is a search over five tabs: Overview, Transactions, Plan, Assets, Activity', (t) async {
     await pump(t, api(monthRows));
     expect(find.text('Search transactions, accounts and envelopes'), findsOneWidget);
-    expect(t.widget<TabBar>(find.byKey(const ValueKey('ledger-tabs'))).tabs.length, 3);
-    for (final l in ['Overview', 'Transactions', 'Plan']) {
+    expect(t.widget<TabBar>(find.byKey(const ValueKey('ledger-tabs'))).tabs.length, 5);
+    for (final l in ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity']) {
       expect(find.descendant(of: find.byKey(const ValueKey('ledger-tabs')), matching: find.text(l)), findsOneWidget);
     }
     expect(t.getTopLeft(find.byKey(const Key('ledger-search-entry'))).dy, lessThan(t.getTopLeft(find.byKey(const ValueKey('ledger-tabs'))).dy));

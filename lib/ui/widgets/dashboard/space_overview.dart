@@ -16,8 +16,12 @@ import 'space_dashboard.dart';
 
 /// Loads the analytics window and keeps it fresh while the dashboard is on screen.
 class AnalyticsBuilder extends StatefulWidget {
-  const AnalyticsBuilder({super.key, this.days = 60, required this.builder});
+  const AnalyticsBuilder({super.key, this.days = 60, this.eager = false, required this.builder});
   final int days;
+
+  /// Build at once with an empty window and again when the days are read, instead of a spinner (Rhythm, whose
+  /// habits do not wait on 120 days of analytics).
+  final bool eager;
   final Widget Function(BuildContext context, AnalyticsWindow w) builder;
 
   @override
@@ -50,7 +54,10 @@ class _AnalyticsBuilderState extends State<AnalyticsBuilder> {
   @override
   Widget build(BuildContext context) {
     final w = _w;
-    if (w == null) return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+    if (w == null) {
+      if (widget.eager) return widget.builder(context, AnalyticsWindow(const []));
+      return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+    }
     return widget.builder(context, w);
   }
 }

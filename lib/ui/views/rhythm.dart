@@ -29,7 +29,7 @@ class RhythmView extends StatefulWidget {
   /// Switches the Personal tab to another sub-tab (Study 1, Holdings 2, Journal 3).
   final void Function(int sub)? onOpenSub;
 
-  static const tabLabels = ['Today', 'Habits', 'Focus', 'Insights', 'Activity'];
+  static const tabLabels = ['Overview', 'Habits', 'Focus', 'Insights', 'Activity'];
 
   /// BI26101816: the search finds a habit by title, focus word, minimum version or anchor and opens the Habits tab.
   static List<SpaceHit> hitsFor(BuildContext context) => [
@@ -111,7 +111,7 @@ class _RhythmViewState extends State<RhythmView> {
       hits: RhythmView.hitsFor,
       controller: _tabs,
       tabs: [
-        SpaceTab('Today', _body((m) => _today(context, m))),
+        SpaceTab('Overview', _body((m) => _today(context, m))),
         SpaceTab('Habits', _body((m) => _habitsTab(context, m))),
         SpaceTab('Focus', _body((m) => FocusPanel(habits: m.habits))),
         SpaceTab('Insights', _body((m) => _insights(context, m)), icon: Icons.insights_rounded),
@@ -126,6 +126,7 @@ class _RhythmViewState extends State<RhythmView> {
       snapshot: services.store.rhythm,
       builder: (context, data) => AnalyticsBuilder(
         days: 120,
+        eager: true,
         builder: (context, w) {
           final map = fmt.m(data);
           final evidence = {...HabitCenter.instance.evidence, ...evidenceByDay(w)};
