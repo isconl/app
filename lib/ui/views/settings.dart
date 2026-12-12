@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../widgets/sms_import_status.dart';
 import '../widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
 
@@ -686,25 +687,18 @@ class _SmsCardState extends State<SmsCard> {
                       style: T.monoSmall),
                 ),
             ],
-            if (sms.lastError != null) ...[
-              const SizedBox(height: 10),
-              Text(sms.lastError!, style: T.tiny.copyWith(color: C.amber, height: 1.5)),
-            ],
+            // BI26121105: live progress and the last run's result, so an import never looks frozen.
+            const SizedBox(height: 10),
+            SmsImportStatus(sms: sms),
             const SizedBox(height: 12),
             Row(
               children: [
                 if (!sms.granted)
                   FilledButton.icon(
                     onPressed: () async {
-                      final ok = await sms.request();
+                      final msg = await runSmsImport(sms);
                       if (!context.mounted) return;
-                      if (ok) {
-                        final n = await sms.run();
-                        if (!context.mounted) return;
-                        toast(context, n > 0
-                            ? '$n movement${n == 1 ? '' : 's'} imported'
-                            : 'Nothing new to import');
-                      }
+                      toast(context, msg, error: sms.lastError != null);
                     },
                     icon: const Icon(Icons.check_rounded, size: 16),
                     label: const Text('Allow and import'),
@@ -712,14 +706,12 @@ class _SmsCardState extends State<SmsCard> {
                 else
                   OutlinedButton.icon(
                     onPressed: sms.busy ? null : () async {
-                      final n = await sms.run();
+                      final msg = await runSmsImport(sms);
                       if (!context.mounted) return;
-                      toast(context, n > 0
-                          ? '$n movement${n == 1 ? '' : 's'} imported'
-                          : 'Nothing new to import');
+                      toast(context, msg, error: sms.lastError != null);
                     },
                     icon: const Icon(Icons.refresh_rounded, size: 15),
-                    label: const Text('Import now'),
+                    label: Text(sms.busy ? 'Importing' : 'Import now'),
                   ),
                 const Spacer(),
                 if (sms.granted)

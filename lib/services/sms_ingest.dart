@@ -94,13 +94,29 @@ class SmsIngest extends ChangeNotifier {
     return DateTime.now().subtract(const Duration(days: 90)).millisecondsSinceEpoch;
   }
 
-  /// Read, parse, hand to the agent, then advance the mark.
+  /// BI26121105: live progress, so a long first import reads as work, not a freeze.
+  int progressDone = 0;
+  int progressTotal = 0;
+  String phase = '';
+
+  /// The last run's outcome in one line, shown under the button.
+  String? lastSummary;
+  int lastImported = 0;
+  int lastDuplicates = 0;
+  int lastRefused = 0;
+
+  /// Read, parse, hand to the ledger, then advance the mark.
   ///
   /// Safe to call on every sync and on every app resume: with nothing new it is
   /// one cheap platform call and no network.
-  Future<int> run({int limit = 400}) async {
-    // No SMS inbox on web at all - skip before touching the channel/storage,
-    // rather than relying on refreshPermission()'s existing try/catch.
+  ///
+  /// BI26121105 (Sconl, 11 Dec 2026: the SMS import "just seems frozen"): 0.3.226 searched the ledger once per movement
+  /// and posted once per movement, one after another, with no progress shown and the button disabled, so a 90-day first
+  /// run was hundreds of round trips that looked like nothing. One refused movement also aborted the whole batch
+  /// before the mark moved, so the same batch was retried, and refused, on every run. Now: the ledger's M-Pesa codes
+  /// are read once per run, progress is published per movement, a refused movement is counted and passed (it would be
+  /// refused forever), and only a network failure stops the run, with the mark left just before the unsent message.
+  Future<int> run({int limit = 400, int maxBatches = 6}) async {
     if (kIsWeb) return 0;
     if (busy) return 0;
     await refreshPermission();
@@ -108,89 +124,105 @@ class SmsIngest extends ChangeNotifier {
 
     busy = true;
     lastError = null;
+    progressDone = 0;
+    progressTotal = 0;
+    phase = 'Reading messages';
     notifyListeners();
 
-    var accepted = 0;
+    var accepted = 0, dupes = 0, refused = 0;
     try {
-      final since = await _startFrom();
-      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-          'readSms', {'since': since, 'limit': limit});
-      final rows = (res?['messages'] as List?) ?? const [];
-      if (rows.isEmpty) {
-        lastRun = DateTime.now();
-        return 0;
-      }
+      Set<String>? known;
+      for (var batch = 0; batch < maxBatches; batch++) {
+        final since = await _startFrom();
+        final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+            'readSms', {'since': since, 'limit': limit});
+        final rows = (res?['messages'] as List?) ?? const [];
+        if (rows.isEmpty) break;
+        final messages = rows.whereType<Map>().map(SmsMessage.fromJson).toList()
+          ..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
 
-      final messages = rows
-          .whereType<Map>()
-          .map(SmsMessage.fromJson)
-          .toList();
-      final h = harvest(messages);
+        phase = 'Checking the ledger';
+        notifyListeners();
+        known ??= await _knownCodes();
 
-      unparsedCount += h.unparsed.length;
-      for (final u in h.unparsed.take(5)) {
-        if (unparsedSamples.length < 20) unparsedSamples.add(u.body);
-      }
-
-      // BI26121002 (Sconl, 10 Dec 2026: "fix the SMS import, it keeps failing to actually import"): the batch used to
-      // go to /api/ingest/sms, which hub has answered 501 since the legacy monolith was retired (15 Aug 2026), so every
-      // run failed and the mark never moved. Each movement now goes through the live ledger write (/api/finance/tx,
-      // pulse's finance.transactions.add), one row per transaction code, after checking the ledger for that code (the
-      // NOTE carries `mpesa:<code>`), so a re-read, a retry or the second phone never adds a second row.
-      for (final e in h.events) {
-        final type = e.isOutflow ? 'expense' : (e.isInflow ? 'income' : null);
-        if (type == null || e.amount <= 0) continue; // a balance enquiry moves no money
-        final code = e.code;
-        if (code != null && code.isNotEmpty) {
-          final found = fmt.m(await _apiProvider().getJson(
-              '/api/finance/transactions?q=${Uri.encodeQueryComponent('mpesa:$code')}&limit=1',
-              cold: true,
-              stored: false));
-          if (fmt.lm(found['items']).isNotEmpty) {
-            skippedDuplicate++;
-            continue;
-          }
+        final plan = planSmsImport(messages, known);
+        unparsedCount += plan.unparsed.length;
+        for (final u in plan.unparsed.take(5)) {
+          if (unparsedSamples.length < 20) unparsedSamples.add(u.body);
         }
-        final who = e.counterparty ?? '';
-        await _apiProvider().postJson('/api/finance/tx', {
-          'type': type,
-          'amount': e.amount,
-          if (e.at != null) 'date': e.at!.toIso8601String().substring(0, 10),
-          'currency': 'KES',
-          'description': who.isNotEmpty ? 'M-Pesa ${e.kind.name}: $who' : 'M-Pesa ${e.kind.name}',
-          if (who.isNotEmpty) 'vendor': who,
-          'tags': ['mpesa', 'sms'],
-          'note': [
-            if (code != null && code.isNotEmpty) 'mpesa:$code',
-            if (e.cost != null && e.cost! > 0) 'fee ${e.cost}',
-            if (e.balance != null) 'balance ${e.balance}',
-          ].join(' '),
-        });
-        accepted++;
-        imported++;
-      }
+        dupes += plan.duplicates;
+        skippedDuplicate += plan.duplicates;
+        progressTotal += plan.toPost.length;
+        phase = 'Importing';
+        notifyListeners();
 
-      // The mark moves ONLY after the agent has taken the batch. A crash before
-      // this line means the next run re-reads the same messages, which the
-      // transaction code makes harmless. A mark advanced first would lose them.
-      final newest = messages
-          .map((m) => m.receivedAt.millisecondsSinceEpoch)
-          .fold<int>(since, (a, b) => b > a ? b : a);
-      if (newest > since) {
-        await _storage.write(key: _markKey, value: newest.toString());
+        // The newest message fully handled; the mark never passes an unsent movement.
+        var handled = since;
+        var stopped = false;
+        var next = 0;
+        for (final m in messages) {
+          while (next < plan.toPost.length && identical(plan.toPost[next].$1, m)) {
+            final e = plan.toPost[next].$2;
+            next++;
+            try {
+              await _apiProvider().postJson('/api/finance/tx', smsTxBody(e), queueIfOffline: false);
+              accepted++;
+              imported++;
+              if (e.code != null && e.code!.isNotEmpty) known.add(e.code!);
+            } on ApiException catch (err) {
+              if (err.transient) {
+                lastError = 'The ledger did not answer (${err.status}). Imported what it could; the rest goes next time.';
+                stopped = true;
+                break;
+              }
+              refused++;
+              if (unparsedSamples.length < 20) unparsedSamples.add('refused: ${err.message}');
+            }
+            progressDone++;
+            notifyListeners();
+          }
+          if (stopped) break;
+          final t = m.receivedAt.millisecondsSinceEpoch;
+          if (t > handled) handled = t;
+        }
+        if (handled > since) await _storage.write(key: _markKey, value: handled.toString());
+        if (stopped || rows.length < limit) break;
       }
       lastRun = DateTime.now();
     } on OfflineException {
-      lastError = 'Offline - the messages are still on the phone and will import next time.';
+      lastError = 'Offline. Imported what it could; the rest is still on the phone and goes next time.';
     } on ApiException catch (e) {
-      lastError = 'The ledger refused the import: ${e.message}. Nothing was skipped; the next run tries again.';
+      lastError = 'The ledger refused the read: ${e.message}. Nothing was skipped; the next run tries again.';
     } catch (e) {
       lastError = 'Could not read messages ($e).';
     } finally {
+      lastImported = accepted;
+      lastDuplicates = dupes;
+      lastRefused = refused;
+      lastSummary = smsImportSummary(accepted, dupes, refused);
       busy = false;
+      phase = '';
       notifyListeners();
     }
     return accepted;
+  }
+
+  /// Every M-Pesa code the ledger already holds, read once per run (paged).
+  Future<Set<String>> _knownCodes() async {
+    final out = <String>{};
+    var offset = 0;
+    for (var page = 0; page < 40; page++) {
+      final r = fmt.m(await _apiProvider().getJson(
+          '/api/finance/transactions?q=mpesa&limit=500&offset=$offset',
+          cold: true,
+          stored: false));
+      final items = fmt.lm(r['items']);
+      out.addAll(mpesaCodesIn(items));
+      offset += items.length;
+      final total = (r['total'] as num?)?.toInt() ?? 0;
+      if (items.isEmpty || offset >= total) break;
+    }
+    return out;
   }
 
   /// Forget the high-water mark so the next run re-reads 90 days.
@@ -202,4 +234,81 @@ class SmsIngest extends ChangeNotifier {
     await _storage.delete(key: _markKey);
     notifyListeners();
   }
+}
+
+
+/// The M-Pesa codes carried on ledger rows (the NOTE holds `mpesa:<code>`).
+Set<String> mpesaCodesIn(List<Map<String, dynamic>> items) {
+  final re = RegExp(r'mpesa:([A-Z0-9]{6,12})', caseSensitive: false);
+  final out = <String>{};
+  for (final t in items) {
+    final hay = '${t['NOTE'] ?? t['note'] ?? ''} ${t['TAGS'] ?? ''}';
+    for (final m in re.allMatches(hay)) {
+      out.add(m.group(1)!.toUpperCase());
+    }
+  }
+  return out;
+}
+
+/// What a run will post: movements not yet in the ledger, in message order.
+class SmsImportPlan {
+  SmsImportPlan(this.toPost, this.duplicates, this.unparsed);
+  final List<(SmsMessage, MpesaEvent)> toPost;
+  final int duplicates;
+  final List<SmsMessage> unparsed;
+}
+
+SmsImportPlan planSmsImport(List<SmsMessage> messages, Set<String> known) {
+  final toPost = <(SmsMessage, MpesaEvent)>[];
+  final unparsed = <SmsMessage>[];
+  final seen = <String>{};
+  var dupes = 0;
+  for (final m in messages) {
+    if (!m.looksLikeMpesa) continue;
+    final e = parseMpesa(m.body);
+    if (e == null) {
+      unparsed.add(m);
+      continue;
+    }
+    if (!(e.isOutflow || e.isInflow) || e.amount <= 0) continue; // a balance enquiry moves no money
+    final code = e.code?.toUpperCase();
+    final key = code ?? '${e.kind.name}|${e.amount}|${m.receivedAt.millisecondsSinceEpoch}';
+    if (!seen.add(key)) continue;
+    if (code != null && known.contains(code)) {
+      dupes++;
+      continue;
+    }
+    toPost.add((m, e));
+  }
+  return SmsImportPlan(toPost, dupes, unparsed);
+}
+
+/// The ledger write for one movement (pulse finance.transactions.add through /api/finance/tx).
+Map<String, dynamic> smsTxBody(MpesaEvent e) {
+  final code = e.code;
+  final who = e.counterparty ?? '';
+  return {
+    'type': e.isOutflow ? 'expense' : 'income',
+    'amount': e.amount,
+    if (e.at != null) 'date': e.at!.toIso8601String().substring(0, 10),
+    'currency': 'KES',
+    'description': who.isNotEmpty ? 'M-Pesa ${e.kind.name}: $who' : 'M-Pesa ${e.kind.name}',
+    if (who.isNotEmpty) 'vendor': who,
+    'tags': ['mpesa', 'sms'],
+    'note': [
+      if (code != null && code.isNotEmpty) 'mpesa:$code',
+      if (e.cost != null && e.cost! > 0) 'fee ${e.cost}',
+      if (e.balance != null) 'balance ${e.balance}',
+    ].join(' '),
+  };
+}
+
+String smsImportSummary(int imported, int dupes, int refused) {
+  if (imported == 0 && dupes == 0 && refused == 0) return 'Nothing new to import';
+  final parts = <String>[
+    '$imported imported',
+    if (dupes > 0) '$dupes already in the ledger',
+    if (refused > 0) '$refused refused',
+  ];
+  return parts.join(', ');
 }
