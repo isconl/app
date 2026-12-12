@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../views/accounts_space.dart';
+import '../views/engagement_analytics.dart';
 import 'common.dart';
 
 /// BI26102202: the top of the home. Only the open growth and practice rows, and the days since the last client
@@ -173,10 +174,19 @@ class _RevenueActionsCardState extends State<RevenueActionsCard> {
               ),
               const SizedBox(height: 6),
               Text(gapLine(days), key: const Key('revenue-gap'), style: T.small.copyWith(color: color, fontWeight: gap == ClientGap.red || gap == ClientGap.amber ? FontWeight.w700 : FontWeight.w400)),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(key: const Key('revenue-log'), onPressed: () => _logDialog(context, people), child: const Text('Log a conversation')),
-              ),
+              Wrap(spacing: 4, children: [
+                TextButton(key: const Key('revenue-log'), onPressed: () => _logDialog(context, people), child: const Text('Log a conversation')),
+                // BI26121226: the current engagement's outreach numbers.
+                TextButton.icon(
+                  key: const Key('revenue-outreach'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Wabba outreach', child: EngagementAnalyticsView())),
+                  ),
+                  icon: const Icon(Icons.insights_rounded, size: 18),
+                  label: const Text('Wabba outreach'),
+                ),
+              ]),
             ],
           ),
         );
