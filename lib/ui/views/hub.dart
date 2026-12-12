@@ -16,6 +16,7 @@ import '../shell.dart' show openNavRoute;
 import '../../util/freshness.dart';
 import '../widgets/clock_card.dart';
 import '../widgets/revenue_actions_card.dart';
+import '../widgets/quick_nav_card.dart';
 import '../widgets/as_of_line.dart';
 import '../widgets/block_card.dart';
 import '../widgets/checkpoint_card.dart';
@@ -206,6 +207,8 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             const ContextRingCard(),
             // ---- BI26102202 / BI26102601: the first shilling stays in view, below console ----
             const RevenueActionsCard(),
+            // BI26121213: just under the revenue actions, the views he opens most.
+            const QuickNavCard(),
             // ---- orientation ----
             const _OrientationStrip(),
             ],

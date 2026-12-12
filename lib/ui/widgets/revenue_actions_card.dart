@@ -81,8 +81,22 @@ class _RevenueActionsCardState extends State<RevenueActionsCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Today's revenue actions", style: T.title),
-              const SizedBox(height: 6),
+              // BI26121213: a calmer, readable card: a heading with the count open, then at most three numbered actions,
+              // each its title in full weight with the project under it.
+              Row(children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: ShapeDecoration(
+                    color: C.green.withValues(alpha: 0.14),
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                  child: const Icon(Icons.trending_up_rounded, size: 16, color: C.green),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text("Today's revenue actions", style: T.title)),
+              ]),
+              const SizedBox(height: 10),
               FutureBuilder<List<RowSummary>>(
                 future: _rows,
                 builder: (ctx, snap) {
@@ -92,17 +106,42 @@ class _RevenueActionsCardState extends State<RevenueActionsCard> {
                     return Text('No revenue actions open', key: const Key('revenue-empty'), style: T.body2.copyWith(color: C.text3));
                   }
                   return Column(children: [
-                    for (final r in rows)
-                      InkWell(
-                        key: Key('revenue-row-${r.id}'),
-                        onTap: () => _open(ctx, r),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(children: [
-                            Expanded(child: Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body2)),
-                            const SizedBox(width: 8),
-                            Text(r.project, style: T.tiny.copyWith(color: C.text3)),
-                          ]),
+                    for (var i = 0; i < rows.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                        child: Material(
+                          color: C.surface,
+                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: C.border)),
+                          child: InkWell(
+                            key: Key('revenue-row-${rows[i].id}'),
+                            customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+                            onTap: () => _open(ctx, rows[i]),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Container(
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: C.green, shape: BoxShape.circle),
+                                  child: Text('${i + 1}', style: T.tiny.copyWith(color: Colors.black, fontWeight: FontWeight.w700)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(rows[i].title,
+                                        maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600, height: 1.3)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      [rows[i].project, if ((rows[i].subset ?? '').isNotEmpty) rows[i].subset!].join(' · '),
+                                      style: T.tiny.copyWith(color: C.text3),
+                                    ),
+                                  ]),
+                                ),
+                                const Icon(Icons.chevron_right_rounded, size: 18, color: C.text3),
+                              ]),
+                            ),
+                          ),
                         ),
                       ),
                   ]);

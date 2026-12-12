@@ -7,7 +7,8 @@ library;
 
 import 'package:slate_ui/slate_ui.dart';
 
-const revenueRowLimit = 5;
+/// BI26121213 (Sconl, 12 Dec 2026): "limit the revenue actions items to just three".
+const revenueRowLimit = 3;
 const revenueSubsets = {'growth', 'practice', 'enquiries', 'first-tenant'};
 const revenueTags = {'client', 'lead'};
 

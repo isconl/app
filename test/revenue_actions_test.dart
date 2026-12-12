@@ -14,7 +14,7 @@ void main() {
       RowSummary(id: id, project: 'viva', type: 'work', title: title, status: status, subset: subset);
 
   group('rules', () {
-    test('only growth, practice, enquiries, first-tenant and marketing-titled open rows, at most five, in order', () {
+    test('only growth, practice, enquiries, first-tenant and marketing-titled open rows, at most three (BI26121213), in order', () {
       final all = [
         row('A', 'x', subset: 'fix'),
         row('B', 'one', subset: 'growth'),
@@ -25,7 +25,8 @@ void main() {
         row('G', 'five', subset: 'first-tenant'),
         row('H', 'six', subset: 'growth'),
       ];
-      expect(pickRevenueRows(all).map((r) => r.id), ['B', 'C', 'D', 'F', 'G']);
+      expect(pickRevenueRows(all).map((r) => r.id), ['B', 'C', 'D']);
+      expect(pickRevenueRows(all, limit: 5).map((r) => r.id), ['B', 'C', 'D', 'F', 'G']);
     });
 
     test('amber after 7 days, red after 14, none before any conversation', () {

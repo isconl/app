@@ -164,6 +164,14 @@ List<SpaceHit> filterHits(List<SpaceHit> all, String query, {int limit = 60}) {
 }
 
 /// Lets a space's own code switch its tab (OpSec jumps to Logs when a service's logs are asked for).
+/// BI26121213: a request from outside a space (the hub's quick-nav card) to open one of its views. The space that
+/// matches takes it, whether it is already built or builds next, and clears it.
+class SpaceOpen {
+  SpaceOpen._();
+  static final request = ValueNotifier<(String, String)?>(null);
+  static void open(String space, String tab) => request.value = (space, tab);
+}
+
 class SpaceTabController extends ChangeNotifier {
   int? _requested;
   int? get requested => _requested;
@@ -274,13 +282,36 @@ class _SpaceViewState extends State<SpaceView> {
   void initState() {
     super.initState();
     widget.controller?.addListener(_onRequest);
+    SpaceOpen.request.addListener(_onOpenRequest);
+    _takeOpenRequest();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _seen(_railIndex);
     });
   }
 
+  /// True when an outside request named this space; the view it named is selected.
+  bool _takeOpenRequest() {
+    final r = SpaceOpen.request.value;
+    if (r == null || r.$1 != widget.space) return false;
+    final i = _tabs.indexWhere((t) => t.label == r.$2);
+    SpaceOpen.request.value = null;
+    if (i < 0) return false;
+    _tab = i;
+    _restored++;
+    _read = true; // the request wins over the remembered tab
+    return true;
+  }
+
+  void _onOpenRequest() {
+    if (!mounted) return;
+    final before = _restored;
+    _takeOpenRequest();
+    if (_restored != before) setState(() {});
+  }
+
   @override
   void dispose() {
+    SpaceOpen.request.removeListener(_onOpenRequest);
     widget.controller?.removeListener(_onRequest);
     super.dispose();
   }

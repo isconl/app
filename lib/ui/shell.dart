@@ -66,6 +66,8 @@ import 'widgets/global_fab.dart';
 import 'whats_new_sheet.dart';
 import 'widgets/command_palette.dart';
 import 'widgets/common.dart';
+import 'widgets/space_header.dart' show SpaceOpen;
+import 'widgets/space_manifest.dart' show spaceTitles;
 import 'widgets/nav_bar.dart';
 import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
@@ -199,8 +201,30 @@ class _ShellState extends State<Shell> {
   }
 
   void _onJump() {
+    if (!mounted) return;
+    final sp = ShellJump.instance.space;
+    if (sp != null) {
+      ShellJump.instance.space = null;
+      final label = shellLabelOfSpace[sp] ?? spaceTitles[sp] ?? sp;
+      for (var t = 0; t < 5; t++) {
+        final i = _subsFor(t).indexWhere((x) => x.label == label);
+        if (i < 0) continue;
+        if (_tab != t) {
+          _subControllers[t].dispose();
+          _subControllers[t] = PageController(initialPage: i);
+          setState(() {
+            _tab = t;
+            _sub = i;
+          });
+        } else {
+          _switchSub(i);
+        }
+        return;
+      }
+      return;
+    }
     final t = ShellJump.instance.target;
-    if (t == null || !mounted) return;
+    if (t == null) return;
     _switchTab(t.$1);
     if (_sub != t.$2) _switchSub(t.$2);
   }
@@ -839,9 +863,28 @@ class ShellJump extends ChangeNotifier {
   (int, int)? target;
   void go(int tab, int sub) {
     target = (tab, sub);
+    space = null;
+    notifyListeners();
+  }
+
+  /// BI26121213: open a space by its id and one of its views (the hub's quick-nav card). The shell finds which tab
+  /// and sub-tab hold the space; the space selects the view.
+  String? space;
+  void goSpace(String spaceId, String view) {
+    SpaceOpen.open(spaceId, view);
+    space = spaceId;
+    target = null;
     notifyListeners();
   }
 }
+
+/// The shell sub-tab label of a space id, where it differs from its dashboard title.
+const shellLabelOfSpace = <String, String>{
+  'projects-product': 'QProw',
+  'projects-platform': 'xKeel',
+  'study': 'iSpark',
+  'iSpark': 'iSpark',
+};
 
 /// Where each tab (0 Command, 1 Inbox, 2 Work, 3 Life, 4 Systems) sits on the bar, and back: Life shows before Work.
 const navSlotOfTab = [0, 1, 3, 2, 4];
