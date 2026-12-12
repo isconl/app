@@ -48,7 +48,7 @@ const Map<String, String> spaceTitles = {
   'deck': 'Deck',
   'teams': 'Teams',
   'tools': 'Tools',
-  'practice': 'iArch',
+  'practice': 'iArc',
   'corporate': 'Docket',
   'projects-product': 'Products',
   'rhythm': 'Rhythm',

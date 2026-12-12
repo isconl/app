@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../data/app_errors.dart';
 import '../../data/sync.dart';
 import '../../data/sync_state.dart';
 import '../../services/restore.dart';
@@ -39,7 +40,7 @@ Future<void> showSyncSheet(BuildContext context) {
       minChildSize: 0.3,
       maxChildSize: 0.9,
       builder: (ctx, scroll) => ListenableBuilder(
-        listenable: Listenable.merge([services.sync, services.outbox]),
+        listenable: Listenable.merge([services.sync, services.outbox, AppErrors.instance]),
         builder: (ctx, _) {
           final sync = services.sync;
           final pending = services.outbox.pending;
@@ -78,6 +79,16 @@ Future<void> showSyncSheet(BuildContext context) {
                   ]),
                 ),
               ]),
+              if (AppErrors.instance.any) ...[
+                const SizedBox(height: 14),
+                AppErrorsList(
+                  errors: AppErrors.instance.open,
+                  onSignIn: () {
+                    Navigator.of(ctx).pop();
+                    services.session.logout();
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
               FilledButton.icon(
                 key: const Key('sync-now'),
@@ -191,5 +202,48 @@ class SpacesSyncList extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+/// BI26121241: the errors that used to be red panels across a view, one line each, with Retry (and Sign in again
+/// when the sign-in is gone).
+class AppErrorsList extends StatelessWidget {
+  const AppErrorsList({super.key, required this.errors, this.onSignIn});
+  final List<AppError> errors;
+  final VoidCallback? onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = errors.any((e) => e.isSession);
+    return Container(
+      key: const Key('sync-errors'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+      decoration: BoxDecoration(
+        color: C.redBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: C.red.withValues(alpha: 0.4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('FAILED · ${errors.length}', style: T.monoSmall.copyWith(fontSize: 10, color: C.red, letterSpacing: 0.8)),
+        const SizedBox(height: 4),
+        for (final e in errors)
+          Row(children: [
+            const Icon(Icons.error_outline_rounded, size: 15, color: C.red),
+            const SizedBox(width: 8),
+            Expanded(child: Text(e.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text2))),
+            if (e.retry != null) TextButton(onPressed: e.retry, child: const Text('Retry')),
+          ]),
+        if (session && onSignIn != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('sync-sign-in-again'),
+              onPressed: onSignIn,
+              icon: const Icon(Icons.login_rounded, size: 16),
+              label: const Text('Sign in again'),
+            ),
+          ),
+      ]),
+    );
   }
 }

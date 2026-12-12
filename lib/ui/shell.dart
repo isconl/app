@@ -67,6 +67,7 @@ import 'whats_new_sheet.dart';
 import 'widgets/command_palette.dart';
 import 'widgets/common.dart';
 import 'widgets/space_header.dart' show SpaceOpen;
+import '../data/app_errors.dart';
 import 'widgets/space_manifest.dart' show spaceTitles;
 import 'widgets/nav_bar.dart';
 import 'widgets/system_status.dart';
@@ -124,9 +125,9 @@ const _commandSubs = [
 // BI26112931 (Sconl, 29 Nov 2026): Work is Docket (the landing view, corporate engagements inside), QProw (the
 // products), XKeel (the platforms) and iArchitect (his practice, formerly Practice).
 List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
-  // 5 Dec 2026 (Sconl): iArchitect right after Docket; xKeel with a lowercase x and capital K, QProw with both capitals.
+  // 5 Dec 2026 (Sconl): iArchitect right after Docket; iArc since 12 Dec (BI26121239); xKeel with a lowercase x and capital K, QProw with both capitals.
   _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
-  _SubTab('iArch', PracticeView(onOpenSub: openSub)),
+  _SubTab('iArc', PracticeView(onOpenSub: openSub)),
   const _SubTab('QProw',      ProjectsView(cat: 'product')),
   const _SubTab('xKeel',      ProjectsView(cat: 'platform')),
 ];
@@ -250,6 +251,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _switchTab(int t) {
+    GlobalFab.instance.foldFan(); // BI26121236
     if (_tab == t) {
       if (_sub != 0) {
         _switchSub(0);
@@ -265,6 +267,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _switchSub(int s) {
+    GlobalFab.instance.foldFan(); // BI26121236
     if (_sub == s) return;
     final controller = _subControllers[_tab];
     if (controller.hasClients) {
@@ -277,6 +280,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _onSubPageChanged(int s) {
+    GlobalFab.instance.foldFan(); // BI26121236
     if (_sub != s) {
       setState(() => _sub = s);
     }
@@ -745,7 +749,8 @@ class AppBarTitleRow extends StatelessWidget {
 }
 
 /// The sync mark's state, kept apart from the widget so it can be tested without a service tree.
-enum SyncMark { synced, waiting, offline }
+/// BI26121241: [error] is red: a view could not load (session not found and the like); the sheet lists what failed.
+enum SyncMark { synced, waiting, offline, error }
 
 /// BI26100539: green when online with nothing waiting, yellow while a sync runs or changes wait,
 /// offline when there is no connection.
@@ -759,6 +764,7 @@ String syncMarkLabel(SyncMark mark, int pending) => switch (mark) {
       SyncMark.offline => 'Offline',
       SyncMark.waiting => pending > 0 ? '$pending waiting to sync' : 'Syncing',
       SyncMark.synced => 'All synced',
+      SyncMark.error => 'Something failed, tap for details',
     };
 
 /// One stroked cloud in the app bar (BI26100539): green when all is synced, yellow when something
@@ -781,6 +787,7 @@ class SyncCloud extends StatelessWidget {
       SyncMark.offline => const Icon(Icons.cloud_off_outlined, size: 18, color: C.text3),
       SyncMark.waiting => const Icon(Icons.cloud_outlined, size: 18, color: C.amber),
       SyncMark.synced => const Icon(Icons.cloud_outlined, size: 18, color: C.green),
+      SyncMark.error => const Icon(Icons.cloud_outlined, key: Key('sync-cloud-error'), size: 18, color: C.red),
     };
     return Semantics(
       label: updateAvailable ? '$label, update available' : label,
@@ -835,14 +842,20 @@ class SyncIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([services.sync, services.outbox, services.updater]),
+      listenable: Listenable.merge([services.sync, services.outbox, services.updater, AppErrors.instance]),
       builder: (context, _) {
         final sync = services.sync;
         final pending = services.outbox.pending;
-        final mark = syncMarkFor(
+        final base = syncMarkFor(
             online: sync.online, busy: sync.phase != SyncPhase.idle, pending: pending);
+        // BI26121241: an open error turns the cloud red, offline or not.
+        final mark = AppErrors.instance.any
+            ? SyncMark.error
+            : sync.online && sync.serverUnreachable
+                ? SyncMark.waiting
+                : base;
         return SyncCloud(
-          mark: sync.online && sync.serverUnreachable ? SyncMark.waiting : mark,
+          mark: mark,
           count: pending,
           updateAvailable: services.updater.updateAvailable,
           label: syncMarkLabel(mark, pending),
@@ -1055,8 +1068,8 @@ class MenuSheet extends StatelessWidget {
               () => go(const GithubView(), 'GitHub')),
           // ── PROJECTS ─────────────────────────────────────────
           const SectionLabel('Work'),
-          _item(ctx, Icons.rocket_launch_rounded, 'iArch',
-              () => go(const PracticeView(), 'iArch')),
+          _item(ctx, Icons.rocket_launch_rounded, 'iArc',
+              () => go(const PracticeView(), 'iArc')),
           _item(ctx, Icons.inventory_2_rounded, 'Products',
               () => go(const ProjectsView(cat: 'product'), 'Products')),
           _item(ctx, Icons.layers_rounded, 'Platforms',
@@ -1279,7 +1292,7 @@ class SecondaryScreen extends StatelessWidget {
     'buffer' || 'social' => (const SocialView(), 'Buffer'),
     'kanban' || 'jira' => (const JiraView(), 'Kanban'),
     'github' => (const GithubView(), 'GitHub'),
-    'portfolio' || 'practice' || 'iarchitect' || 'iarch' => (const PracticeView(), 'iArch'),
+    'portfolio' || 'practice' || 'iarchitect' || 'iarch' || 'iarc' => (const PracticeView(), 'iArc'),
     'products' => (const ProjectsView(cat: 'product'), 'Products'),
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),

@@ -40,6 +40,11 @@ class C {
   static const greenGlow = TokenColors.greenGlow;
   static const amber = TokenColors.amber;
   static const amberBg = TokenColors.amberBg;
+
+  /// BI26121237 (Sconl, 12 Dec 2026): "Let the money out be color coded yellow or given a yellow accent, and money in
+  /// to be in green". Every QFloat in/out figure, icon and bar uses these two.
+  static const moneyIn = TokenColors.green;
+  static const moneyOut = Color(0xFFE3B341);
   static const red = TokenColors.red;
   static const redBg = TokenColors.redBg;
   static const cyan = TokenColors.cyan;

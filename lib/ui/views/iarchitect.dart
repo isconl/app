@@ -217,7 +217,7 @@ class _ArchitectOverviewState extends State<ArchitectOverview> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(32), child: Center(child: MiniSpinner()));
         if (snap.hasError || snap.data == null) {
-          return ErrorRetry('Could not load iArch', onRetry: () => setState(() => _f = null));
+          return ErrorRetry('Could not load iArc', onRetry: () => setState(() => _f = null));
         }
         final s = snap.data!;
         final f = s.funnel;

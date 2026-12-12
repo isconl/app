@@ -250,9 +250,9 @@ class _FinanceViewState extends State<FinanceView> {
           ),
         ),
         side: [
-          DashStat(label: 'In this month', value: income, format: money, icon: Icons.south_west_rounded, color: C.green,
+          DashStat(label: 'In this month', value: income, format: money, icon: Icons.south_west_rounded, color: C.moneyIn,
               sub: fmt.s(month['month']), onTap: () => openTab(1)),
-          DashStat(label: 'Out this month', value: expense, format: money, icon: Icons.north_east_rounded, color: C.red,
+          DashStat(label: 'Out this month', value: expense, format: money, icon: Icons.north_east_rounded, color: C.moneyOut,
               sub: fmt.i(month['lowNecessity']) > 0 ? '${fmt.i(month['lowNecessity'])} low-necessity' : null, onTap: () => openTab(1)),
         ],
         tri: [

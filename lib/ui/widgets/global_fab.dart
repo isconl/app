@@ -85,6 +85,10 @@ class GlobalFab extends ChangeNotifier {
 
   /// True while the fan is open; the space rail steps aside then (BI26121212).
   final fanOpen = ValueNotifier<bool>(false);
+
+  /// BI26121236: folds the fan. The shell calls it on every tab and sub-tab switch, so the rail (hidden while the fan
+  /// is open) is never left hidden behind a fan he has moved away from.
+  void foldFan() => fanOpen.value = false;
   void setExtras(Object owner, List<GlobalFabExtra> extras) {
     _extrasOwner = owner;
     _extras = extras;
@@ -170,12 +174,19 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
   void initState() {
     super.initState();
     GlobalFab.instance.addListener(_changed);
+    GlobalFab.instance.fanOpen.addListener(_fanChanged);
     NoteSpots.instance.addListener(_routes);
+  }
+
+  void _fanChanged() {
+    if (mounted && _open && !GlobalFab.instance.fanOpen.value) setState(() => _close());
   }
 
   @override
   void dispose() {
     GlobalFab.instance.removeListener(_changed);
+    GlobalFab.instance.fanOpen.removeListener(_fanChanged);
+    GlobalFab.instance.fanOpen.value = false;
     NoteSpots.instance.removeListener(_routes);
     _spin.dispose();
     super.dispose();
@@ -185,12 +196,16 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
     if (mounted) setState(() {});
   }
 
+  int _lastPages = 0;
+  int _pages() => NoteSpots.instance.stack.whereType<PageRoute<dynamic>>().length;
+
   /// Route changes arrive mid-build; redraw after the frame, and fold the fan away when a page or card opens.
   void _routes() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {
-        if (GlobalFab.instance.overPopup) _close(animate: false);
+        if (GlobalFab.instance.overPopup || _pages() != _lastPages) _close(animate: false);
+        _lastPages = _pages();
       });
     });
   }

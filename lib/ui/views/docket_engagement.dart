@@ -216,8 +216,11 @@ String dueWords(int? d) {
 
 /// The Docket card for one engagement: the counts he acts on, tap for the workspace.
 class EngagementCard extends StatelessWidget {
-  const EngagementCard({super.key, required this.engagement});
+  const EngagementCard({super.key, required this.engagement, this.bare = false});
   final DocketEngagement engagement;
+
+  /// BI26121237: inside its own Docket tile, which already names it; the card drops its name row and its panel.
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -226,12 +229,26 @@ class EngagementCard extends StatelessWidget {
       listenable: Listenable.merge([store.circle, store.state]),
       builder: (context, _) {
         final d = EngagementDigest.from(engagement.key, circle: store.circle.value, state: store.state.value, now: DateTime.now());
+        void open() => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+                builder: (_) => SecondaryScreen(title: engagement.name, child: EngagementView(engagement: engagement))));
+        final pills = Wrap(spacing: 6, runSpacing: 6, children: [
+              Pill('${d.overdue.length} to follow up', color: d.overdue.isEmpty ? C.text3 : C.amber),
+              Pill('${d.thisWeek.length} this week', color: C.text2),
+              Pill('${d.tasks.length} open tasks', color: d.overdueTasks > 0 ? C.amber : C.text2),
+              Pill('${d.people} people', color: C.text3),
+            ]);
+        if (bare) {
+          return InkWell(
+            key: Key('docket-tile-${engagement.key}'),
+            onTap: open,
+            child: Row(children: [Expanded(child: pills), const Icon(Icons.chevron_right_rounded, color: C.text3, size: 18)]),
+          );
+        }
         return Panel(
           margin: const EdgeInsets.only(bottom: 10),
-          onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                  builder: (_) => SecondaryScreen(title: engagement.name, child: EngagementView(engagement: engagement)))),
+          onTap: open,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(child: Text(engagement.name, style: T.w600(T.body2.copyWith(color: C.text)))),
@@ -239,12 +256,7 @@ class EngagementCard extends StatelessWidget {
             ]),
             if (engagement.role.isNotEmpty) Text(engagement.role, style: T.small.copyWith(color: C.text3)),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              Pill('${d.overdue.length} to follow up', color: d.overdue.isEmpty ? C.text3 : C.amber),
-              Pill('${d.thisWeek.length} this week', color: C.text2),
-              Pill('${d.tasks.length} open tasks', color: d.overdueTasks > 0 ? C.amber : C.text2),
-              Pill('${d.people} people', color: C.text3),
-            ]),
+            pills,
           ]),
         );
       },

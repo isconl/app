@@ -488,7 +488,7 @@ class DocketDashboard extends StatelessWidget {
         final families = {
           'QProw': dash.byCategory['Product'] ?? 0,
           'xKeel': dash.byCategory['Platform'] ?? 0,
-          'iArch': dash.byCategory['Practice'] ?? 0,
+          'iArc': dash.byCategory['Practice'] ?? 0,
           'Corporate': dash.byCategory['Corporate'] ?? 0,
         };
         return SingleChildScrollView(
@@ -507,39 +507,27 @@ class DocketDashboard extends StatelessWidget {
                   onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
             ],
             tri: [
-              DashStat(label: 'iArch', value: families['iArch']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
+              DashStat(label: 'iArc', value: families['iArc']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
               DashStat(label: 'projects in all', value: dash.total.toDouble(), color: C.text),
               DashStat(label: 'roles held', value: roles.values.where((r) => r.isNotEmpty).toSet().length.toDouble(), color: C.amber),
             ],
             blocks: [
-              // BI26120613: each engagement's workspace (follow-ups, tasks, documents) one tap from the landing.
-              DashBlock(
-                title: 'Engagements',
-                caption: 'Who to follow up, what is due, and the documents, per engagement.',
-                accent: C.amber,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final e in docketEngagements(store.corporate.value)) EngagementCard(engagement: e),
-                ]),
-              ),
-              DashBlock(
-                title: 'On the docket',
-                caption: 'Each corporate engagement and the role in it.',
-                accent: C.amber,
-                child: engagements.isEmpty
-                    ? Text('Engagements appear here from the career vault.', style: T.small.copyWith(color: C.text3))
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (final e in engagements)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(children: [
-                              Container(width: 6, height: 6, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle)),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text(fmt.s(e['name']), style: T.body2)),
-                              Text(fmt.s(e['role']), style: T.small.copyWith(color: C.text3)),
-                            ]),
-                          ),
-                      ]),
-              ),
+              // BI26121237 (Sconl, 12 Dec 2026): "in the docket overview, I want each engagement to have it's own
+              // dedicated card/tile". One tile per engagement: its name and role, what to follow up, due and open,
+              // tap for its workspace (BI26120613).
+              for (final e in docketEngagements(store.corporate.value))
+                DashBlock(
+                  title: e.name,
+                  caption: e.role.isEmpty ? null : e.role,
+                  accent: C.amber,
+                  child: EngagementCard(engagement: e, bare: true),
+                ),
+              if (engagements.isEmpty)
+                DashBlock(
+                  title: 'Engagements',
+                  accent: C.amber,
+                  child: Text('Engagements appear here from the career vault.', style: T.small.copyWith(color: C.text3)),
+                ),
               DashBlock(title: 'Projects by family', accent: const Color(0xFF58A6FF), child: DashBreakdown(items: families)),
             ],
           ),

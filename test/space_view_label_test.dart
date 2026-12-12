@@ -109,4 +109,9 @@ void main() {
     expect(find.textContaining('42 active days from the server'), findsOneWidget);
     expect(find.byKey(const Key('ispark-sources-retry')), findsNothing);
   });
+
+  testWidgets('BI26121237: the label reads Space · View, Overview included', (t) async {
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SpaceViewLabel(space: 'Docket', destination: 'Overview'))));
+    expect(find.textContaining('Docket · Overview', findRichText: true), findsOneWidget);
+  });
 }
