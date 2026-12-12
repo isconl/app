@@ -7,6 +7,7 @@ import 'offline_banner.dart';
 import '../../theme.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import 'global_fab.dart';
+import '../../data/app_errors.dart';
 
 /// 1px-bordered panel card - the dashboard's base surface.
 class Panel extends StatelessWidget {
@@ -263,38 +264,49 @@ class _MiniSpinnerState extends State<MiniSpinner>
   }
 }
 
-/// Inline error row with retry.
-class ErrorRetry extends StatelessWidget {
+/// An inline load error. BI26121241 (Sconl, 12 Dec 2026): errors no longer draw a red panel across the view; each
+/// one reports to [AppErrors], the app bar's cloud turns red, and the sync sheet lists it with its Retry. "offline"
+/// draws nothing either: the cloud already shows it.
+class ErrorRetry extends StatefulWidget {
   const ErrorRetry(this.message, {super.key, this.onRetry});
   final String message;
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    final offline = message == 'offline';
-    return Panel(
-      color: offline ? C.panel : C.redBg,
-      borderColor: offline ? C.border : C.red.withValues(alpha: 0.4),
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(offline ? Icons.cloud_off_rounded : Icons.error_outline_rounded,
-              size: 16, color: offline ? C.text3 : C.red),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              offline
-                  ? 'Offline - showing the last synced copy.'
-                  : message,
-              style: T.small.copyWith(color: offline ? C.text3 : C.text2),
-            ),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
-    );
+  State<ErrorRetry> createState() => _ErrorRetryState();
+}
+
+class _ErrorRetryState extends State<ErrorRetry> {
+  final _owner = Object();
+
+  void _report() {
+    if (widget.message == 'offline') {
+      AppErrors.instance.clear(_owner);
+    } else {
+      AppErrors.instance.report(_owner, widget.message, retry: widget.onRetry);
+    }
   }
+
+  @override
+  void initState() {
+    super.initState();
+    _report();
+  }
+
+  @override
+  void didUpdateWidget(covariant ErrorRetry old) {
+    super.didUpdateWidget(old);
+    _report();
+  }
+
+  @override
+  void dispose() {
+    AppErrors.instance.clear(_owner);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.shrink(key: Key('error-in-cloud:${widget.message}'));
 }
 
 /// Key-value row used inside cards.

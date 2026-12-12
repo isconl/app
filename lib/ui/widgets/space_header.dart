@@ -116,7 +116,8 @@ const Map<String, IconData> spaceTabIcons = {
   'Building': Icons.construction_rounded,
   'Shipped': Icons.rocket_launch_rounded,
   // Rhythm
-  'Habits': Icons.repeat_rounded,
+  // BI26121233 (Sconl, 12 Dec 2026): a better icon for Habits than the bare repeat arrows: a day on the calendar that comes round again.
+  'Habits': Icons.event_repeat_rounded,
   'Year': Icons.calendar_month_rounded,
   // OpSec, Hold, Accounts
   'Logs': Icons.notes_rounded,
@@ -464,7 +465,6 @@ class SpaceViewLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Overview is the space's own dashboard, so it is named by the space alone.
-    final overview = destination == 'Overview';
     return Padding(
       key: const Key('space-view-label'),
       padding: const EdgeInsets.fromLTRB(18, 6, 12, 6),
@@ -472,7 +472,7 @@ class SpaceViewLabel extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            label: overview ? space : '$space, $destination',
+            label: '$space, $destination',
             excludeSemantics: true,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -484,8 +484,13 @@ class SpaceViewLabel extends StatelessWidget {
                     text: space,
                     style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w400, color: C.greenBright),
                   ),
-                  if (!overview) ...[
-                    const TextSpan(text: '  '),
+                  // BI26121237 (Sconl, 12 Dec 2026): "the labels for the overview rails need to be like 'Docket . Overview'
+                  // not just docket... the dot separator in all of them".
+                  ...[
+                    TextSpan(
+                      text: ' · ',
+                      style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w400, color: C.text3),
+                    ),
                     TextSpan(
                       text: destination,
                       style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
@@ -560,15 +565,19 @@ class _SpaceRailBodyState extends State<SpaceRailBody> {
   void didUpdateWidget(covariant SpaceRailBody old) {
     super.didUpdateWidget(old);
     _built.add(widget.index);
+    if (old.index != widget.index) _shown = true; // BI26121236: a new view starts with its rail on screen
   }
 
   bool _onScroll(UserScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    final show = switch (n.direction) {
-      ScrollDirection.reverse => false, // reading on: the content moves up, the rail steps aside
-      ScrollDirection.forward => true, // heading back up: the rail returns
-      ScrollDirection.idle => _shown,
-    };
+    // BI26121236: back at the top, or on a page too short to scroll back up, the rail always returns.
+    final atTop = n.metrics.pixels <= n.metrics.minScrollExtent + 8 || n.metrics.maxScrollExtent <= 0;
+    final show = atTop ||
+        switch (n.direction) {
+          ScrollDirection.reverse => false, // reading on: the content moves up, the rail steps aside
+          ScrollDirection.forward => true, // heading back up: the rail returns
+          ScrollDirection.idle => _shown,
+        };
     if (show != _shown) setState(() => _shown = show);
     return false;
   }

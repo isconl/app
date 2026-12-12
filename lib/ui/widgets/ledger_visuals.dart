@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/ledger_data.dart';
 import '../../theme.dart';
+import 'entity_logo.dart';
 import '../../util/fmt.dart' as fmt;
 
 /// BI26121105 (Sconl, 11 Dec 2026: the ledger view should be "more aesthetic instead of just a list of inflows and
@@ -117,11 +118,11 @@ class FlowStrip extends StatelessWidget {
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        tile('IN', totals.inflow, C.green, const Key('flow-in')),
+        tile('IN', totals.inflow, C.moneyIn, const Key('flow-in')),
         const SizedBox(width: 8),
-        tile('OUT', totals.outflow, C.text, const Key('flow-out')),
+        tile('OUT', totals.outflow, C.moneyOut, const Key('flow-out')),
         const SizedBox(width: 8),
-        tile('NET', totals.net, totals.net >= 0 ? C.green : C.amber, const Key('flow-net')),
+        tile('NET', totals.net, totals.net >= 0 ? C.moneyIn : C.moneyOut, const Key('flow-net')),
       ]),
       if (caption.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text(caption, style: T.monoSmall.copyWith(color: C.text3))),
@@ -145,7 +146,7 @@ class DailyFlowBars extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: CustomPaint(painter: _BarsPainter([for (final d in shown) d.totals], C.green, C.text3, C.border))),
+        Expanded(child: CustomPaint(painter: _BarsPainter([for (final d in shown) d.totals], C.moneyIn, C.moneyOut, C.border))),
         const SizedBox(height: 6),
         Row(children: [
           Text(ledgerDayLabel(shown.first.date).split(',').last.trim(), style: T.monoSmall.copyWith(color: C.text3)),
@@ -238,7 +239,7 @@ class TxDayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
       child: Row(children: [
         Expanded(child: Text(ledgerDayLabel(day.date), style: T.w600(T.small).copyWith(color: C.text2))),
-        Text('${net >= 0 ? '+' : '-'}${fmt.money(net.abs(), currency: currency)}', style: T.monoSmall.copyWith(color: net >= 0 ? C.green : C.text3)),
+        Text('${net >= 0 ? '+' : '-'}${fmt.money(net.abs(), currency: currency)}', style: T.monoSmall.copyWith(color: net >= 0 ? C.moneyIn : C.moneyOut)),
       ]),
     );
   }
@@ -246,9 +247,12 @@ class TxDayHeader extends StatelessWidget {
 
 /// One movement: an icon disc, what and where from, and the signed amount.
 class TxTile extends StatelessWidget {
-  const TxTile({super.key, required this.tx, required this.onTap});
+  const TxTile({super.key, required this.tx, required this.onTap, this.accountName = ''});
   final Tx tx;
   final VoidCallback onTap;
+
+  /// The account it moved on (its institution's logo stands in when the payee has none).
+  final String accountName;
 
   @override
   Widget build(BuildContext context) {
@@ -263,11 +267,15 @@ class TxTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: (income ? C.green : C.text3).withValues(alpha: 0.14)),
-            child: Icon(txIcon(t), size: 17, color: income ? C.green : C.text2),
+          // BI26121242: the payee's or the account's own logo where it is known, the icon disc otherwise.
+          EntityLogo(
+            text: '${t.vendor} ${t.description} ${t.note} $accountName',
+            fallback: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: (income ? C.moneyIn : C.moneyOut).withValues(alpha: 0.14)),
+              child: Icon(txIcon(t), size: 17, color: income ? C.moneyIn : C.moneyOut),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -278,7 +286,7 @@ class TxTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text('$sign${fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency)}',
-              style: T.mono.copyWith(color: income ? C.green : C.text)),
+              style: T.mono.copyWith(color: income ? C.moneyIn : C.moneyOut)),
         ]),
       ),
     );

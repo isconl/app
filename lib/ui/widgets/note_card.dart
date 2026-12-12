@@ -166,7 +166,7 @@ class _NoteCardState extends State<NoteCard> {
       _currentId = pick?.id;
       _setField(pick?.text ?? '');
       setState(() => _state = _savedText.isEmpty ? NoteCardState.idle : NoteCardState.synced);
-      if (mine.isEmpty) _focusField();
+      _focusField();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -315,14 +315,22 @@ class _NoteCardState extends State<NoteCard> {
   /// BI26121215 (Sconl, 12 Dec 2026): "when I click add ... I need the keyboard displayed automatically". The new page
   /// is a new field, so focus waits for it to be on screen, then the keyboard is asked for outright: a node that
   /// already had focus does not raise it again on Android.
+  ///
+  /// BI26121237 (Sconl, 12 Dec 2026): "I do not want to have to tap on the text box to start typing, once keyboard is
+  /// launched, I need to just start typing". The keyboard used to be raised even when the field had not taken focus
+  /// yet (still loading, or the page mid-swap), so it typed into nothing. Now the field itself holds focus first (it
+  /// autofocuses whenever it is built) and the keyboard is only asked for once it does.
   void _focusField() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      _focus.requestFocus();
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      if (!mounted) return;
-      if (!_focus.hasFocus) _focus.requestFocus();
-      SystemChannels.textInput.invokeMethod<void>('TextInput.show').catchError((_) {});
+      for (var i = 0; i < 10; i++) {
+        if (!mounted) return;
+        if (_focus.context != null) _focus.requestFocus();
+        if (_focus.hasFocus) break;
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+      if (mounted && _focus.hasFocus) {
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show').catchError((_) {});
+      }
     });
   }
 
@@ -603,6 +611,7 @@ class _NoteCardState extends State<NoteCard> {
             key: const Key('note-field'),
             controller: _controller,
             focusNode: _focus,
+            autofocus: true,
             minLines: 6,
             maxLines: null,
             keyboardType: TextInputType.multiline,

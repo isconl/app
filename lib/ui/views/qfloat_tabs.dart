@@ -6,6 +6,7 @@ import '../../services/ledger_tools.dart';
 import '../../services/sms_ingest.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/activity_timeline.dart';
 import '../widgets/common.dart';
 import '../widgets/ledger_visuals.dart';
 import '../widgets/sms_import_status.dart';
@@ -419,7 +420,27 @@ class _QFloatActivityState extends State<QFloatActivity> {
   Widget _recent() {
     final txs = [for (final t in fmt.lm(widget.fin['recent'])) Tx.from(t)];
     if (txs.isEmpty) return const SizedBox.shrink();
+    // BI26121240: iSpark's Activity card over the money: a square a day for the last 13 weeks, darker the more moved.
+    final weights = <DateTime, double>{};
+    var nIn = 0, nOut = 0;
+    for (final t in txs) {
+      final d = DateTime.tryParse(t.date);
+      if (d == null) continue;
+      final k = DateTime(d.year, d.month, d.day);
+      weights[k] = (weights[k] ?? 0) + 1;
+      if (t.isIncome) nIn++;
+      if (t.isExpense) nOut++;
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: ActivityCard(
+          key: const Key('qfloat-activity-summary'),
+          title: 'Money activity',
+          caption: '${txs.length} transaction${txs.length == 1 ? '' : 's'} on ${weights.length} day${weights.length == 1 ? '' : 's'} · $nIn in, $nOut out',
+          child: ActivityHeatmap(weights: weights, today: DateTime.now(), weeks: 13),
+        ),
+      ),
       for (final day in groupTxByDay(txs)) ...[
         TxDayHeader(day: day, currency: _cur),
         Panel(
@@ -428,7 +449,13 @@ class _QFloatActivityState extends State<QFloatActivity> {
           child: Column(children: [
             for (var i = 0; i < day.items.length; i++) ...[
               if (i > 0) const Divider(height: 1, indent: 62),
-              TxTile(tx: day.items[i], onTap: () => widget.onOpenTx(day.items[i])),
+              TxTile(
+                  tx: day.items[i],
+                  accountName: [
+                    for (final a in fmt.lm(widget.fin['accounts']))
+                      if (fmt.s(a['ID']) == day.items[i].accountId) '${fmt.s(a['INSTITUTION'])} ${fmt.s(a['NAME'])}'
+                  ].join(),
+                  onTap: () => widget.onOpenTx(day.items[i])),
             ],
           ]),
         ),

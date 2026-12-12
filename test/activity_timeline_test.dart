@@ -40,4 +40,46 @@ void main() {
     expect(e[1].detail, contains('Habits 6m'));
     expect(e[2].detail, contains('1 waited offline'));
   });
+
+  // BI26121240: iSpark's Activity layout, shared by every Activity destination.
+  test('streaks: active days, current streak from yesterday when today is empty, best run', () {
+    final days = [for (final n in [1, 2, 3, 7, 8, 9, 10, 11]) today.subtract(Duration(days: n))];
+    final s = activityStreaks(days, today);
+    expect(s.active, 8);
+    expect(s.streak, 3);
+    expect(s.best, 5);
+  });
+
+  testWidgets('ActivityPage: summary card with the caption and heat map, then the timeline', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: ActivityPage(title: 'Rhythm activity', entries: entries, today: today, weeks: 13, windowDays: 91)),
+    ));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('activity-summary')), findsOneWidget);
+    expect(find.text('RHYTHM ACTIVITY'), findsOneWidget);
+    expect(find.text('2 active days in the last 91 days · streak 2 d (best 2)'), findsOneWidget);
+    expect(find.byKey(const Key('activity-heatmap')), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('2 items · 42m'), findsOneWidget);
+  });
+
+  testWidgets('ActivityPage takes a view\'s own map, caption and top cards', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ActivityPage(
+          title: 'Study activity',
+          caption: 'custom caption',
+          map: const SizedBox(key: Key('own-map'), height: 10),
+          top: const [Text('now card')],
+          entries: entries,
+          today: today,
+        ),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('now card'), findsOneWidget);
+    expect(find.text('custom caption'), findsOneWidget);
+    expect(find.byKey(const Key('own-map')), findsOneWidget);
+    expect(find.byKey(const Key('activity-heatmap')), findsNothing);
+  });
 }

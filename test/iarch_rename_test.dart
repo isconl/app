@@ -1,4 +1,4 @@
-// BI26121224 (Sconl, 12 Dec 2026): iArchitect is iArch everywhere a person reads it.
+// BI26121224 (Sconl, 12 Dec 2026): iArchitect is iArc everywhere a person reads it.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
