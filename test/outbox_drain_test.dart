@@ -22,6 +22,12 @@ class _Api extends ApiClient {
         throw ApiException(503, 'that part of iSconl is not running on this server', answered: true);
       case 'nothing':
         throw ApiException(502, 'Bad gateway');
+      case '400':
+        throw ApiException(400, 'a break needs an open day');
+      case '503cfg':
+        throw ApiException(503, 'the work-hours book is not configured for this hub', answered: true);
+      case 'stepup':
+        throw ApiException(403, 'confirm it is you first');
     }
     sent.add(path);
     return {'ok': true};
@@ -42,6 +48,7 @@ Future<AppDb> _db() async {
             id INTEGER PRIMARY KEY AUTOINCREMENT, method TEXT NOT NULL, path TEXT NOT NULL, body TEXT NOT NULL,
             label TEXT NOT NULL, view TEXT NOT NULL, created_at INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'pending', error TEXT)''');
+        await db.execute('CREATE TABLE snapshots (key TEXT PRIMARY KEY, json TEXT NOT NULL, fetched_at INTEGER NOT NULL)');
       }));
   return AppDb.forTesting(raw);
 }
@@ -52,8 +59,8 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  Future<OutboxService> queue(AppDb db, _Api api, List<String> paths) async {
-    final o = OutboxService(db, () => api);
+  Future<OutboxService> queue(AppDb db, _Api api, List<String> paths, {DateTime Function()? now}) async {
+    final o = OutboxService(db, () => api, now: now);
     for (final p in paths) {
       await o.enqueue(path: p, body: {'x': 1}, label: p, view: 'test');
     }
@@ -96,5 +103,66 @@ void main() {
     await o.drain();
     expect(api.sent, ['/ok1']);
     expect(o.pending, 2);
+  });
+
+  // BI26121235: four writes (an xHold mkdir, clock in and out, and others) sat in the pending list for days.
+  group('a write the server refuses for good leaves the queue', () {
+    test('a final refusal (400) is set aside with a note, not left waiting', () async {
+      final db = await _db();
+      final api = _Api({'/api/ledger/time/entries': '400'});
+      final o = await queue(db, api, ['/api/ledger/time/entries', '/api/tasks/update']);
+      expect(await o.drain(), 1);
+      expect(o.pending, 0);
+      expect(o.failed, 0);
+      expect(o.dropped, 1);
+      final h = await o.history();
+      final row = h.firstWhere((r) => r['path'] == '/api/ledger/time/entries');
+      expect(row['status'], 'dropped');
+      expect('${row['error']}', contains('a break needs an open day'));
+      expect('${row['error']}', startsWith('set aside: '));
+    });
+
+    test('a 404 waits two days for its part of iSconl, then is set aside', () async {
+      final db = await _db();
+      var now = DateTime.now();
+      final api = _Api({'/api/hold/mkdir': '404'});
+      final o = await queue(db, api, ['/api/hold/mkdir'], now: () => now);
+      await o.drain();
+      expect(o.pending, 1, reason: 'still inside the wait');
+      now = now.add(OutboxService.keepWaiting + const Duration(minutes: 1));
+      await o.drain();
+      expect(o.pending, 0);
+      expect(o.dropped, 1);
+    });
+
+    test('an engine not configured (hub 503 answered) leaves the queue too', () async {
+      final db = await _db();
+      final api = _Api({'/api/ledger/time/entries': '503cfg'});
+      final o = await queue(db, api, ['/api/ledger/time/entries']);
+      await o.drain();
+      expect(o.pending, 0);
+      expect(o.dropped, 1);
+    });
+
+    test('a refusal waiting on a fresh passkey stays failed for "confirm and send"', () async {
+      final db = await _db();
+      final api = _Api({'/api/slate/done': 'stepup'});
+      final o = await queue(db, api, ['/api/slate/done']);
+      await o.drain();
+      expect(o.failed, 1);
+      expect(o.dropped, 0);
+      expect((await o.waitingForConfirm('/api/slate')).length, 1);
+    });
+
+    test('old refusals are weighed once more and set aside', () async {
+      final db = await _db();
+      final api = _Api({'/api/hold/mkdir': '400'});
+      final o = await queue(db, api, ['/api/hold/mkdir']);
+      final id = (await o.history()).first['id'] as int;
+      await db.markOutbox(id, 'failed', 'old refusal');
+      await o.drain();
+      expect(o.failed, 0);
+      expect(o.dropped, 1);
+    });
   });
 }

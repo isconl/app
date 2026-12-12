@@ -335,7 +335,9 @@ class HttpHoldApi implements HoldApi {
 
   Future<Map<String, dynamic>> _post(String route, Map<String, dynamic> body) async {
     try {
-      return fmt.m(await api.postJson('/api/hold/$route', body));
+      // BI26121235: a file change is never queued for later. hold's archive takes no writes through hub yet, so a
+      // queued mkdir only sat in the outbox for ever; offline, the change is refused now and says so.
+      return fmt.m(await api.postJson('/api/hold/$route', body, queueIfOffline: false));
     } on ApiException catch (e) {
       throw HoldException(e.message, retryable: e.status == 0 || e.status >= 500);
     } on OfflineException {

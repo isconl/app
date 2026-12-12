@@ -107,6 +107,7 @@ class _OutboxViewState extends State<OutboxView> {
     final (color, icon) = switch (status) {
       'sent' => (C.green, Icons.check_circle_rounded),
       'failed' => (C.red, Icons.error_rounded),
+      'dropped' => (C.text3, Icons.block_rounded),
       _ => (C.amber, Icons.schedule_rounded),
     };
     return Padding(
@@ -140,7 +141,7 @@ class _OutboxViewState extends State<OutboxView> {
                 ],
               ),
             ),
-            if (status == 'failed') ...[
+            if (status == 'failed' || status == 'dropped') ...[
               IconButton(
                 icon: const Icon(Icons.refresh_rounded,
                     size: 18, color: C.text2),

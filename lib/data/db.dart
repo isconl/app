@@ -323,6 +323,13 @@ class AppDb {
     return (rows.first['n'] as int?) ?? 0;
   }
 
+  /// BI26121235: writes set aside after a final refusal.
+  Future<int> droppedCount() async {
+    final rows = await _db.rawQuery(
+        "SELECT COUNT(*) AS n FROM outbox WHERE status = 'dropped'");
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
   /// BI26111402: once, after the update that stopped retrying refusals: every refused write gets one more try, so a
   /// write that only met a blip (a host move, a timeout) goes through and only real refusals stay refused.
   Future<int> retryFailedOnce(String marker) async {
@@ -349,6 +356,9 @@ class AppDb {
       DELETE FROM outbox WHERE status = 'sent' AND id NOT IN
         (SELECT id FROM outbox WHERE status = 'sent' ORDER BY id DESC LIMIT 50)
     ''');
+    // BI26121235: set-aside writes are kept 30 days for the Outbox, then go.
+    await _db.rawDelete("DELETE FROM outbox WHERE status = 'dropped' AND created_at < ?",
+        [DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch]);
   }
 
   Future<List<Map<String, dynamic>>> outboxHistory({int limit = 80}) async {
