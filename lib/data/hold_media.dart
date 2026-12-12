@@ -25,9 +25,13 @@ class HoldMediaItem {
     this.width = 0,
     this.height = 0,
     this.duration = Duration.zero,
+    this.tags = const [],
   });
 
   final String path, name, kind, thumb;
+
+  /// BI26121222: what the photo analysis (xsweep, BI26121228) says is in it, when hold serves it.
+  final List<String> tags;
   final int size, width, height;
   final DateTime? modified;
   final Duration duration;
@@ -85,8 +89,79 @@ class HoldMediaItem {
       width: fmt.i(m['w']),
       height: fmt.i(m['h']),
       duration: Duration(milliseconds: (dur * 1000).round()),
+      tags: [
+        for (final t in (m['tags'] is List ? (m['tags'] as List).map((x) => '$x') : fmt.s(m['tags']).split(',')))
+          if (t.trim().isNotEmpty) t.trim().toLowerCase(),
+      ],
     );
   }
+}
+
+/// BI26121222 (Sconl, 12 Dec 2026: "I have some of them as frames, have the frames placed in their own dedicated view,
+/// they seem to clutter my photos"). A frame: a still pulled from a video, a photo frame overlay or a screen grab sequence:
+/// anything under a folder named like frames, named frame_0012 or similar, or tagged frame by the analysis.
+bool isGalleryFrame(HoldMediaItem i) {
+  if (i.isVideo || i.isAudio) return false;
+  if (i.tags.contains('frame')) return true;
+  final p = i.path.toLowerCase();
+  if (RegExp(r'(^|/)(frames?|video[-_ ]?frames|stills|keyframes)(/|$)').hasMatch(p)) return true;
+  final n = i.name.toLowerCase();
+  return RegExp(r'^(frame|frm|keyframe|still)[-_ ]?\d{2,}').hasMatch(n) || RegExp(r'[-_]f\d{4,}\.(jpe?g|png|webp)$').hasMatch(n);
+}
+
+/// BI26121222: the gallery's filter, applied on the phone to what has loaded.
+class GalleryFilter {
+  const GalleryFilter({this.frames = false, this.year, this.folder, this.orientation, this.tag, this.query = ''});
+
+  /// True for the Frames view (frames only); false everywhere else (frames left out).
+  final bool frames;
+  final int? year;
+  final String? folder;
+
+  /// 'portrait', 'landscape' or 'square'.
+  final String? orientation;
+  final String? tag;
+  final String query;
+
+  bool get narrowed => year != null || folder != null || orientation != null || tag != null || query.isNotEmpty;
+
+  GalleryFilter copy({bool? frames, int? year, String? folder, String? orientation, String? tag, String? query, bool clear = false}) =>
+      clear
+          ? GalleryFilter(frames: frames ?? this.frames)
+          : GalleryFilter(
+              frames: frames ?? this.frames,
+              year: year ?? this.year,
+              folder: folder ?? this.folder,
+              orientation: orientation ?? this.orientation,
+              tag: tag ?? this.tag,
+              query: query ?? this.query,
+            );
+
+  static String topFolder(HoldMediaItem i) {
+    final parts = i.path.split('/').where((x) => x.isNotEmpty).toList();
+    return parts.length > 1 ? parts.first : '';
+  }
+
+  static String orientationOf(HoldMediaItem i) {
+    if (i.width <= 0 || i.height <= 0) return '';
+    final r = i.width / i.height;
+    return r > 1.1 ? 'landscape' : (r < 0.9 ? 'portrait' : 'square');
+  }
+
+  bool keeps(HoldMediaItem i) {
+    if (isGalleryFrame(i) != frames) return false;
+    if (year != null && i.modified?.year != year) return false;
+    if (folder != null && topFolder(i) != folder) return false;
+    if (orientation != null && orientationOf(i) != orientation) return false;
+    if (tag != null && !i.tags.contains(tag)) return false;
+    if (query.isNotEmpty) {
+      final q = query.toLowerCase();
+      if (!i.path.toLowerCase().contains(q) && !i.tags.any((t) => t.contains(q))) return false;
+    }
+    return true;
+  }
+
+  List<HoldMediaItem> apply(List<HoldMediaItem> items) => [for (final i in items) if (keeps(i)) i];
 }
 
 /// One page of the gallery and where the next starts.

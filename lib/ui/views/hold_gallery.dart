@@ -30,6 +30,10 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
   HoldMediaApi? _media;
   String _kind = 'all';
   final List<HoldMediaItem> _items = [];
+
+  /// BI26121222: frames in their own view, and the filter, both applied on the phone to what has loaded.
+  GalleryFilter _filter = const GalleryFilter();
+  List<HoldMediaItem> get _shown => _filter.apply(_items);
   String? _next;
   bool _loading = false, _started = false;
   String? _error;
@@ -79,7 +83,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
     if (_loading) return;
     setState(() => _loading = true);
     try {
-      final p = await _media!.page(kind: _kind, cursor: cursor);
+      final p = await _media!.page(kind: _kind == 'frames' ? 'image' : _kind, cursor: cursor);
       if (!mounted) return;
       setState(() {
         _items.addAll(p.items);
@@ -100,8 +104,15 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
   void _setKind(String k) {
     if (k == _kind) return;
     HapticFeedback.selectionClick();
+    final wasImages = _kind == 'frames' || _kind == 'image';
     _kind = k;
-    _reload();
+    _filter = _filter.copy(frames: k == 'frames');
+    // Frames and Photos read the same server list; switching between them only re-filters.
+    if (wasImages && (k == 'frames' || k == 'image')) {
+      setState(() {});
+    } else {
+      _reload();
+    }
   }
 
   void _open(int index) {
@@ -109,18 +120,106 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
       opaque: false,
       barrierColor: Colors.black,
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, _, _) => HoldMediaViewer(media: _media!, items: _items, start: index, loadMore: _next == null ? null : () async {
+      pageBuilder: (_, _, _) => HoldMediaViewer(media: _media!, items: _shown, start: index, loadMore: _next == null ? null : () async {
         await _more();
-        return _items;
+        return _shown;
       }),
       transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
     ));
   }
 
+  /// BI26121222: the filter: year, folder, shape, what is in it (from the analysis) and a text search over names.
+  Future<void> _filterSheet() async {
+    final base = [for (final i in _items) if (isGalleryFrame(i) == _filter.frames) i];
+    final years = {for (final i in base) if (i.modified != null) i.modified!.year}.toList()..sort((a, b) => b.compareTo(a));
+    final folders = <String, int>{};
+    for (final i in base) {
+      final f = GalleryFilter.topFolder(i);
+      if (f.isNotEmpty) folders[f] = (folders[f] ?? 0) + 1;
+    }
+    final tags = <String, int>{};
+    for (final i in base) {
+      for (final t in i.tags) {
+        if (t != 'frame') tags[t] = (tags[t] ?? 0) + 1;
+      }
+    }
+    final topFolders = (folders.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(12).toList();
+    final topTags = (tags.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(24).toList();
+    final q = TextEditingController(text: _filter.query);
+    var f = _filter;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: C.bgRaised,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        Widget group(String title, List<Widget> chips) => chips.isEmpty
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title.toUpperCase(), style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: chips),
+                ]),
+              );
+        Widget chip(String key, String label, bool on, VoidCallback tap) =>
+            ChoiceChip(key: Key('gallery-filter-$key'), label: Text(label, style: T.tiny), selected: on, onSelected: (_) => set(tap));
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Text('Filter', style: T.title),
+                  const Spacer(),
+                  TextButton(key: const Key('gallery-filter-clear'), onPressed: () => set(() { f = f.copy(clear: true); q.clear(); }), child: const Text('Clear')),
+                ]),
+                TextField(
+                  key: const Key('gallery-filter-query'),
+                  controller: q,
+                  decoration: const InputDecoration(hintText: 'Name, folder or what is in it', prefixIcon: Icon(Icons.search_rounded, size: 18), isDense: true),
+                  onChanged: (v) => f = f.copy(query: v.trim()),
+                ),
+                group('Year', [for (final y in years) chip('year-$y', '$y', f.year == y, () => f = f.year == y ? GalleryFilter(frames: f.frames, folder: f.folder, orientation: f.orientation, tag: f.tag, query: f.query) : f.copy(year: y))]),
+                group('Folder', [for (final e in topFolders) chip('folder-${e.key}', '${e.key} · ${e.value}', f.folder == e.key, () => f = f.folder == e.key ? GalleryFilter(frames: f.frames, year: f.year, orientation: f.orientation, tag: f.tag, query: f.query) : f.copy(folder: e.key))]),
+                group('Shape', [
+                  for (final o in const ['portrait', 'landscape', 'square'])
+                    chip('shape-$o', '${o[0].toUpperCase()}${o.substring(1)}', f.orientation == o, () => f = f.orientation == o ? GalleryFilter(frames: f.frames, year: f.year, folder: f.folder, tag: f.tag, query: f.query) : f.copy(orientation: o)),
+                ]),
+                group('In the photo', [for (final e in topTags) chip('tag-${e.key}', '${e.key} · ${e.value}', f.tag == e.key, () => f = f.tag == e.key ? GalleryFilter(frames: f.frames, year: f.year, folder: f.folder, orientation: f.orientation, query: f.query) : f.copy(tag: e.key))]),
+                if (topTags.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text('What is in each photo shows here once hold has analysed them.', style: T.tiny.copyWith(color: C.text3)),
+                  ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  key: const Key('gallery-filter-apply'),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text('Show ${f.copy(query: q.text.trim()).apply(_items).length}'),
+                ),
+              ]),
+            ),
+          ),
+        );
+      }),
+    );
+    if (mounted) setState(() => _filter = f.copy(query: q.text.trim()));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      _GalleryBar(kind: _kind, total: _total, images: _images, videos: _videos, onKind: _setKind),
+      _GalleryBar(
+        kind: _kind,
+        total: _total,
+        images: _images,
+        videos: _videos,
+        frames: _items.where(isGalleryFrame).length,
+        filtered: _filter.narrowed,
+        onKind: _setKind,
+        onFilter: _filterSheet,
+      ),
       Expanded(child: _body()),
     ]);
   }
@@ -128,6 +227,13 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
   Widget _body() {
     if (_items.isEmpty && _loading) return const Center(child: MiniSpinner());
     if (_items.isEmpty && _error != null) return ErrorRetry(_error!, onRetry: _reload);
+    if (_items.isNotEmpty && _shown.isEmpty) {
+      return EmptyState(
+        _kind == 'frames' ? 'No frames among what has loaded' : 'Nothing matches the filter',
+        _filter.narrowed ? 'Clear the filter to see everything.' : 'Scroll or refresh to load more from hold.',
+        icon: Icons.filter_alt_off_rounded,
+      );
+    }
     if (_items.isEmpty) {
       return EmptyState(
         _kind == 'video' ? 'No videos yet' : 'No photos yet',
@@ -135,7 +241,8 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
         icon: Icons.photo_library_outlined,
       );
     }
-    final groups = groupByDay(_items);
+    final shown = _shown;
+    final groups = groupByDay(shown);
     return GestureDetector(
       onScaleStart: (_) => _pinchStart = _rowHeight,
       onScaleUpdate: (d) {
@@ -148,7 +255,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
         child: LayoutBuilder(builder: (context, box) {
           final width = box.maxWidth - 4;
           // Index of each item in the flat list, so a tile opens the viewer at the right place.
-          final at = <String, int>{for (var i = 0; i < _items.length; i++) _items[i].path: i};
+          final at = <String, int>{for (var i = 0; i < shown.length; i++) shown[i].path: i};
           return CustomScrollView(
             key: const ValueKey('hold-gallery'),
             controller: _scroll,
@@ -197,7 +304,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
                   child: Center(
                     child: _loading
                         ? const MiniSpinner()
-                        : Text(_next == null ? '${_items.length} of $_total shown' : '', style: T.tiny.copyWith(color: C.text3)),
+                        : Text(_next == null ? '${shown.length} of $_total shown' : '', style: T.tiny.copyWith(color: C.text3)),
                   ),
                 ),
               ),
@@ -319,10 +426,21 @@ Future<void> saveMediaToPhone(BuildContext context, HoldMediaApi media, HoldMedi
 }
 
 class _GalleryBar extends StatelessWidget {
-  const _GalleryBar({required this.kind, required this.total, required this.images, required this.videos, required this.onKind});
+  const _GalleryBar({
+    required this.kind,
+    required this.total,
+    required this.images,
+    required this.videos,
+    required this.onKind,
+    this.frames = 0,
+    this.filtered = false,
+    this.onFilter,
+  });
   final String kind;
-  final int total, images, videos;
+  final int total, images, videos, frames;
+  final bool filtered;
   final ValueChanged<String> onKind;
+  final VoidCallback? onFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -354,8 +472,16 @@ class _GalleryBar extends StatelessWidget {
         chip('all', 'All', kind == 'all' ? total : 0),
         chip('image', 'Photos', images),
         chip('video', 'Videos', videos),
+        chip('frames', 'Frames', frames),
         const Spacer(),
-        Tooltip(message: 'Pinch the gallery to change the tile size', child: Icon(Icons.pinch_rounded, size: 18, color: C.text3)),
+        if (onFilter != null)
+          IconButton(
+            key: const Key('gallery-filter'),
+            tooltip: 'Filter',
+            visualDensity: VisualDensity.compact,
+            onPressed: onFilter,
+            icon: Icon(filtered ? Icons.filter_alt_rounded : Icons.filter_alt_outlined, size: 20, color: filtered ? C.greenBright : C.text3),
+          ),
       ]),
     );
   }
