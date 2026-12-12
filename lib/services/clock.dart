@@ -289,8 +289,10 @@ class ClockService {
     final history = await outbox.history();
     for (final row in history.reversed) {
       final id = fmt.i(row['id']);
-      if (id <= last || fmt.s(row['view']) != 'clock' || fmt.s(row['status']) != 'failed') continue;
-      final rule = fmt.s(row['error']).isEmpty ? 'The work-hours book refused that entry.' : fmt.s(row['error']);
+      if (id <= last || fmt.s(row['view']) != 'clock' || !const {'failed', 'dropped'}.contains(fmt.s(row['status']))) continue;
+      // BI26121235: a refused entry is now set aside ('dropped') with a note; the rule is what follows "set aside: ".
+      final raw = fmt.s(row['error']).replaceFirst(RegExp(r'^set aside: '), '').replaceFirst(RegExp(r'\. Nothing was saved there.*$'), '');
+      final rule = raw.isEmpty ? 'The work-hours book refused that entry.' : raw;
       await notifyRefusal?.call(rule);
       announced++;
       if (id > newest) newest = id;

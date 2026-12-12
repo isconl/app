@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -5,6 +7,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/client.dart';
 import '../util/fmt.dart' as fmt;
 import 'mpesa.dart';
+import 'mpesa_accounts.dart';
+import 'account_register.dart';
+import 'bank_sms.dart';
+import 'ledger_tools.dart' show LedgerAccount;
+import 'money_moves.dart';
 
 /// Automatic SMS ingestion.
 ///
@@ -144,12 +151,17 @@ class SmsIngest extends ChangeNotifier {
     notifyListeners();
 
     var accepted = 0, dupes = 0, refused = 0;
+    final parsedAll = <(SmsMessage, MpesaEvent)>[];
+    final movesAll = <Move>[];
+    var register = <RegisterEntry>[];
+    var existingIds = <String>{};
+    var ledgerRead = false;
     try {
       Set<String>? known;
       for (var batch = 0; batch < maxBatches; batch++) {
         final since = await _startFrom();
         final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-            'readSms', {'since': since, 'limit': limit});
+            'readSms', {'since': since, 'limit': limit, 'senders': moneySenderPatterns});
         final rows = (res?['messages'] as List?) ?? const [];
         if (rows.isEmpty) break;
         final messages = rows.whereType<Map>().map(SmsMessage.fromJson).toList()
@@ -158,8 +170,15 @@ class SmsIngest extends ChangeNotifier {
         phase = 'Checking the ledger';
         notifyListeners();
         known ??= await _knownCodes();
+        if (!ledgerRead) {
+          ledgerRead = true;
+          (register, existingIds) = await _readRegister();
+        }
 
-        final plan = planSmsImport(messages, known);
+        // BI26121238: M-Pesa, bank and card messages as one list of movements on the register, transfers paired.
+        final plan = planMoves(messages, known, register);
+        parsedAll.addAll(plan.mpesa);
+        movesAll.addAll(plan.moves);
         unparsedCount += plan.unparsed.length;
         for (final u in plan.unparsed.take(5)) {
           if (unparsedSamples.length < 20) unparsedSamples.add(u.body);
@@ -176,13 +195,15 @@ class SmsIngest extends ChangeNotifier {
         var next = 0;
         for (final m in messages) {
           while (next < plan.toPost.length && identical(plan.toPost[next].$1, m)) {
-            final e = plan.toPost[next].$2;
+            final (_, move, bodies) = plan.toPost[next];
             next++;
             try {
-              await _apiProvider().postJson('/api/finance/tx', smsTxBody(e), queueIfOffline: false);
+              for (final b in bodies) {
+                await _apiProvider().postJson('/api/finance/tx', b, queueIfOffline: false);
+              }
               accepted++;
               imported++;
-              if (e.code != null && e.code!.isNotEmpty) known.add(e.code!);
+              known.add(move.key);
             } on ApiException catch (err) {
               if (err.transient) {
                 lastError = 'The ledger did not answer (${err.status}). Imported what it could; the rest goes next time.';
@@ -201,6 +222,13 @@ class SmsIngest extends ChangeNotifier {
         }
         if (handled > since) await _storage.write(key: _markKey, value: handled.toString());
         if (stopped || rows.length < limit) break;
+      }
+      // BI26121238: every account the messages show, with its balance, kept current in the ledger, so QFloat's
+      // accounts, net position and runway follow the phone.
+      if (parsedAll.isNotEmpty || movesAll.isNotEmpty) {
+        phase = 'Updating accounts';
+        notifyListeners();
+        await _updateAccounts(mpesaAccounts(parsedAll), register, existingIds, movesAll);
       }
       lastRun = DateTime.now();
     } on OfflineException {
@@ -221,17 +249,83 @@ class SmsIngest extends ChangeNotifier {
     return accepted;
   }
 
+  /// The accounts seen in the last run, for the QFloat card (BI26121238).
+  List<MpesaAccountState> accounts = const [];
+
+  /// Register accounts whose rolled balance disagreed with a balance an SMS stated, by account id.
+  Map<String, RollResult> rolled = const {};
+
+  static const _rolledKey = 'isconl.sms.rolledTo';
+
+  /// The register (ledger accounts carrying register fields) and every ledger account id, read once per run.
+  Future<(List<RegisterEntry>, Set<String>)> _readRegister() async {
+    final f = fmt.m(await _apiProvider().getJson('/api/finance/summary', cold: true, stored: false));
+    final reg = <RegisterEntry>[];
+    final ids = <String>{};
+    for (final a in fmt.lm(f['accounts'])) {
+      final acct = LedgerAccount(
+          id: fmt.s(a['ID']), name: fmt.s(a['NAME']), type: fmt.s(a['TYPE']), balance: fmt.s(a['BALANCE']),
+          institution: fmt.s(a['INSTITUTION']), asOf: fmt.s(a['ASOF']), note: fmt.s(a['NOTE']));
+      ids.add(acct.id);
+      final e = registerEntryOf(acct);
+      if (e != null) reg.add(e);
+    }
+    return (reg, ids);
+  }
+
+  Future<void> _updateAccounts(Map<String, MpesaAccountState> found, List<RegisterEntry> register, Set<String> existing,
+      List<Move> moves) async {
+    // M-Pesa wallets the register already holds are rolled there; the rest keep their own accounts.
+    final mapped = {for (final m in moves) if (m.source == 'mpesa' && m.accountId != null) m.accountId!};
+    accounts = found.values.toList();
+    for (final a in found.values) {
+      if (a.balance == null || register.any((e) => e.id == a.id)) continue;
+      if (a.id.startsWith('acc-mpesa') && !a.id.contains('business') && !mapped.contains(a.id)) continue;
+      try {
+        await _apiProvider().postJson('/api/finance/account', mpesaAccountBody(a, exists: existing.contains(a.id)),
+            queueIfOffline: false);
+      } catch (_) {
+        // One account the ledger will not take does not stop the others.
+      }
+    }
+    // Register accounts: rolled forward from where they stood, each stated balance checked.
+    final since = <String, DateTime>{};
+    try {
+      final raw = fmt.m(jsonDecode(await _storage.read(key: _rolledKey) ?? '{}'));
+      for (final e in raw.entries) {
+        final t = DateTime.tryParse('${e.value}');
+        if (t != null) since[e.key] = t;
+      }
+    } catch (_) {}
+    final results = rollAccounts(register, moves, since);
+    rolled = results;
+    for (final r in results.entries) {
+      final entry = register.firstWhere((e) => e.id == r.key);
+      try {
+        await _apiProvider().postJson('/api/finance/account', {'id': entry.id, 'balance': r.value.balance.toStringAsFixed(2)},
+            queueIfOffline: false);
+        final newest = moves.where((m) => m.accountId == entry.id || m.toOwn == entry.id).map((m) => m.at).fold<DateTime?>(
+            null, (a, b) => a == null || b.isAfter(a) ? b : a);
+        if (newest != null) since[entry.id] = newest;
+      } catch (_) {}
+    }
+    try {
+      await _storage.write(key: _rolledKey, value: jsonEncode({for (final e in since.entries) e.key: e.value.toIso8601String()}));
+    } catch (_) {}
+  }
+
   /// Every M-Pesa code the ledger already holds, read once per run (paged).
   Future<Set<String>> _knownCodes() async {
     final out = <String>{};
     var offset = 0;
     for (var page = 0; page < 40; page++) {
       final r = fmt.m(await _apiProvider().getJson(
-          '/api/finance/transactions?q=mpesa&limit=500&offset=$offset',
+          '/api/finance/transactions?q=sms&limit=500&offset=$offset',
           cold: true,
           stored: false));
       final items = fmt.lm(r['items']);
       out.addAll(mpesaCodesIn(items));
+      out.addAll(moveKeysIn(items));
       offset += items.length;
       final total = (r['total'] as num?)?.toInt() ?? 0;
       if (items.isEmpty || offset >= total) break;
@@ -266,15 +360,20 @@ Set<String> mpesaCodesIn(List<Map<String, dynamic>> items) {
 
 /// What a run will post: movements not yet in the ledger, in message order.
 class SmsImportPlan {
-  SmsImportPlan(this.toPost, this.duplicates, this.unparsed);
+  SmsImportPlan(this.toPost, this.duplicates, this.unparsed, [this.parsed = const []]);
   final List<(SmsMessage, MpesaEvent)> toPost;
   final int duplicates;
   final List<SmsMessage> unparsed;
+
+  /// BI26121238: every M-Pesa message read, already in the ledger or not, oldest first: the accounts and their
+  /// balances come from all of them.
+  final List<(SmsMessage, MpesaEvent)> parsed;
 }
 
 SmsImportPlan planSmsImport(List<SmsMessage> messages, Set<String> known) {
   final toPost = <(SmsMessage, MpesaEvent)>[];
   final unparsed = <SmsMessage>[];
+  final parsed = <(SmsMessage, MpesaEvent)>[];
   final seen = <String>{};
   var dupes = 0;
   for (final m in messages) {
@@ -284,7 +383,14 @@ SmsImportPlan planSmsImport(List<SmsMessage> messages, Set<String> known) {
       unparsed.add(m);
       continue;
     }
-    if (!(e.isOutflow || e.isInflow) || e.amount <= 0) continue; // a balance enquiry moves no money
+    final key0 = e.code?.toUpperCase() ?? '${e.kind.name}|${e.amount}|${m.receivedAt.millisecondsSinceEpoch}';
+    if (!parsed.any((p) => (p.$2.code?.toUpperCase() ?? '${p.$2.kind.name}|${p.$2.amount}|${p.$1.receivedAt.millisecondsSinceEpoch}') == key0)) {
+      parsed.add((m, e));
+    }
+    // A balance enquiry moves no money; a transfer between his own wallets or a Fuliza draw or repayment is neither
+    // income nor spending, so only its fee (when there is one) reaches the ledger (BI26121238).
+    final posts = (e.isOutflow || e.isInflow) ? e.amount > 0 : (e.isInternal && (e.cost ?? 0) > 0);
+    if (!posts) continue;
     final code = e.code?.toUpperCase();
     final key = code ?? '${e.kind.name}|${e.amount}|${m.receivedAt.millisecondsSinceEpoch}';
     if (!seen.add(key)) continue;
@@ -294,11 +400,12 @@ SmsImportPlan planSmsImport(List<SmsMessage> messages, Set<String> known) {
     }
     toPost.add((m, e));
   }
-  return SmsImportPlan(toPost, dupes, unparsed);
+  return SmsImportPlan(toPost, dupes, unparsed, parsed);
 }
 
-/// The ledger write for one movement (pulse finance.transactions.add through /api/finance/tx).
-Map<String, dynamic> smsTxBody(MpesaEvent e) {
+/// The ledger write for one movement (pulse finance.transactions.add through /api/finance/tx), on the M-Pesa account
+/// it belongs to (BI26121238). The fee is its own expense ([smsFeeBody]), not folded into the amount.
+Map<String, dynamic> smsTxBody(MpesaEvent e, {String? account}) {
   final code = e.code;
   final who = e.counterparty ?? '';
   return {
@@ -308,12 +415,34 @@ Map<String, dynamic> smsTxBody(MpesaEvent e) {
     'currency': 'KES',
     'description': who.isNotEmpty ? 'M-Pesa ${e.kind.name}: $who' : 'M-Pesa ${e.kind.name}',
     if (who.isNotEmpty) 'vendor': who,
-    'tags': ['mpesa', 'sms'],
+    'account': ?account,
+    'tags': ['mpesa', 'sms', ?account],
     'note': [
       if (code != null && code.isNotEmpty) 'mpesa:$code',
       if (e.cost != null && e.cost! > 0) 'fee ${e.cost}',
       if (e.balance != null) 'balance ${e.balance}',
     ].join(' '),
+  };
+}
+
+/// BI26121238: the fee on a movement (transaction cost, or Fuliza's access fee) as an expense of its own, so fees show
+/// in the month and the insights. Null when there is no fee.
+Map<String, dynamic>? smsFeeBody(MpesaEvent e, {String? account}) {
+  final fee = e.cost ?? 0;
+  if (fee <= 0) return null;
+  final what = e.kind == MpesaKind.fuliza ? 'Fuliza access fee' : 'M-Pesa fee${e.counterparty == null ? '' : ': ${e.counterparty}'}';
+  return {
+    'type': 'expense',
+    'amount': fee,
+    if (e.at != null) 'date': e.at!.toIso8601String().substring(0, 10),
+    'currency': 'KES',
+    'category': 'fees',
+    'description': what,
+    'vendor': 'Safaricom',
+    'account': ?account,
+    'tags': ['mpesa', 'sms', 'fee', ?account],
+    // A fee alone (an internal movement) carries the code so a re-read finds it; beside a movement it marks itself.
+    'note': e.isInternal ? 'mpesa:${e.code ?? ''} fee' : 'mpesa-fee:${e.code ?? ''}',
   };
 }
 
@@ -325,4 +454,65 @@ String smsImportSummary(int imported, int dupes, int refused) {
     if (refused > 0) '$refused refused',
   ];
   return parts.join(', ');
+}
+
+
+/// BI26121238: what a run will write, for M-Pesa, bank and card messages together.
+class MovesPlan {
+  MovesPlan(this.toPost, this.moves, this.mpesa, this.unparsed, this.duplicates);
+
+  /// In message order: the message, its movement, and the ledger writes (never empty here).
+  final List<(SmsMessage, Move, List<Map<String, dynamic>>)> toPost;
+
+  /// Every movement read, already in the ledger or not, after pairing: balances are rolled from all of them.
+  final List<Move> moves;
+  final List<(SmsMessage, MpesaEvent)> mpesa;
+  final List<SmsMessage> unparsed;
+  final int duplicates;
+}
+
+MovesPlan planMoves(List<SmsMessage> messages, Set<String> known, List<RegisterEntry> register) {
+  final rows = <(SmsMessage, Move)>[];
+  final mpesa = <(SmsMessage, MpesaEvent)>[];
+  final unparsed = <SmsMessage>[];
+  final seen = <String>{};
+  for (final m in messages) {
+    Move? move;
+    if (m.looksLikeMpesa) {
+      final e = parseMpesa(m.body);
+      if (e == null) {
+        unparsed.add(m);
+        continue;
+      }
+      final k = e.code?.toUpperCase() ?? stableHash(e.raw);
+      if (!seen.add('mpesa:$k')) continue;
+      mpesa.add((m, e));
+      move = moveFromMpesa(m, e, register);
+    } else if (institutionOfSender(m.sender) != null) {
+      final e = parseBankSms(m.sender, m.body);
+      if (e == null) {
+        // A bank's alert with a figure in it is worth seeing; its notices and codes are not.
+        if (RegExp(r'(KES|KSH|USD)\s?\d', caseSensitive: false).hasMatch(m.body)) unparsed.add(m);
+        continue;
+      }
+      move = moveFromBank(m, e, register);
+      if (!seen.add(move.key)) continue;
+    }
+    if (move != null) rows.add((m, move));
+  }
+  final moves = [for (final r in rows) r.$2];
+  pairTransfers(moves);
+  final toPost = <(SmsMessage, Move, List<Map<String, dynamic>>)>[];
+  var dupes = 0;
+  for (final (m, mv) in rows) {
+    final key = mv.key.startsWith('mpesa:') ? 'mpesa:${mv.key.substring(6).toUpperCase()}' : mv.key;
+    if (known.contains(key) || known.contains(key.substring(key.indexOf(':') + 1))) {
+      dupes++;
+      continue;
+    }
+    final bodies = moveBodies(mv);
+    if (bodies.isEmpty) continue;
+    toPost.add((m, mv, bodies));
+  }
+  return MovesPlan(toPost, moves, mpesa, unparsed, dupes);
 }

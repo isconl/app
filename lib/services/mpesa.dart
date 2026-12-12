@@ -41,7 +41,18 @@ enum MpesaKind {
   airtime,    // airtime purchase
   balance,    // a balance enquiry, no movement
   reversal,   // a reversal, money back
+  // BI26121238: movements between Sconl's own wallets and Fuliza. None of them is income or spending: the money stays
+  // his, or (Fuliza) it is a debt that paid for a send already counted when the send was read.
+  toSavings,    // M-PESA to M-Shwari
+  fromSavings,  // M-Shwari to M-PESA
+  fuliza,       // Fuliza covered a shortfall (a debt, with an access fee)
+  fulizaRepay,  // M-PESA paid Fuliza back
 }
+
+/// BI26121238: which of Sconl's M-Pesa wallets a message speaks for. Read from the wording of the balance it states,
+/// never guessed from the amount: "New M-PESA balance" is the personal line, "Account balance" (a till or paybill the
+/// owner receives on) and "Pochi la Biashara" are business wallets, "M-Shwari" is savings.
+enum MpesaWallet { personal, business, savings }
 
 class MpesaEvent {
   const MpesaEvent({
@@ -55,9 +66,28 @@ class MpesaEvent {
     this.balance,
     this.cost,
     this.at,
+    this.wallet = MpesaWallet.personal,
+    this.savingsBalance,
+    this.fulizaOutstanding,
   });
 
   final MpesaKind kind;
+
+  /// BI26121238: the wallet [balance] belongs to.
+  final MpesaWallet wallet;
+
+  /// M-Shwari balance, on a transfer to or from savings.
+  final double? savingsBalance;
+
+  /// What is owed to Fuliza after this message, when it says (0 after a full repayment).
+  final double? fulizaOutstanding;
+
+  /// A movement between his own wallets, or a Fuliza draw or repayment: neither income nor spending.
+  bool get isInternal =>
+      kind == MpesaKind.toSavings ||
+      kind == MpesaKind.fromSavings ||
+      kind == MpesaKind.fuliza ||
+      kind == MpesaKind.fulizaRepay;
 
   /// Shillings. Always positive - direction lives in [kind], because a signed
   /// amount plus a direction is two sources of truth for one fact.
@@ -112,6 +142,10 @@ class MpesaEvent {
       case MpesaKind.sent:
       case MpesaKind.paid:
       case MpesaKind.withdraw:
+      case MpesaKind.toSavings:
+      case MpesaKind.fromSavings:
+      case MpesaKind.fuliza:
+      case MpesaKind.fulizaRepay:
         return null;
     }
   }
@@ -127,7 +161,10 @@ class MpesaEvent {
         if (cost != null) 'cost': cost,
         if (at != null) 'at': at!.toIso8601String(),
         if (suggestedTier != null) 'suggestedTier': suggestedTier,
-        'direction': isOutflow ? 'out' : (isInflow ? 'in' : 'none'),
+        'wallet': wallet.name,
+        if (savingsBalance != null) 'savingsBalance': savingsBalance,
+        if (fulizaOutstanding != null) 'fulizaOutstanding': fulizaOutstanding,
+        'direction': isOutflow ? 'out' : (isInflow ? 'in' : (isInternal ? 'internal' : 'none')),
         'raw': raw,
       };
 
@@ -207,6 +244,11 @@ String? _name(String? s) {
 
 final _codeRe = RegExp(r'^([A-Z0-9]{9,12})\s+[Cc]onfirmed', multiLine: false);
 final _balanceRe = RegExp('balance is\\s*($_amountPattern)', caseSensitive: false);
+// BI26121238: the wallet balances by name, so a message stating two (an M-Shwari transfer) is read right.
+final _mpesaBalanceRe = RegExp('M-?PESA balance is\\s*($_amountPattern)', caseSensitive: false);
+final _savingsBalanceRe = RegExp('M-?Shwari(?: saving)?(?: account)? balance is\\s*($_amountPattern)', caseSensitive: false);
+final _businessBalanceRe = RegExp('(?:New )?(?:Account|Business|Pochi la Biashara|Pochi) balance is\\s*($_amountPattern)', caseSensitive: false);
+final _fulizaOwedRe = RegExp('(?:Total )?Fuliza M-?PESA outstanding amount is\\s*($_amountPattern)', caseSensitive: false);
 final _costRe = RegExp('[Tt]ransaction cost,?\\s*($_amountPattern)');
 final _dateRe = RegExp(r'on (\d{1,2}/\d{1,2}/\d{2,4})(?:\s+at\s+([\d:]+\s*[AaPp]\.?[Mm]?))?');
 
@@ -219,7 +261,12 @@ MpesaEvent? parseMpesa(String body) {
   if (!RegExp(r'M-?PESA|Ksh', caseSensitive: false).hasMatch(raw)) return null;
 
   final code = _codeRe.firstMatch(raw)?.group(1);
-  final balance = _money(_balanceRe.firstMatch(raw)?.group(1));
+  final businessBal = _money(_businessBalanceRe.firstMatch(raw)?.group(1));
+  final savingsBal = _money(_savingsBalanceRe.firstMatch(raw)?.group(1));
+  final mpesaBal = _money(_mpesaBalanceRe.firstMatch(raw)?.group(1));
+  final wallet = businessBal != null && mpesaBal == null ? MpesaWallet.business : MpesaWallet.personal;
+  final balance = wallet == MpesaWallet.business ? businessBal : (mpesaBal ?? (savingsBal == null ? _money(_balanceRe.firstMatch(raw)?.group(1)) : null));
+  final owed = _money(_fulizaOwedRe.firstMatch(raw)?.group(1));
   final cost = _money(_costRe.firstMatch(raw)?.group(1));
   final dm = _dateRe.firstMatch(raw);
   final at = _when(dm?.group(1), dm?.group(2));
@@ -230,7 +277,52 @@ MpesaEvent? parseMpesa(String body) {
         kind: kind, amount: amount, raw: raw, code: code,
         counterparty: _name(counterparty), phone: phone, account: _name(account),
         balance: balance, cost: cost, at: at,
+        wallet: wallet, savingsBalance: savingsBal, fulizaOutstanding: owed,
       );
+
+  // ── BI26121238, first: the internal movements, whose wording would otherwise read as a send or a receipt.
+  //    "Ksh2,000.00 transferred from M-Shwari account on ..." / "Ksh500.00 transferred to M-Shwari account on ..."
+  var t = RegExp('($_amountPattern)\\s*transferred (from|to) M-?Shwari', caseSensitive: false).firstMatch(raw);
+  if (t != null) {
+    final amt = _money(t.group(1));
+    if (amt != null) {
+      final out = t.group(2)!.toLowerCase() == 'to';
+      return build(out ? MpesaKind.toSavings : MpesaKind.fromSavings, amt, counterparty: 'M-Shwari');
+    }
+  }
+  //    "Fuliza M-PESA amount is Ksh 150.00. Access Fee charged Ksh 1.50. Total Fuliza M-PESA outstanding amount is ..."
+  t = RegExp('Fuliza M-?PESA amount is\\s*($_amountPattern)', caseSensitive: false).firstMatch(raw);
+  if (t != null) {
+    final amt = _money(t.group(1));
+    final fee = _money(RegExp('Access Fee charged\\s*($_amountPattern)', caseSensitive: false).firstMatch(raw)?.group(1));
+    if (amt != null) {
+      return MpesaEvent(
+          kind: MpesaKind.fuliza, amount: amt, raw: raw, code: code, counterparty: 'Fuliza', cost: fee ?? cost, at: at,
+          wallet: MpesaWallet.personal, fulizaOutstanding: owed, balance: mpesaBal);
+    }
+  }
+  //    "Ksh 151.50 from your M-PESA has been used to fully pay your outstanding Fuliza M-PESA."
+  t = RegExp('($_amountPattern)\\s*from your M-?PESA has been used to (fully|partially) pay your outstanding Fuliza',
+          caseSensitive: false)
+      .firstMatch(raw);
+  if (t != null) {
+    final amt = _money(t.group(1));
+    if (amt != null) {
+      return MpesaEvent(
+          kind: MpesaKind.fulizaRepay, amount: amt, raw: raw, code: code, counterparty: 'Fuliza', at: at,
+          wallet: MpesaWallet.personal, balance: mpesaBal,
+          fulizaOutstanding: t.group(2)!.toLowerCase() == 'fully' ? 0 : owed);
+    }
+  }
+
+  // ── received on a till or business number: "on 3/8/26 at 10:15 AM Ksh100.00 received from 2547***678 JOHN DOE."
+  t = RegExp('($_amountPattern)\\s*received from\\s+(\\+?\\d[\\d*]{6,})\\s+(.+?)\\.?\\s+(?:New|on\\s)',
+          caseSensitive: false)
+      .firstMatch(raw);
+  if (t != null) {
+    final amt = _money(t.group(1));
+    if (amt != null) return build(MpesaKind.received, amt, counterparty: t.group(3), phone: t.group(2));
+  }
 
   // ── received: "You have received Ksh1,000.00 from JOHN DOE 0712345678 on ..."
   var m = RegExp(
@@ -343,6 +435,7 @@ class SmsMessage {
     required this.body,
     required this.receivedAt,
     this.id,
+    this.sim,
   });
 
   final String sender;
@@ -350,12 +443,17 @@ class SmsMessage {
   final DateTime receivedAt;
   final String? id;
 
+  /// BI26121238: the SIM the message came in on (Android's subscription id), so two M-Pesa lines on a dual-SIM phone
+  /// are told apart. Null when the phone does not say.
+  final String? sim;
+
   factory SmsMessage.fromJson(Map<dynamic, dynamic> j) => SmsMessage(
         sender: (j['sender'] ?? '').toString(),
         body: (j['body'] ?? '').toString(),
         receivedAt: DateTime.fromMillisecondsSinceEpoch(
             (j['date'] is int) ? j['date'] as int : 0),
         id: j['id']?.toString(),
+        sim: (j['sim'] == null || '${j['sim']}' == '' || '${j['sim']}' == '-1') ? null : '${j['sim']}',
       );
 
   /// Safaricom sends M-Pesa from the alphanumeric sender "MPESA". Matching the

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../services/account_register.dart';
 import '../../services/ledger_tools.dart';
 import '../../theme.dart';
 import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as export_impl;
 import 'common.dart';
+import 'entity_logo.dart';
 
 LedgerApi _defaultApi(BuildContext context) => HubLedgerApi(AppScope.of(context).api);
 
@@ -136,22 +138,78 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
     }
   }
 
-  Future<void> _add() async {
-    final v = await showFieldsDialog(context, 'Add account', const [
-      FieldSpec('name', 'Account name'),
-      FieldSpec('type', 'Type', type: 'select', value: 'cash', options: accountTypes, hint: 'Debts subtract from net worth on their own: enter the balance as a positive number.'),
-      FieldSpec('balance', 'Current balance', type: 'number', value: '0'),
+  /// BI26121238: the accounts register. One form adds or edits an account with what the SMS reader needs to place
+  /// a message on it: kind, bank, the last four digits, the currency or currencies (a multicurrency card is one
+  /// account per currency), personal or business, and the opening balance with the day it was true.
+  Future<void> _add() => _edit(null);
+
+  Future<void> _edit(LedgerAccount? a) async {
+    final r = a == null ? null : registerEntryOf(a);
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    String sims = '';
+    try {
+      final found = AppScope.of(context).sms.accounts.where((x) => x.sim != null && x.id.startsWith('acc-mpesa'));
+      sims = found.map((x) => 'SIM ${x.sim}${x.balance == null ? '' : ' (last balance ${x.balance!.toStringAsFixed(2)})'}').join(', ');
+    } catch (_) {}
+    final v = await showFieldsDialog(context, a == null ? 'Add account' : 'Edit ${a.name}', [
+      FieldSpec('name', 'Account name', value: r?.name.replaceAll(RegExp(r' \([A-Z]{3}\)$'), '') ?? a?.name ?? ''),
+      FieldSpec('type', 'Kind', type: 'select', value: r?.kind ?? (a == null || a.type.isEmpty ? 'bank' : (accountTypes.contains(a.type) ? a.type : 'bank')), options: accountTypes,
+          hint: 'A card is its own kind. Debts subtract from net worth: enter what is owed as a positive number.'),
+      FieldSpec('institution', 'Bank or provider', value: r?.institution ?? a?.institution ?? '', hint: 'As the SMS sender names it, for example the bank\'s short name, or Safaricom for M-Pesa.'),
+      FieldSpec('last4', 'Last 4 digits', value: r?.last4 ?? '', hint: 'Of the account or card, or of the phone number for an M-Pesa line. Only four digits are kept.'),
+      FieldSpec('currencies', 'Currency or currencies', value: r?.currency ?? 'KES', hint: 'One code, or several for a multicurrency card: USD,KES'),
+      FieldSpec('owner', 'Owner', type: 'select', value: (r?.business ?? false) ? 'business' : 'personal', options: const ['personal', 'business']),
+      FieldSpec('opening', 'Opening balance', value: r == null ? (a?.balance ?? '0') : r.opening.toStringAsFixed(2),
+          hint: 'For several currencies, one per currency: USD 10.00, KES 50.00'),
+      FieldSpec('asof', 'Balance as of', type: 'date', value: r?.asOf.isNotEmpty == true ? r!.asOf : today),
+      FieldSpec('linked', 'Debit card draws on', type: 'select', value: _linkedName(r?.linked ?? ''),
+          options: ['-', for (final x in _s?.accounts ?? const <LedgerAccount>[]) if (x.id != a?.id && x.type != 'card') x.name],
+          hint: 'For a debit card only: the account its charges come out of. Leave as - for a prepaid card, which holds its own balance.'),
+      if ((r?.kind ?? '') == 'mobile-money' || a == null)
+        FieldSpec('sim', 'M-Pesa line (SIM)', value: r?.sim ?? '', hint: sims.isEmpty ? 'Filled in after the first SMS import when the phone has two lines.' : 'Lines seen: $sims'),
     ]);
     if (v == null) return;
-    if (v['name']!.isEmpty) {
+    if ((v['name'] ?? '').isEmpty) {
       setState(() => message = 'A name would help.');
       return;
     }
+    final currencies = (v['currencies'] ?? 'KES').split(RegExp(r'[,\s/]+')).where((c) => c.isNotEmpty).toList();
+    final openings = parseOpenings(v['opening'] ?? '0', currencies);
+    final entries = registerEntriesFromForm(
+      name: v['name']!,
+      kind: v['type'] ?? 'bank',
+      institution: v['institution'] ?? '',
+      last4: v['last4'] ?? '',
+      currencies: currencies,
+      business: v['owner'] == 'business',
+      openings: openings,
+      asOf: v['asof']?.isNotEmpty == true ? v['asof']! : today,
+      id: a != null && currencies.length == 1 ? a.id : '',
+      linked: _linkedId(v['linked'] ?? '-'),
+    );
     await run(() async {
-      await _api.addAccount(name: v['name']!, type: v['type']!, balance: v['balance']!);
+      for (final e in entries) {
+        final withSim = (v['sim'] ?? '').trim().isEmpty ? e : e.copyWith(sim: v['sim']!.replaceAll(RegExp(r'\D'), ''));
+        await _api.upsertAccount(withSim.body());
+      }
       await _load();
-      return 'Account added.';
+      return a == null ? (entries.length > 1 ? '${entries.length} accounts added, one per currency.' : 'Account added.') : 'Account updated.';
     });
+  }
+
+  String _linkedName(String id) {
+    for (final x in _s?.accounts ?? const <LedgerAccount>[]) {
+      if (x.id == id) return x.name;
+    }
+    return '-';
+  }
+
+  String _linkedId(String name) {
+    if (name == '-') return '';
+    for (final x in _s?.accounts ?? const <LedgerAccount>[]) {
+      if (x.name == name) return x.id;
+    }
+    return '';
   }
 
   Future<void> _balance(LedgerAccount a) async {
@@ -214,15 +272,19 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
         Panel(
           key: Key('acct-${a.id}'),
           child: Row(children: [
+            // Sconl, 12 Dec 2026: the entity's logo wherever accounts show.
+            EntityLogo(text: '${a.institution} ${a.name}', size: 28, fallback: Icon(_accountIcon(a.type), size: 20, color: C.text2)),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(a.name, style: T.body2),
-                Text('${a.type}${a.institution.isEmpty ? '' : ', ${a.institution}'}${a.asOf.isEmpty ? '' : ', as of ${a.asOf}'}', style: T.tiny),
+                Text(accountLine(a), style: T.tiny),
               ]),
             ),
             Text('${a.isDebt ? '-' : ''}${money(a.amount.abs(), s.currency)}', style: T.body2.copyWith(color: a.isDebt ? C.red : C.text)),
             IconButton(key: Key('bal-${a.id}'), tooltip: 'Update the balance', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: busy ? null : () => _balance(a)),
             IconButton(key: Key('ren-${a.id}'), tooltip: 'Rename', icon: const Icon(Icons.drive_file_rename_outline, size: 18), onPressed: busy ? null : () => _rename(a)),
+            IconButton(key: Key('reg-${a.id}'), tooltip: 'Edit the account', icon: const Icon(Icons.tune_rounded, size: 18), onPressed: busy ? null : () => _edit(a)),
           ]),
         ),
       const SectionLabel('Goals'),
@@ -626,3 +688,39 @@ class _AssetsTabState extends State<AssetsTab> with _Loads<AssetsTab> {
     ]);
   }
 }
+
+/// BI26121238: "USD 10.00, KES 50.00" (or a bare number for one currency) as an opening balance per currency.
+Map<String, double> parseOpenings(String text, List<String> currencies) {
+  final out = <String, double>{};
+  for (final m in RegExp(r'([A-Za-z]{3})\s*([\d,]*\.?\d+)').allMatches(text)) {
+    out[m.group(1)!.toUpperCase()] = double.tryParse(m.group(2)!.replaceAll(',', '')) ?? 0;
+  }
+  if (out.isEmpty) {
+    final n = double.tryParse(text.replaceAll(RegExp(r'[^\d.\-]'), '')) ?? 0;
+    for (final c in currencies) {
+      out[c.toUpperCase()] = n;
+    }
+  }
+  return out;
+}
+
+/// One account's line under its name: kind, bank, last four, owner, currency and as-of.
+String accountLine(LedgerAccount a) {
+  final r = registerEntryOf(a);
+  return [
+    r?.kind ?? a.type,
+    r?.institution ?? a.institution,
+    if (r != null && r.last4.isNotEmpty) '···${r.last4}',
+    if (r != null && r.business) 'business',
+    if (r != null) r.currency,
+    if (a.asOf.isNotEmpty) 'as of ${a.asOf}',
+  ].where((x) => x.isNotEmpty).join(', ');
+}
+
+IconData _accountIcon(String type) => switch (type) {
+      'card' => Icons.credit_card_rounded,
+      'mobile-money' => Icons.phone_android_rounded,
+      'debt' => Icons.request_quote_rounded,
+      'cash' => Icons.payments_rounded,
+      _ => Icons.account_balance_rounded,
+    };

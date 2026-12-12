@@ -29,6 +29,8 @@ class FakeLedger implements LedgerApi {
   @override
   Future<void> addAccount({required String name, required String type, required String balance}) async => calls.add('addAccount:$name:$type:$balance');
   @override
+  Future<void> upsertAccount(Map<String, dynamic> body) async => calls.add('upsertAccount:${body['id']}:${body['type']}:${body['currency']}');
+  @override
   Future<void> addGoal({required String title, required String target, String due = ''}) async => calls.add('goal:$title:$target');
   @override
   Future<void> addIncome({required String name, required String amount, required String recurs, String day = '', String source = '', String match = ''}) async =>
