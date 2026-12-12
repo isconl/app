@@ -1,13 +1,15 @@
 /// BI26121242 (Sconl, 12 Dec 2026): "in qfloat it would be nice to have the logos of these entities in place of icons
-/// for ledger items or wherever the accounts show". The repo is public, so no logo files ship with it: each entity maps
-/// to its own website, the site's own icon is fetched once from that site (never through a third-party favicon
-/// service, which would learn what he pays), kept on the phone, and a monogram stands in until then or offline.
+/// for ledger items or wherever the accounts show". Each entity maps to its own website; the logos of his banks,
+/// wallets, cards and subscriptions ship with the app ([bundledLogos]); any other payee's own site icon is fetched once
+/// from that site (never through a third-party favicon service, which would learn what he pays) and kept on the phone,
+/// the old icon disc standing in until then or offline.
 library;
 
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -35,6 +37,8 @@ const entityDomains = <(String, String)>[
   ('carrefour', 'carrefour.ke'),
   ('airtel', 'airtel.co.ke'),
   ('paypal', 'paypal.com'),
+  ('mastercard', 'mastercard.com'),
+  ('visa', 'visa.com'),
   ('kcb', 'kcbgroup.com'),
   ('absa', 'absa.co.ke'),
   ('equity', 'equitygroupholdings.com'),
@@ -59,6 +63,31 @@ String? entityDomain(String text) {
   final m = _domainInText.firstMatch(t);
   return m?.group(0);
 }
+
+/// BI26121242 (Sconl: "find all logos yourself and have them loaded into the app"): the logos bundled with the app,
+/// by the domain [entityDomain] gives. Square marks, not wordmarks, since they sit in a round disc: the KCB lion, the
+/// ABSA roundel, M-Pesa's M and phone; brand marks from Simple Icons (CC0) in each brand's colour. Banks' sites refuse
+/// automated fetches, so their marks come from their Wikipedia infobox logos, cropped to the mark.
+const bundledLogos = <String, String>{
+  'kcbgroup.com': 'assets/logos/kcb.png',
+  'absa.co.ke': 'assets/logos/absa.png',
+  'safaricom.co.ke': 'assets/logos/mpesa.png',
+  'paypal.com': 'assets/logos/paypal.svg',
+  'claude.ai': 'assets/logos/claude.svg',
+  'openai.com': 'assets/logos/openai.svg',
+  'ovhcloud.com': 'assets/logos/ovh.svg',
+  'backblaze.com': 'assets/logos/backblaze.svg',
+  'cloudflare.com': 'assets/logos/cloudflare.svg',
+  'github.com': 'assets/logos/github.svg',
+  'google.com': 'assets/logos/google.svg',
+  'netflix.com': 'assets/logos/netflix.svg',
+  'spotify.com': 'assets/logos/spotify.svg',
+  'apple.com': 'assets/logos/apple.svg',
+  'uber.com': 'assets/logos/uber.svg',
+  'airtel.co.ke': 'assets/logos/airtel.svg',
+  'visa.com': 'assets/logos/visa.svg',
+  'mastercard.com': 'assets/logos/mastercard.svg',
+};
 
 /// Fetched icons, in memory and on disk; a site that has none is not asked again for a week.
 class LogoCache {
@@ -117,6 +146,20 @@ class EntityLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final domain = entityDomain(text);
     if (domain == null) return fallback;
+    final asset = bundledLogos[domain];
+    if (asset != null) {
+      final svg = asset.endsWith('.svg');
+      return Container(
+        key: Key('entity-logo-$domain'),
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(svg ? size * 0.2 : size * 0.06),
+        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: C.border)),
+        child: ClipOval(
+          child: svg ? SvgPicture.asset(asset, fit: BoxFit.contain) : Image.asset(asset, fit: BoxFit.contain),
+        ),
+      );
+    }
     return FutureBuilder<Uint8List?>(
       future: LogoCache.instance.get(domain),
       builder: (context, snap) {
