@@ -330,18 +330,6 @@ class _SpaceViewState extends State<SpaceView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // BI26121104 (Sconl, 11 Dec 2026: "a sort of title or label or header in the view that lets me know what rail
-        // view I am in"): in rail mode the icons carry no words, so the view names itself: the space, then the
-        // destination open now. Tabs mode already shows the destination names, so it stays as it was.
-        ValueListenableBuilder<SpaceNav>(
-          valueListenable: SpaceNavMode.mode,
-          builder: (context, mode, _) => mode == SpaceNav.rail
-              ? SpaceViewLabel(
-                  space: spaceTitles[widget.space] ?? _titleCase(widget.space),
-                  destination: _tabs[_railIndex].label,
-                )
-              : const SizedBox.shrink(),
-        ),
         if (widget.top != null)
           Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, hasSearch ? 0 : 8),
@@ -363,18 +351,29 @@ class _SpaceViewState extends State<SpaceView> {
         Expanded(
           child: ValueListenableBuilder<SpaceNav>(
             valueListenable: SpaceNavMode.mode,
+            // BI26121104 (Sconl, 11 Dec 2026: "a sort of title or label or header in the view that lets me know what
+            // rail view I am in"): in rail mode the icons carry no words, so the view names itself over its content:
+            // the space, then the destination open now. Tabs mode already shows the destination names.
             builder: (context, mode, _) => mode == SpaceNav.rail
-                ? SpaceRailBody(
-                    key: ValueKey('${widget.space}-rail-view-$_restored'),
-                    space: widget.space,
-                    tabs: _tabs,
-                    index: _railIndex,
-                    onSelect: (i) {
-                      setState(() => _tab = i);
-                      _remember(i);
-                      _seen(i);
-                    },
-                  )
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SpaceViewLabel(
+                      space: spaceTitles[widget.space] ?? _titleCase(widget.space),
+                      destination: _tabs[_railIndex].label,
+                    ),
+                    Expanded(
+                      child: SpaceRailBody(
+                        key: ValueKey('${widget.space}-rail-view-$_restored'),
+                        space: widget.space,
+                        tabs: _tabs,
+                        index: _railIndex,
+                        onSelect: (i) {
+                          setState(() => _tab = i);
+                          _remember(i);
+                          _seen(i);
+                        },
+                      ),
+                    ),
+                  ])
                 : SubTabs(
                     key: ValueKey('${widget.space}-view-$_restored'),
                     keyPrefix: widget.space,
@@ -415,7 +414,7 @@ class SpaceViewLabel extends StatelessWidget {
     final overview = destination == 'Overview';
     return Padding(
       key: const Key('space-view-label'),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
       child: Semantics(
         header: true,
         label: overview ? space : '$space, $destination',
