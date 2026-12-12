@@ -278,6 +278,17 @@ class MainActivity : AudioServiceFragmentActivity() {
                 // where it can be tested; this side only fetches bytes.
                 "smsGranted" -> result.success(smsGranted())
 
+                // BI26121221: the app's own settings page, where "Allow restricted settings" and the SMS permission live
+                // for an app installed outside the Play Store.
+                "openAppDetails" -> {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
+
                 "requestSms" -> {
                     // BI26121105: answer when Sconl has answered the sheet, not straight away. Answering at once always
                     // said "not granted" (the sheet was still open), so "Allow and import" granted the permission but

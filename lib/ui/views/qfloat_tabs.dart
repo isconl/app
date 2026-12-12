@@ -326,6 +326,8 @@ class _QFloatActivityState extends State<QFloatActivity> {
               ),
               const SizedBox(height: 8),
               status,
+              // BI26121221: when Android refused, the steps to allow it, right here.
+              if (!s.granted && s.refused) ...[const SizedBox(height: 8), SmsAllowGuide(sms: s)],
               if (widget.onPaste != null)
                 Align(
                   alignment: Alignment.centerLeft,

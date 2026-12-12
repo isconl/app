@@ -97,7 +97,11 @@ class _FinanceViewState extends State<FinanceView> {
           controller: _tabs,
           onSearch: (ctx) => _openSearch(ctx),
           tabs: [
-            SpaceTab('Overview', _financeTab(services, _overviewBody)),
+            // BI26121221: the dedicated SMS import sits at the top of QFloat's landing view.
+            SpaceTab('Overview', _financeTab(services, (ctx, fin) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SmsImportCard(sms: services.sms, onImport: () => _importSms(ctx)),
+                  _overviewBody(ctx, fin),
+                ]))),
             SpaceTab('Transactions', _transactionsTab(services)),
             SpaceTab('Plan', _financeTab(services, _planBody)),
             // BI26121105: the Assets and Activity slots were empty screens.

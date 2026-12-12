@@ -44,6 +44,10 @@ class SmsIngest extends ChangeNotifier {
   static const _storage = FlutterSecureStorage();
 
   bool granted = false;
+
+  /// BI26121221: the system sheet was shown and SMS is still not allowed (refused, or blocked by Android's restricted
+  /// settings for an app installed outside the Play Store). The app then shows the steps to allow it.
+  bool refused = false;
   bool busy = false;
   String? lastError;
 
@@ -76,8 +80,18 @@ class SmsIngest extends ChangeNotifier {
     } catch (_) {
       granted = false;
     }
+    refused = !granted;
     notifyListeners();
     return granted;
+  }
+
+  /// BI26121221: open iSconl's page in Android settings. False when there is no such page (not Android).
+  Future<bool> openAppSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>('openAppDetails') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<int> _highWater() async {
