@@ -6,6 +6,7 @@ import '../../services/habit_center.dart';
 import '../../services/habit_plan.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/activity_timeline.dart';
 import '../widgets/rhythm_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard/space_dashboard.dart';
@@ -463,41 +464,17 @@ class _RhythmViewState extends State<RhythmView> {
       const SizedBox(height: 6),
       Text('Every square is a day: commits, lessons, journal, tasks and ticked habits together.', style: T.tiny),
       const SectionLabel('Day by day'),
-      for (var i = 0; i < 21; i++)
-        Builder(builder: (_) {
-          final d = m.today.subtract(Duration(days: i));
-          final due = [for (final h in m.active) if (dueOn(h, d)) h];
-          final kept = [for (final h in due) if (m.kept(h, d)) h];
-          final e = m.ev(d);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
-                  width: 70,
-                  child: Text(i == 0 ? 'Today' : (i == 1 ? 'Yesterday' : fmt.shortDate(fmt.isoDate(d))), style: T.mono.copyWith(color: C.text2)),
-                ),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(due.isEmpty ? 'nothing due' : '${kept.length} of ${due.length} kept', style: T.w500(T.body2.copyWith(color: C.text))),
-                    if (kept.isNotEmpty) Text(kept.map((h) => fmt.s(h['title'])).join(' · '), style: T.tiny),
-                    Text(
-                      [
-                        if (e.wakeMin != null) 'up ${hm(e.wakeMin!)}',
-                        if (e.sleepMin != null) 'slept ${e.sleepMin! ~/ 60}h ${(e.sleepMin! % 60).toString().padLeft(2, '0')}',
-                        if (e.studySecs >= 60) 'read ${e.studySecs ~/ 60} min',
-                        if (e.focusSecs >= 60) 'focused ${e.focusSecs ~/ 60} min',
-                        if (e.steps != null) '${e.steps} steps',
-                      ].join(' · '),
-                      style: T.tiny.copyWith(color: C.text3),
-                    ),
-                  ]),
-                ),
-              ]),
-            ),
-          );
-        }),
+      // BI26121216: the shared activity timeline: each day's habits, sleep, reading, focus and steps as entries.
+      ActivityTimeline(
+        scrollable: false,
+        padding: EdgeInsets.zero,
+        today: m.today,
+        kindLabels: const {'habit': 'Habits', 'sleep': 'Sleep', 'study': 'Reading', 'focus': 'Focus', 'steps': 'Steps'},
+        emptyText: 'Nothing recorded in the last three weeks.',
+        entries: [
+          for (var i = 0; i < 21; i++) ..._rhythmDayEntries(m, m.today.subtract(Duration(days: i))),
+        ],
+      ),
     ]);
   }
 }
@@ -995,4 +972,28 @@ class _MoodBlock extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// BI26121216: one Rhythm day as timeline entries.
+List<ActivityEntry> _rhythmDayEntries(_Model m, DateTime d) {
+  final due = [for (final h in m.active) if (dueOn(h, d)) h];
+  final kept = [for (final h in due) if (m.kept(h, d)) h];
+  final e = m.ev(d);
+  return [
+    if (due.isNotEmpty)
+      ActivityEntry(
+        day: d,
+        kind: 'habit',
+        title: '${kept.length} of ${due.length} habits kept',
+        detail: kept.isEmpty ? null : kept.map((h) => fmt.s(h['title'])).join(' · '),
+        color: kept.length == due.length ? C.greenBright : (kept.isEmpty ? C.red : C.amber),
+        icon: kept.length == due.length ? Icons.check_circle_rounded : Icons.radio_button_checked_rounded,
+      ),
+    if (e.sleepMin != null)
+      ActivityEntry(day: d, kind: 'sleep', title: 'Slept', detail: e.wakeMin == null ? null : 'up ${hm(e.wakeMin!)}', duration: Duration(minutes: e.sleepMin!)),
+    if (e.studySecs >= 60) ActivityEntry(day: d, kind: 'study', title: 'Read', duration: Duration(seconds: e.studySecs)),
+    if (e.focusSecs >= 60) ActivityEntry(day: d, kind: 'focus', title: 'Focused', duration: Duration(seconds: e.focusSecs)),
+    if (e.steps != null) ActivityEntry(day: d, kind: 'steps', title: '${e.steps} steps'),
+  ];
 }

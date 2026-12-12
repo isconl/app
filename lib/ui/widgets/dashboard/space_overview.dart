@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '../../../data/analytics.dart';
 import '../../../theme.dart';
 import 'space_dashboard.dart';
+import '../activity_timeline.dart';
 
 /// Loads the analytics window and keeps it fresh while the dashboard is on screen.
 class AnalyticsBuilder extends StatefulWidget {
@@ -232,6 +233,43 @@ class SpaceOverview extends StatelessWidget {
 }
 
 /// The Activity destination: day by day, what happened in the space.
+/// BI26121216: drawn on the shared [ActivityTimeline]: visits, time on screen and changes as their own entries, and
+/// each destination of the space with its own visits and time, so a day reads in detail.
+List<ActivityEntry> spaceActivityEntries(String space, AnalyticsWindow w) {
+  final out = <ActivityEntry>[];
+  for (final d in w.days) {
+    final opens = d.count('space.open:$space');
+    final secs = d.secs('space.time:$space');
+    final acts = d.count('act:$space');
+    final queued = d.count('act.queued:$space');
+    if (opens == 0 && acts == 0 && secs == 0) continue;
+    if (opens > 0) {
+      out.add(ActivityEntry(day: d.date, kind: 'visit', title: '$opens visit${opens == 1 ? '' : 's'}', count: opens));
+    }
+    if (secs > 0) {
+      final tabs = d.secondsUnder('tab.time:$space/').entries.where((e) => e.value > 0).toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      out.add(ActivityEntry(
+        day: d.date,
+        kind: 'time',
+        title: 'Time on screen',
+        detail: tabs.isEmpty ? null : tabs.take(4).map((e) => '${e.key} ${activityDuration(Duration(seconds: e.value))}').join(' · '),
+        duration: Duration(seconds: secs),
+      ));
+    }
+    if (acts > 0) {
+      out.add(ActivityEntry(
+        day: d.date,
+        kind: 'change',
+        title: '$acts change${acts == 1 ? '' : 's'} made',
+        detail: queued > 0 ? '$queued waited offline and synced later' : null,
+        count: acts,
+      ));
+    }
+  }
+  return out;
+}
+
 class SpaceActivity extends StatelessWidget {
   const SpaceActivity({super.key, required this.space, required this.title});
   final String space;
@@ -240,43 +278,11 @@ class SpaceActivity extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnalyticsBuilder(
         days: 30,
-        builder: (context, w) {
-          final days = [for (final d in w.days.reversed) if (d.count('space.open:$space') > 0 || d.count('act:$space') > 0) d];
-          if (days.isEmpty) {
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text('Nothing recorded in $title yet. Each visit, the time spent and every change made here will show, day by day.',
-                  style: T.body2.copyWith(color: C.text2)),
-            );
-          }
-          return ListView(
-            key: ValueKey('space-activity-$space'),
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-            children: [
-              for (final d in days)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border)),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 54,
-                      child: Text('${d.date.day}/${d.date.month}', style: T.mono.copyWith(color: C.text2)),
-                    ),
-                    Expanded(
-                      child: Text(
-                        [
-                          dashSecs(d.secs('space.time:$space').toDouble()),
-                          '${d.count('space.open:$space')} visit${d.count('space.open:$space') == 1 ? '' : 's'}',
-                          if (d.count('act:$space') > 0) '${d.count('act:$space')} change${d.count('act:$space') == 1 ? '' : 's'}',
-                        ].join(' · '),
-                        style: T.small.copyWith(color: C.text2),
-                      ),
-                    ),
-                  ]),
-                ),
-            ],
-          );
-        },
+        builder: (context, w) => ActivityTimeline(
+          key: ValueKey('space-activity-$space'),
+          entries: spaceActivityEntries(space, w),
+          kindLabels: const {'visit': 'Visits', 'time': 'Time', 'change': 'Changes'},
+          emptyText: 'Nothing recorded in $title yet. Each visit, the time spent and every change made here will show, day by day.',
+        ),
       );
 }

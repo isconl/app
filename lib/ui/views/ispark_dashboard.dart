@@ -33,6 +33,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart' show MiniSpinner;
 import 'learning.dart' show LearningGroup;
+import '../widgets/activity_timeline.dart';
 
 /// Builds [LearningStats] for the library snapshot [data], live.
 class LearningStatsBuilder extends StatefulWidget {
@@ -1073,10 +1074,6 @@ class StudyActivityView extends StatelessWidget {
         data: data,
         builder: (context, s, tracks, a) {
           final recent = s.sessions.reversed.take(200).toList();
-          final byDay = <String, List<ActivitySession>>{};
-          for (final x in recent) {
-            byDay.putIfAbsent(fmt.fullDate(x.started), () => []).add(x);
-          }
           return Column(
             key: const Key('study-activity'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1087,68 +1084,34 @@ class StudyActivityView extends StatelessWidget {
                 caption: '${s.activeDays365} active days this year · streak ${s.currentStreak} d (best ${s.longestStreak})',
                 child: YearMap(stats: s),
               ),
-              if (recent.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('Sessions show here as you read. Each one records the module, when, how long and how far.',
-                      style: T.body2.copyWith(color: C.text3)),
-                ),
-              for (final e in byDay.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
-                  child: Row(children: [
-                    Expanded(child: Text(e.key.toUpperCase(), style: T.label.copyWith(color: C.text3))),
-                    Text(_mins(e.value.fold<double>(0, (a, x) => a + x.minutes)), style: T.tiny.copyWith(color: C.text3)),
-                  ]),
-                ),
-                for (final x in e.value) _SessionRow(x, color: _trackColor(tracks, '', 0), courseTitle: s.courseTitles[x.course]),
-              ],
+              // BI26121216: every session on the shared activity timeline, filterable by read, listened and finished.
+              ActivityTimeline(
+                scrollable: false,
+                padding: const EdgeInsets.only(top: 4),
+                kindLabels: const {'lesson': 'Read', 'listen': 'Listened', 'finished': 'Finished'},
+                emptyText: 'Sessions show here as you read. Each one records the module, when, how long and how far.',
+                entries: [
+                  for (final x in recent)
+                    ActivityEntry(
+                      day: x.started,
+                      at: x.started,
+                      kind: x.finished ? 'finished' : (x.kind == 'listen' ? 'listen' : 'lesson'),
+                      icon: x.kind == 'listen' ? Icons.headphones_rounded : (x.finished ? Icons.task_alt_rounded : Icons.chrome_reader_mode_rounded),
+                      color: x.finished ? C.green : (x.kind == 'listen' ? C.cyan : C.greenBright),
+                      title: x.title,
+                      detail: [
+                        s.courseTitles[x.course] ?? x.course,
+                        if (x.wordsRead > 0) '${_compact(x.wordsRead)} words',
+                        '${(x.maxFraction * 100).round()}% through',
+                        _mins(x.minutes),
+                      ].join(' · '),
+                    ),
+                ],
+              ),
             ],
           );
         },
       );
-}
-
-class _SessionRow extends StatelessWidget {
-  const _SessionRow(this.x, {required this.color, this.courseTitle});
-  final ActivitySession x;
-  final Color color;
-  final String? courseTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = x.started;
-    final hh = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border)),
-      child: Row(children: [
-        Icon(x.kind == 'listen' ? Icons.headphones_rounded : (x.finished ? Icons.task_alt_rounded : Icons.chrome_reader_mode_rounded),
-            size: 18, color: x.finished ? C.green : C.text2),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text)),
-            Text('$hh · ${courseTitle ?? x.course}${x.wordsRead > 0 ? ' · ${_compact(x.wordsRead)} words' : ''}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(_mins(x.minutes), style: T.tiny.copyWith(color: C.text2, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 3),
-          SizedBox(
-            width: 44,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(value: x.maxFraction, minHeight: 4, backgroundColor: C.surface, color: C.greenBright),
-            ),
-          ),
-        ]),
-      ]),
-    );
-  }
 }
 
 /// How many track rings the iSpark dashboard draws (BI26120611).
