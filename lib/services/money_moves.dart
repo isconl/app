@@ -97,12 +97,13 @@ RegisterEntry? mpesaEntryFor(List<RegisterEntry> register, String? sim) {
 
 /// The own account a piece of text names: a bank (by institution) with the last four digits that follow, or one of
 /// his M-Pesa lines by its phone's last four. Null when it names none of his.
-RegisterEntry? ownAccountNamed(List<RegisterEntry> register, String text, {String? exceptId}) {
+RegisterEntry? ownAccountNamed(List<RegisterEntry> register, String text, {String? exceptId, String? exceptLast4}) {
   final low = text.toLowerCase();
   final digits = RegExp(r'[\dX*x•]{4,}').allMatches(text).map((m) => m.group(0)!).toList();
   final tails = {for (final d in digits) if (RegExp(r'\d{4}$').hasMatch(d)) d.substring(d.length - 4)};
   for (final e in register) {
-    if (e.id == exceptId || e.last4.isEmpty) continue;
+    // The message's own account (and its other currencies, or the card it was used with) is never its counterparty.
+    if (e.id == exceptId || e.last4.isEmpty || e.last4 == exceptLast4) continue;
     if (!tails.contains(e.last4)) continue;
     if (e.isMpesa) {
       if (low.contains('m-pesa') || low.contains('mpesa') || RegExp(r'\b0?7\d|2547').hasMatch(text)) return e;
@@ -147,9 +148,10 @@ Move? moveFromMpesa(SmsMessage m, MpesaEvent e, List<RegisterEntry> register) {
 
 /// One bank or card alert as a movement, placed on the register by institution and last four.
 Move moveFromBank(SmsMessage m, BankEvent e, List<RegisterEntry> register) {
-  final entry = attribute(register, institution: e.institution, last4: e.last4, currency: e.currency);
+  // A debit card's charge is placed on the account it draws on (BI26121238).
+  final entry = accountFor(register, institution: e.institution, last4: e.last4, currency: e.currency);
   final p = normalizePayee(e.payee);
-  final own = ownAccountNamed(register, '${e.payee ?? ''} ${e.raw}', exceptId: entry?.id);
+  final own = ownAccountNamed(register, '${e.payee ?? ''} ${e.raw}', exceptId: entry?.id, exceptLast4: e.last4);
   return Move(
     source: 'bank',
     institution: e.institution,
@@ -278,6 +280,7 @@ Set<String> moveKeysIn(List<Map<String, dynamic>> items) {
 Map<String, RollResult> rollAccounts(List<RegisterEntry> register, List<Move> moves, Map<String, DateTime> since) {
   final out = <String, RollResult>{};
   for (final e in register) {
+    if (e.isDebitCard) continue;
     final mine = [
       for (final m in moves)
         if (m.accountId == e.id && m.currency == e.currency)

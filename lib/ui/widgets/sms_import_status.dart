@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/mpesa_accounts.dart';
 import '../../services/sms_ingest.dart';
 import '../../theme.dart';
+import 'entity_logo.dart';
 
 /// BI26121105: what the SMS import is doing right now, so a long run reads as work and a finished one says what it did.
 /// Shows the phase and "n of N" with a bar while it runs, then the last run's one-line result, and any error.
@@ -182,14 +183,18 @@ class MpesaAccountsList extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                Icon(
-                    a.type == 'debt'
-                        ? Icons.credit_card_rounded
-                        : a.name.contains('M-Shwari')
-                            ? Icons.savings_rounded
-                            : Icons.account_balance_wallet_rounded,
-                    size: 15,
-                    color: C.text2),
+                EntityLogo(
+                  text: 'Safaricom ${a.name}',
+                  size: 22,
+                  fallback: Icon(
+                      a.type == 'debt'
+                          ? Icons.credit_card_rounded
+                          : a.name.contains('M-Shwari')
+                              ? Icons.savings_rounded
+                              : Icons.account_balance_wallet_rounded,
+                      size: 15,
+                      color: C.text2),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

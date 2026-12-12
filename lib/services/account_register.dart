@@ -25,10 +25,17 @@ class RegisterEntry {
     this.asOf = '',
     this.group = '',
     this.sim = '',
+    this.linked = '',
     this.balance,
   });
 
   final String id, name, kind, institution, last4, currency, group, sim;
+
+  /// A debit card has no balance of its own: [linked] is the id of the account its charges draw on. Empty for a
+  /// prepaid card, which is an account in its own right.
+  final String linked;
+
+  bool get isDebitCard => isCard && linked.isNotEmpty;
   final bool business;
   final double opening;
 
@@ -46,7 +53,7 @@ class RegisterEntry {
 
   RegisterEntry copyWith({String? sim, double? balance}) => RegisterEntry(
       id: id, name: name, kind: kind, institution: institution, last4: last4, currency: currency, business: business,
-      opening: opening, asOf: asOf, group: group, sim: sim ?? this.sim, balance: balance ?? this.balance);
+      opening: opening, asOf: asOf, group: group, sim: sim ?? this.sim, linked: linked, balance: balance ?? this.balance);
 
   /// The register fields as the ledger NOTE carries them.
   String get note => 'reg:${[
@@ -59,6 +66,7 @@ class RegisterEntry {
         if (asOf.isNotEmpty) 'asof=$asOf',
         if (group.isNotEmpty) 'group=${_safe(group)}',
         if (sim.isNotEmpty) 'sim=$sim',
+        if (linked.isNotEmpty) 'linked=$linked',
       ].join(';')}';
 
   /// The ledger write that creates or updates this account.
@@ -68,7 +76,8 @@ class RegisterEntry {
         'type': kind,
         'institution': institution.isEmpty ? '-' : institution,
         'currency': currency,
-        if (withBalance) 'balance': (balance ?? opening).toStringAsFixed(2),
+        // A debit card's money is its account's: it holds none itself, so it never adds to net worth.
+        if (withBalance) 'balance': isDebitCard ? '0.00' : (balance ?? opening).toStringAsFixed(2),
         'note': note,
       };
 }
@@ -102,6 +111,7 @@ RegisterEntry? registerEntryOf(LedgerAccount a) {
     asOf: f['asof'] ?? '',
     group: f['group'] ?? '',
     sim: f['sim'] ?? '',
+    linked: f['linked'] ?? '',
     balance: a.amount,
   );
 }
@@ -120,6 +130,7 @@ List<RegisterEntry> registerEntriesFromForm({
   required Map<String, double> openings,
   required String asOf,
   String id = '',
+  String linked = '',
 }) {
   final curs = [for (final c in currencies) if (c.trim().isNotEmpty) c.trim().toUpperCase()];
   if (curs.isEmpty) curs.add('KES');
@@ -139,8 +150,19 @@ List<RegisterEntry> registerEntriesFromForm({
         opening: openings[c] ?? 0,
         asOf: asOf,
         group: multi ? base : '',
+        linked: kind == 'card' ? linked : '',
       ),
   ];
+}
+
+/// The account an SMS's money moved in: the attributed entry, or for a debit card the account it draws on.
+RegisterEntry? accountFor(List<RegisterEntry> register, {required String institution, String? last4, String? currency}) {
+  final e = attribute(register, institution: institution, last4: last4, currency: currency);
+  if (e == null || !e.isDebitCard) return e;
+  for (final x in register) {
+    if (x.id == e.linked) return x;
+  }
+  return null;
 }
 
 /// The register entry an SMS speaks for: same institution and last four, the currency breaking a tie (a multicurrency

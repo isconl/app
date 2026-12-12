@@ -6,6 +6,7 @@ import '../../services/ledger_tools.dart';
 import '../../theme.dart';
 import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as export_impl;
 import 'common.dart';
+import 'entity_logo.dart';
 
 LedgerApi _defaultApi(BuildContext context) => HubLedgerApi(AppScope.of(context).api);
 
@@ -161,6 +162,9 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
       FieldSpec('opening', 'Opening balance', value: r == null ? (a?.balance ?? '0') : r.opening.toStringAsFixed(2),
           hint: 'For several currencies, one per currency: USD 10.00, KES 50.00'),
       FieldSpec('asof', 'Balance as of', type: 'date', value: r?.asOf.isNotEmpty == true ? r!.asOf : today),
+      FieldSpec('linked', 'Debit card draws on', type: 'select', value: _linkedName(r?.linked ?? ''),
+          options: ['-', for (final x in _s?.accounts ?? const <LedgerAccount>[]) if (x.id != a?.id && x.type != 'card') x.name],
+          hint: 'For a debit card only: the account its charges come out of. Leave as - for a prepaid card, which holds its own balance.'),
       if ((r?.kind ?? '') == 'mobile-money' || a == null)
         FieldSpec('sim', 'M-Pesa line (SIM)', value: r?.sim ?? '', hint: sims.isEmpty ? 'Filled in after the first SMS import when the phone has two lines.' : 'Lines seen: $sims'),
     ]);
@@ -181,6 +185,7 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
       openings: openings,
       asOf: v['asof']?.isNotEmpty == true ? v['asof']! : today,
       id: a != null && currencies.length == 1 ? a.id : '',
+      linked: _linkedId(v['linked'] ?? '-'),
     );
     await run(() async {
       for (final e in entries) {
@@ -190,6 +195,21 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
       await _load();
       return a == null ? (entries.length > 1 ? '${entries.length} accounts added, one per currency.' : 'Account added.') : 'Account updated.';
     });
+  }
+
+  String _linkedName(String id) {
+    for (final x in _s?.accounts ?? const <LedgerAccount>[]) {
+      if (x.id == id) return x.name;
+    }
+    return '-';
+  }
+
+  String _linkedId(String name) {
+    if (name == '-') return '';
+    for (final x in _s?.accounts ?? const <LedgerAccount>[]) {
+      if (x.name == name) return x.id;
+    }
+    return '';
   }
 
   Future<void> _balance(LedgerAccount a) async {
@@ -252,6 +272,9 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
         Panel(
           key: Key('acct-${a.id}'),
           child: Row(children: [
+            // Sconl, 12 Dec 2026: the entity's logo wherever accounts show.
+            EntityLogo(text: '${a.institution} ${a.name}', size: 28, fallback: Icon(_accountIcon(a.type), size: 20, color: C.text2)),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(a.name, style: T.body2),
@@ -693,3 +716,11 @@ String accountLine(LedgerAccount a) {
     if (a.asOf.isNotEmpty) 'as of ${a.asOf}',
   ].where((x) => x.isNotEmpty).join(', ');
 }
+
+IconData _accountIcon(String type) => switch (type) {
+      'card' => Icons.credit_card_rounded,
+      'mobile-money' => Icons.phone_android_rounded,
+      'debt' => Icons.request_quote_rounded,
+      'cash' => Icons.payments_rounded,
+      _ => Icons.account_balance_rounded,
+    };

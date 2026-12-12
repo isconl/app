@@ -469,7 +469,7 @@ void main() {
 
       expect(await outbox.drain(), 1);
       expect(api.posted, ['/api/jira/x', '/api/ok', '/api/tasks'], reason: 'stops at the first missing answer');
-      expect(outbox.failed, 1, reason: 'the refusal is visible');
+      expect(outbox.dropped, 1, reason: 'the refusal is set aside, visible in the Outbox (BI26121235)');
       expect(outbox.pending, 2, reason: 'refusals are not counted as waiting');
 
       api.answers.remove('/api/tasks');
@@ -477,7 +477,7 @@ void main() {
       expect(await outbox.drain(), 2);
       expect(api.posted, ['/api/tasks', '/api/ok2'], reason: 'the refusal is not retried on its own');
       expect(outbox.pending, 0);
-      expect(outbox.failed, 1);
+      expect(outbox.dropped, 1);
     });
 
     test('refusals from before the update get exactly one more try', () async {
