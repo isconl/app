@@ -13,6 +13,10 @@ import '../../util/current_block.dart' show nairobiClock;
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import 'ledger_tools.dart';
+import 'qfloat_tabs.dart';
+import '../widgets/ledger_visuals.dart';
+import '../widgets/sms_import_status.dart';
+import '../widgets/speed_dial.dart';
 import '../widgets/space_header.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 
@@ -80,36 +84,57 @@ class _FinanceViewState extends State<FinanceView> {
             SpaceTab('Overview', _financeTab(services, _overviewBody)),
             SpaceTab('Transactions', _transactionsTab(services)),
             SpaceTab('Plan', _financeTab(services, _planBody)),
+            // BI26121105: the Assets and Activity slots were empty screens.
+            SpaceTab('Assets', _financeTab(services, (ctx, fin) => QFloatAssets(fin: fin, api: services.api))),
+            SpaceTab('Activity', _financeTab(services, (ctx, fin) => QFloatActivity(
+                  fin: fin,
+                  api: services.api,
+                  sms: services.sms,
+                  onImport: () => _importSms(ctx),
+                  onOpenTx: (t) => showTransactionSheet(ctx, t, _accountNameIn(fin, t.accountId)),
+                ))),
           ],
         ),
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FabStack(
-            primary: FabAction(
-              heroTag: 'tx',
-              tooltip: 'Add a transaction',
-              icon: Icons.add_rounded,
-              onPressed: () => _addTxSheet(context),
-            ),
-            secondary: [
-              FabAction(
-                heroTag: 'paste',
-                tooltip: 'Paste a message',
-                icon: Icons.content_paste_rounded,
-                onPressed: () => _pasteMessage(context),
-              ),
-              FabAction(
-                heroTag: 'receipt',
-                tooltip: 'Capture a receipt',
-                icon: Icons.receipt_long_rounded,
-                onPressed: () => _captureReceipt(context),
+        // BI26121105: one speed dial on the logo button's centre line (it used to be a green button plus two small
+        // ones at the bottom corner, under the logo button). Four actions, labelled, over a dimmed page.
+        ListenableBuilder(
+          listenable: services.sms,
+          builder: (context, _) => SpeedDial(
+            tooltip: 'Money actions',
+            icon: Icons.add_rounded,
+            actions: [
+              SpeedDialAction(key: const Key('qfloat-add'), icon: Icons.edit_rounded, label: 'Add a transaction', onTap: () => _addTxSheet(context)),
+              SpeedDialAction(key: const Key('qfloat-receipt'), icon: Icons.receipt_long_rounded, label: 'Capture a receipt', onTap: () => _captureReceipt(context)),
+              SpeedDialAction(key: const Key('qfloat-paste'), icon: Icons.content_paste_rounded, label: 'Paste a message', onTap: () => _pasteMessage(context)),
+              SpeedDialAction(
+                key: const Key('qfloat-sms'),
+                icon: Icons.sms_rounded,
+                label: services.sms.busy ? 'Importing ${services.sms.progressDone} of ${services.sms.progressTotal}' : 'Import M-Pesa SMS',
+                busy: services.sms.busy,
+                onTap: () => _importSms(context),
               ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  String _accountNameIn(Map<String, dynamic> fin, String id) {
+    for (final a in fmt.lm(fin['accounts'])) {
+      if (fmt.s(a['ID']) == id) return fmt.s(a['NAME']);
+    }
+    return id;
+  }
+
+  /// BI26121105: the SMS import from QFloat, with its result said plainly; progress shows in Activity and on the dial.
+  Future<void> _importSms(BuildContext context) async {
+    final services = AppScope.of(context);
+    toast(context, services.sms.busy ? 'Import running, progress in Activity' : 'Importing M-Pesa messages');
+    final msg = await runSmsImport(services.sms);
+    if (!context.mounted) return;
+    toast(context, msg, error: services.sms.lastError != null);
+    services.store.finance.refresh();
   }
 
   /// A tab whose body comes from the finance summary snapshot.
@@ -1137,28 +1162,6 @@ class _TransactionsTabState extends State<_TransactionsTab> {
     );
   }
 
-  Widget _row(Tx t) {
-    final income = t.isIncome;
-    return InkWell(
-      key: Key('tx-${t.id}'),
-      onTap: () => showTransactionSheet(context, t, _accountName(t.accountId)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sz.pad, vertical: 9),
-        child: Row(children: [
-          Icon(income ? Icons.south_west_rounded : (t.type == 'transfer' ? Icons.swap_horiz_rounded : Icons.north_east_rounded), size: 14, color: income ? C.green : C.text3),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t.description.isEmpty ? (t.category.isEmpty ? '(no description)' : t.category) : t.description, style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text([t.date, t.category].where((x) => x.isNotEmpty).join(' · '), style: T.monoSmall),
-            ]),
-          ),
-          Text(fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency), style: T.mono.copyWith(color: income ? C.green : C.text2)),
-        ]),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final page = _page;
@@ -1183,14 +1186,30 @@ class _TransactionsTabState extends State<_TransactionsTab> {
           ),
           if (_items.isEmpty && !_loading && _error == null)
             const Padding(padding: EdgeInsets.all(Sz.pad), child: EmptyState('No transactions', 'Nothing matches these filters.', icon: Icons.receipt_long_rounded))
-          else
-            Panel(
-              padding: EdgeInsets.zero,
-              margin: const EdgeInsets.symmetric(horizontal: 14),
-              child: Column(children: [
-                for (var i = 0; i < _items.length; i++) ...[if (i > 0) const Divider(height: 1), _row(_items[i])],
-              ]),
+          else if (_items.isNotEmpty) ...[
+            // BI26121105: the picture first (in, out, net; a bar per day; where it went), then the days.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: FlowStrip(totals: FlowTotals.of(_items), caption: shown < total ? 'For the $shown loaded' : ''),
             ),
+            const SizedBox(height: 10),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: DailyFlowBars(days: groupTxByDay(_items))),
+            const SizedBox(height: 10),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: CategoryBars(rows: outflowByCategory(_items))),
+            for (final day in groupTxByDay(_items)) ...[
+              TxDayHeader(day: day),
+              Panel(
+                padding: EdgeInsets.zero,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                child: Column(children: [
+                  for (var i = 0; i < day.items.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: 62),
+                    TxTile(tx: day.items[i], onTap: () => showTransactionSheet(context, day.items[i], _accountName(day.items[i].accountId))),
+                  ],
+                ]),
+              ),
+            ],
+          ],
           if (_loading) const Padding(padding: EdgeInsets.all(18), child: Center(child: MiniSpinner())),
           if (!_loading && shown < total)
             Center(child: TextButton(key: const Key('tx-more'), onPressed: () => _load(), child: Text('Show more (${total - shown} left)'))),

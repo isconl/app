@@ -69,6 +69,7 @@ class MainActivity : AudioServiceFragmentActivity() {
     private var pickResult: MethodChannel.Result? = null
     private val pickRequestCode = 7301
     private val smsRequestCode = 7302
+    private var smsResult: MethodChannel.Result? = null
     // An update waiting for "Install unknown apps" to be allowed: installed
     // automatically in onResume once Sconl comes back from that settings page.
     private var pendingInstall: File? = null
@@ -278,17 +279,20 @@ class MainActivity : AudioServiceFragmentActivity() {
                 "smsGranted" -> result.success(smsGranted())
 
                 "requestSms" -> {
-                    // Android shows the sheet; the answer arrives on the next
-                    // smsGranted() call rather than through a callback, which
-                    // keeps this side free of result bookkeeping that can leak.
-                    if (!smsGranted()) {
+                    // BI26121105: answer when Sconl has answered the sheet, not straight away. Answering at once always
+                    // said "not granted" (the sheet was still open), so "Allow and import" granted the permission but
+                    // imported nothing until a second tap. A second request while one is open answers the first.
+                    if (smsGranted()) {
+                        result.success(true)
+                    } else {
+                        smsResult?.success(false)
+                        smsResult = result
                         ActivityCompat.requestPermissions(
                             this,
                             arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS),
                             smsRequestCode
                         )
                     }
-                    result.success(smsGranted())
                 }
 
                 "readSms" -> {
@@ -296,13 +300,17 @@ class MainActivity : AudioServiceFragmentActivity() {
                         // Not an error: it is a state the UI must be able to show.
                         result.success(mapOf("granted" to false, "messages" to emptyList<Any>()))
                     } else {
-                        try {
-                            val since = (call.argument<Number>("since")?.toLong()) ?: 0L
-                            val limit = (call.argument<Number>("limit")?.toInt()) ?: 500
-                            result.success(mapOf("granted" to true, "messages" to readSms(since, limit)))
-                        } catch (e: Exception) {
-                            result.error("SMS", e.message, null)
-                        }
+                        // BI26121105: the inbox query ran on the main thread, so a 90-day read froze the screen.
+                        val since = (call.argument<Number>("since")?.toLong()) ?: 0L
+                        val limit = (call.argument<Number>("limit")?.toInt()) ?: 500
+                        Thread {
+                            try {
+                                val rows = readSms(since, limit)
+                                runOnUiThread { result.success(mapOf("granted" to true, "messages" to rows)) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("SMS", e.message, null) }
+                            }
+                        }.start()
                     }
                 }
 
@@ -547,6 +555,14 @@ class MainActivity : AudioServiceFragmentActivity() {
     }
 
     @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == smsRequestCode) {
+            smsResult?.success(smsGranted())
+            smsResult = null
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == pickRequestCode) {
             val result = pickResult
