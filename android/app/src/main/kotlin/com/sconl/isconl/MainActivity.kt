@@ -351,7 +351,9 @@ class MainActivity : AudioServiceFragmentActivity() {
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
             Telephony.Sms.BODY,
-            Telephony.Sms.DATE
+            Telephony.Sms.DATE,
+            // BI26121238: which SIM it came in on, so two M-Pesa lines are told apart.
+            Telephony.Sms.SUBSCRIPTION_ID
         )
         val where = "${Telephony.Sms.DATE} > ? AND (${Telephony.Sms.ADDRESS} LIKE ? OR ${Telephony.Sms.ADDRESS} LIKE ?)"
         val args = arrayOf(since.toString(), "MPESA", "M-PESA")
@@ -365,12 +367,14 @@ class MainActivity : AudioServiceFragmentActivity() {
             val iAddr = c.getColumnIndex(Telephony.Sms.ADDRESS)
             val iBody = c.getColumnIndex(Telephony.Sms.BODY)
             val iDate = c.getColumnIndex(Telephony.Sms.DATE)
+            val iSim = c.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
             while (c.moveToNext()) {
                 out.add(mapOf(
                     "id" to (if (iId >= 0) c.getString(iId) else null),
                     "sender" to (if (iAddr >= 0) c.getString(iAddr) else null),
                     "body" to (if (iBody >= 0) c.getString(iBody) else null),
-                    "date" to (if (iDate >= 0) c.getLong(iDate) else 0L)
+                    "date" to (if (iDate >= 0) c.getLong(iDate) else 0L),
+                    "sim" to (if (iSim >= 0) c.getLong(iSim) else -1L)
                 ))
             }
         }

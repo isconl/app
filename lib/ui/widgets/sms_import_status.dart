@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/mpesa_accounts.dart';
 import '../../services/sms_ingest.dart';
 import '../../theme.dart';
 
@@ -150,8 +151,63 @@ class SmsImportCard extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             SmsImportStatus(sms: sms),
+            if (sms.accounts.isNotEmpty) ...[const SizedBox(height: 8), MpesaAccountsList(accounts: sms.accounts)],
             if (!sms.granted && sms.refused) ...[const SizedBox(height: 8), SmsAllowGuide(sms: sms)],
           ]),
         ),
+      );
+}
+
+/// BI26121238: each M-Pesa account the last import found (a wallet per SIM, M-Shwari, Fuliza), its newest balance and
+/// this read's money in and out. A balance that did not follow from the one before is flagged, so a missing message
+/// is noticed rather than trusted.
+class MpesaAccountsList extends StatelessWidget {
+  const MpesaAccountsList({super.key, required this.accounts});
+  final List<MpesaAccountState> accounts;
+
+  static String _ksh(double v) {
+    final neg = v < 0;
+    final s = v.abs().toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return '${neg ? '-' : ''}Ksh $s';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        key: const Key('mpesa-accounts'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('ACCOUNTS', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
+          const SizedBox(height: 4),
+          for (final a in accounts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                Icon(
+                    a.type == 'loan'
+                        ? Icons.credit_card_rounded
+                        : a.type == 'savings'
+                            ? Icons.savings_rounded
+                            : Icons.account_balance_wallet_rounded,
+                    size: 15,
+                    color: C.text2),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.name, style: T.body2),
+                    if (a.inflow > 0 || a.out > 0 || a.breaks > 0)
+                      Text(
+                        [
+                          if (a.inflow > 0) 'in ${_ksh(a.inflow)}',
+                          if (a.out > 0) 'out ${_ksh(a.out)}',
+                          if (a.breaks > 0) '${a.breaks} balance gap${a.breaks == 1 ? '' : 's'}',
+                        ].join(' · '),
+                        style: T.tiny.copyWith(color: a.breaks > 0 ? C.amber : C.text3),
+                      ),
+                  ]),
+                ),
+                Text(a.balance == null ? '-' : _ksh(a.balance!), style: T.w600(T.body2)),
+              ]),
+            ),
+        ],
       );
 }
