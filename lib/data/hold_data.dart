@@ -416,11 +416,20 @@ class HttpHoldApi implements HoldApi {
   Future<HoldUsage> usage({bool refresh = false}) async {
     try {
       final r = await _get('usage', {if (refresh) 'refresh': 'true'});
-      return HoldUsage.from(r);
+      final u = HoldUsage.from(r);
+      if (u.usedBytes > 0) return u;
     } on HoldException catch (e) {
-      if (e.retryable) rethrow;
-      return archiveUsage();
+      // BI26121106 (Sconl, 11 Dec 2026: the xHold dashboard "is not showing the actual data and usage in b2, I have
+      // over 100gb in use"): hub has no /usage route, and an unknown route there answers 501, which counted as
+      // retryable and was rethrown, so the dashboard fell back to an empty 15 GB meter and never read the archive.
+      // Any failure of /usage now reads the archive; only when that fails too is the first error shown.
+      try {
+        return await archiveUsage();
+      } on HoldException {
+        throw e;
+      }
     }
+    return archiveUsage();
   }
 
   /// BI26121007: hold has no /usage route on the live hub (404), so the real figures come from the archive index:
@@ -435,17 +444,12 @@ class HttpHoldApi implements HoldApi {
       media = const {};
     }
     final archive = fmt.m(root['archive']);
-    final groups = <String, List<int>>{};
-    for (final x in fmt.lm(root['items'])) {
-      if (x['folder'] != true) continue;
-      final name = fmt.s(x['name']);
-      final bucket = holdBucketOf(name);
-      final g = groups.putIfAbsent(bucket, () => [0, 0]);
-      g[0] += fmt.i(x['size']);
-      g[1] += 1;
-    }
+    // BI26121106: the folders exactly as they sit in the archive's top level (the restic snapshots in B2), each with
+    // its real size and item count, not regrouped into invented buckets.
     final byFolder = [
-      for (final e in groups.entries) HoldUsageSegment(key: e.key, label: e.key, bytes: e.value[0], files: e.value[1]),
+      for (final x in fmt.lm(root['items']))
+        if (x['folder'] == true)
+          HoldUsageSegment(key: fmt.s(x['name']), label: fmt.s(x['name']), bytes: fmt.i(x['size']), files: fmt.i(x['items']), path: fmt.s(x['path'])),
     ]..sort((a, b) => b.bytes.compareTo(a.bytes));
     final used = fmt.i(archive['bytes']) > 0 ? fmt.i(archive['bytes']) : byFolder.fold<int>(0, (a, x) => a + x.bytes);
     final built = DateTime.tryParse(fmt.s(root['built']));
@@ -453,7 +457,9 @@ class HttpHoldApi implements HoldApi {
       quotaBytes: 0,
       usedBytes: used,
       byFolder: byFolder,
-      bySource: [HoldUsageSegment(key: 'archive', label: 'Archive (B2)', bytes: used, files: fmt.i(archive['files']))],
+      // The B2 layout (hold canon, storage architecture v2): bucket sconl-files-active holds the restic archive under
+      // hold-active/ and hold's live files under hold-files/.
+      bySource: [HoldUsageSegment(key: 'archive', label: 'B2 sconl-files-active / hold-active (archive)', bytes: used, files: fmt.i(archive['files']))],
       computedAt: built,
       metered: false,
       fileCount: fmt.i(archive['files']),
