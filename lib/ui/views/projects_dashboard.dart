@@ -41,7 +41,7 @@ class ProjectsDashboard extends StatelessWidget {
       ],
       blocks: [
         DashBlock(title: 'Portfolio by category', accent: C.greenBright, child: DashBreakdown(items: dash.byCategory)),
-        const DashBlock(title: 'iArchitect funnel, this month', accent: C.cyan, child: Text('Needs the booking metrics', style: T.small)),
+        const DashBlock(title: 'iArch funnel, this month', accent: C.cyan, child: Text('Needs the booking metrics', style: T.small)),
         const DashBlock(title: 'Slate rows closed, 4 weeks', accent: C.amber, child: Text('Needs the Slate counts', style: T.small)),
       ],
     );

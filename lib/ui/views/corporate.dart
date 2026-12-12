@@ -455,7 +455,7 @@ class DocketDashboard extends StatelessWidget {
         final families = {
           'QProw': dash.byCategory['Product'] ?? 0,
           'xKeel': dash.byCategory['Platform'] ?? 0,
-          'iArchitect': dash.byCategory['Practice'] ?? 0,
+          'iArch': dash.byCategory['Practice'] ?? 0,
           'Corporate': dash.byCategory['Corporate'] ?? 0,
         };
         return SingleChildScrollView(
@@ -474,7 +474,7 @@ class DocketDashboard extends StatelessWidget {
                   onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
             ],
             tri: [
-              DashStat(label: 'iArchitect', value: families['iArchitect']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
+              DashStat(label: 'iArch', value: families['iArch']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
               DashStat(label: 'projects in all', value: dash.total.toDouble(), color: C.text),
               DashStat(label: 'roles held', value: roles.values.where((r) => r.isNotEmpty).toSet().length.toDouble(), color: C.amber),
             ],

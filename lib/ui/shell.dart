@@ -124,7 +124,7 @@ const _commandSubs = [
 List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
   // 5 Dec 2026 (Sconl): iArchitect right after Docket; xKeel with a lowercase x and capital K, QProw with both capitals.
   _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
-  _SubTab('iArchitect', PracticeView(onOpenSub: openSub)),
+  _SubTab('iArch', PracticeView(onOpenSub: openSub)),
   const _SubTab('QProw',      ProjectsView(cat: 'product')),
   const _SubTab('xKeel',      ProjectsView(cat: 'platform')),
 ];
@@ -1012,8 +1012,8 @@ class MenuSheet extends StatelessWidget {
               () => go(const GithubView(), 'GitHub')),
           // ── PROJECTS ─────────────────────────────────────────
           const SectionLabel('Work'),
-          _item(ctx, Icons.rocket_launch_rounded, 'iArchitect',
-              () => go(const PracticeView(), 'iArchitect')),
+          _item(ctx, Icons.rocket_launch_rounded, 'iArch',
+              () => go(const PracticeView(), 'iArch')),
           _item(ctx, Icons.inventory_2_rounded, 'Products',
               () => go(const ProjectsView(cat: 'product'), 'Products')),
           _item(ctx, Icons.layers_rounded, 'Platforms',
@@ -1236,7 +1236,7 @@ class SecondaryScreen extends StatelessWidget {
     'buffer' || 'social' => (const SocialView(), 'Buffer'),
     'kanban' || 'jira' => (const JiraView(), 'Kanban'),
     'github' => (const GithubView(), 'GitHub'),
-    'portfolio' || 'practice' || 'iarchitect' => (const PracticeView(), 'iArchitect'),
+    'portfolio' || 'practice' || 'iarchitect' || 'iarch' => (const PracticeView(), 'iArch'),
     'products' => (const ProjectsView(cat: 'product'), 'Products'),
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),

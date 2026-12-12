@@ -35,7 +35,7 @@ class VelaSite {
 
 /// The estate's live hosts (Slate doc ESTATE.md, 29 Nov 2026): what vela's tenant must hold (BV26112902).
 const estateSites = <VelaSite>[
-  VelaSite(host: 'sconl.acexoft.com', name: 'iArchitect site', kind: 'site', engine: 'practice'),
+  VelaSite(host: 'sconl.acexoft.com', name: 'iArch site', kind: 'site', engine: 'practice'),
   VelaSite(host: 'vela.qprow.com', name: 'vela', kind: 'portal', engine: 'vela'),
   VelaSite(host: 'tide.qprow.com', name: 'QProw Tide', kind: 'portal', engine: 'tide'),
   VelaSite(host: 'deck.qprow.com', name: 'QDeck', kind: 'portal', engine: 'deck'),

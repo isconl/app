@@ -54,7 +54,7 @@ class _PracticeViewState extends State<PracticeView> {
       space: 'practice',
       controller: _tabs,
       searchHint: 'Search documents and enquiries',
-      subtitle: "iArchitect: Sconl's practice, its gates, its enquiries and its documents",
+      subtitle: "iArch: Sconl's practice, its gates, its enquiries and its documents",
       hits: PracticeView.hitsFor,
       tabs: [
         SpaceTab(practiceTabLabels[0], SingleChildScrollView(padding: _pad, child: ArchitectOverview(onOpenTab: _tabs.select))),
