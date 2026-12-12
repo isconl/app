@@ -277,9 +277,14 @@ class SpaceActivity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnalyticsBuilder(
-        days: 30,
-        builder: (context, w) => ActivityTimeline(
+        days: 91,
+        // BI26121240: iSpark's Activity layout for every space: active days and streaks over 13 weeks of squares, then
+        // the day-by-day timeline.
+        builder: (context, w) => ActivityPage(
           key: ValueKey('space-activity-$space'),
+          title: '$title activity',
+          weeks: 13,
+          windowDays: 91,
           entries: spaceActivityEntries(space, w),
           kindLabels: const {'visit': 'Visits', 'time': 'Time', 'change': 'Changes'},
           emptyText: 'Nothing recorded in $title yet. Each visit, the time spent and every change made here will show, day by day.',
