@@ -67,36 +67,62 @@ class CorporateView extends StatelessWidget {
   }
 }
 
+/// BI26121223 (Sconl, 12 Dec 2026: "Why is the entities view not populated?"). It read only the career vault's
+/// engagements, and on engines that registry is empty (circle has no memory/career there), so the tab showed nothing
+/// while the projects registry held the corporate work. Entities now lists both: each engagement on record, then each
+/// corporate project not already named by one, so the tab is empty only when both are.
+List<Map<String, dynamic>> docketEntities(List<Map<String, dynamic>> engagements, List<Map<String, dynamic>> projects) {
+  final named = {for (final e in engagements) fmt.s(e['name']).toLowerCase().trim()};
+  final out = [...engagements];
+  for (final p in projects) {
+    if (ProjectsDash.categoryOf(p) != 'Corporate') continue;
+    final name = fmt.s(p['NAME'] ?? p['name'] ?? p['TITLE']).trim();
+    if (name.isEmpty || named.contains(name.toLowerCase())) continue;
+    named.add(name.toLowerCase());
+    out.add({
+      'id': fmt.s(p['ID'] ?? p['id']),
+      'name': name,
+      'role': fmt.s(p['ROLE'] ?? p['DESCRIPTION'] ?? p['SUMMARY']),
+      'status': fmt.s(p['STATUS'] ?? p['status']).toLowerCase(),
+      'fromProjects': true,
+    });
+  }
+  return out;
+}
+
 class _EntitiesTab extends StatelessWidget {
   const _EntitiesTab();
 
   @override
   Widget build(BuildContext context) {
-    final services = AppScope.of(context);
+    final store = AppScope.of(context).store;
+    if (!store.projects.hasData && !store.projects.loading) store.projects.refresh();
     return SnapshotView(
-      snapshot: services.store.corporate,
-      builder: (context, data) {
-        final map = fmt.m(data);
-        final engagements = fmt.lm(map['engagements']);
-        if (engagements.isEmpty) {
-          return const EmptyState(
-            'No engagements on record',
-            'Corporate engagements appear here from the career vault '
-                '(career/_active.yaml).',
-            icon: Icons.apartment_rounded,
+      snapshot: store.corporate,
+      builder: (context, data) => ListenableBuilder(
+        listenable: store.projects,
+        builder: (context, _) {
+          final entities = docketEntities(fmt.lm(fmt.m(data)['engagements']), fmt.lm(fmt.m(store.projects.value)['projects']));
+          if (entities.isEmpty) {
+            return const EmptyState(
+              'No engagements on record',
+              'Corporate engagements appear here from the career vault (career/_active.yaml) and from corporate '
+                  'projects in the projects registry.',
+              icon: Icons.apartment_rounded,
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final eng in entities)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _EngagementCard(engagement: eng),
+                ),
+            ],
           );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final eng in engagements)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _EngagementCard(engagement: eng),
-              ),
-          ],
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -180,9 +206,11 @@ class _EngagementCard extends StatelessWidget {
     final stats = fmt.m(engagement['stats']);
     final color = statusColor(status);
 
+    final fromProjects = fmt.b(engagement['fromProjects']);
     return Panel(
+      key: Key('docket-entity-${fmt.s(engagement['id'])}'),
       borderColor: active ? C.cyan.withValues(alpha: 0.4) : C.border,
-      onTap: () => Navigator.push(
+      onTap: fromProjects ? null : () => Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) =>
@@ -206,6 +234,11 @@ class _EngagementCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(fmt.s(engagement['role']),
                 style: T.small.copyWith(color: C.text3)),
+          ],
+          if (fromProjects) ...[
+            const SizedBox(height: 4),
+            Text('From the projects registry; full detail arrives when its engagement is on record.',
+                style: T.tiny.copyWith(color: C.text3)),
           ],
           if (active && stats.isNotEmpty) ...[
             const SizedBox(height: 10),
