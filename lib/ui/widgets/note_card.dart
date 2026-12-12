@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, SystemChannels;
 
 import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
@@ -166,7 +166,7 @@ class _NoteCardState extends State<NoteCard> {
       _currentId = pick?.id;
       _setField(pick?.text ?? '');
       setState(() => _state = _savedText.isEmpty ? NoteCardState.idle : NoteCardState.synced);
-      if (mine.isEmpty) _focus.requestFocus();
+      if (mine.isEmpty) _focusField();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -309,7 +309,21 @@ class _NoteCardState extends State<NoteCard> {
       _pageKey++;
       _setField('');
     });
-    _focus.requestFocus();
+    _focusField();
+  }
+
+  /// BI26121215 (Sconl, 12 Dec 2026): "when I click add ... I need the keyboard displayed automatically". The new page
+  /// is a new field, so focus waits for it to be on screen, then the keyboard is asked for outright: a node that
+  /// already had focus does not raise it again on Android.
+  void _focusField() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      _focus.requestFocus();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
+      if (!_focus.hasFocus) _focus.requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show').catchError((_) {});
+    });
   }
 
   void _turn(int delta) {
@@ -476,18 +490,18 @@ class _NoteCardState extends State<NoteCard> {
           key: Key(key),
           tooltip: tip,
           iconSize: 22,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+          constraints: const BoxConstraints.tightFor(width: 34, height: 36),
           padding: EdgeInsets.zero,
           icon: Icon(icon),
           color: C.text2,
           onPressed: on,
         );
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
         turn('note-prev', 'Earlier page', Icons.chevron_left_rounded, at > 1 ? () => _turn(-1) : null),
         SizedBox(
-          width: 64,
+          width: 52,
           child: Text('$at of $total',
               key: const Key('note-page'),
               textAlign: TextAlign.center,
@@ -498,92 +512,79 @@ class _NoteCardState extends State<NoteCard> {
     );
   }
 
-  /// The bottom of the card, within thumb reach: the page strip when there are several, then Add and All notes on the
-  /// left and Save & close on the right, the same size for one page or many.
+  /// The bottom of the card, within thumb reach, in one row (BI26121215): Add (a plus) and All notes on the left, the
+  /// "‹ 2 of 3 ›" pager in the middle when there are several pages, and Save & close as a squircle check on the right.
   Widget _actions() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 12, 10),
-      child: LayoutBuilder(builder: (context, box) {
-        // Nothing scales: below 380 px the Add and All notes labels drop to icons instead.
-        final narrow = box.maxWidth < 380;
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          _pager(),
-          Row(
-            children: [
-              TextButton.icon(
-                key: const Key('note-new'),
-                onPressed: _newNote,
-                icon: const Icon(Icons.note_add_outlined, size: 20),
-                label: Text(narrow ? '' : 'Add'),
-                style: TextButton.styleFrom(
-                  foregroundColor: C.text2,
-                  minimumSize: const Size(44, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-              ),
-              PopupMenuButton<Object>(
-                key: const Key('note-all'),
-                tooltip: 'All notes',
-                color: C.panel,
-                onSelected: (v) {
-                  if (v == 'all') {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyNotesView()));
-                  } else if (v is NoteEntry) {
-                    _goTo(v);
-                  }
-                },
-                itemBuilder: (_) {
-                  final kept = _entries.where((e) => e.id != 'legacy' && e.text.trim().isNotEmpty).toList().reversed;
-                  return [
-                    for (final e in kept.take(12))
-                      PopupMenuItem<Object>(
-                        value: e,
-                        child: Text(
-                          [
-                            if (e.created != null) noteTime(e.created!),
-                            if (e.anchor != null) '¶ ${e.anchor! + 1}' else if (e.where.isNotEmpty) e.where,
-                            e.text.split('\n').first,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: T.small,
-                        ),
-                      ),
-                    if (kept.isNotEmpty) const PopupMenuDivider(),
-                    PopupMenuItem<Object>(value: 'all', child: Text('All my notes', style: T.small)),
-                  ];
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.notes, size: 20, color: C.text2),
-                      if (!narrow) ...[
-                        const SizedBox(width: 6),
-                        Text('All notes', style: T.small.copyWith(color: C.text2)),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                key: const Key('note-save'),
-                onPressed: _saveAndClose,
-                icon: const Icon(Icons.check, size: 20),
-                label: const Text('Save & close'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: C.greenBright,
-                  foregroundColor: Colors.black,
-                  minimumSize: const Size(0, 40),
-                ),
-              ),
-            ],
+    Widget squircle({required Key key, required String tip, required IconData icon, required VoidCallback onTap, bool primary = false}) =>
+        Tooltip(
+          message: tip,
+          child: Material(
+            color: primary ? C.greenBright : C.surface,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: primary ? BorderSide.none : const BorderSide(color: C.border),
+            ),
+            child: InkWell(
+              key: key,
+              customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+              onTap: onTap,
+              child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: primary ? Colors.black : C.text2)),
+            ),
           ),
-        ]);
-      }),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      child: Row(
+        children: [
+          squircle(key: const Key('note-new'), tip: 'Add a page', icon: Icons.add_rounded, onTap: _newNote),
+          const SizedBox(width: 8),
+          PopupMenuButton<Object>(
+            key: const Key('note-all'),
+            tooltip: 'All notes',
+            color: C.panel,
+            onSelected: (v) {
+              if (v == 'all') {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyNotesView()));
+              } else if (v is NoteEntry) {
+                _goTo(v);
+              }
+            },
+            itemBuilder: (_) {
+              final kept = _entries.where((e) => e.id != 'legacy' && e.text.trim().isNotEmpty).toList().reversed;
+              return [
+                for (final e in kept.take(12))
+                  PopupMenuItem<Object>(
+                    value: e,
+                    child: Text(
+                      [
+                        if (e.created != null) noteTime(e.created!),
+                        if (e.anchor != null) '¶ ${e.anchor! + 1}' else if (e.where.isNotEmpty) e.where,
+                        e.text.split('\n').first,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.small,
+                    ),
+                  ),
+                if (kept.isNotEmpty) const PopupMenuDivider(),
+                PopupMenuItem<Object>(value: 'all', child: Text('All my notes', style: T.small)),
+              ];
+            },
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: ShapeDecoration(
+                color: C.surface,
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+              ),
+              child: const Icon(Icons.notes_rounded, size: 21, color: C.text2),
+            ),
+          ),
+          Expanded(child: Center(child: _pager())),
+          squircle(key: const Key('note-save'), tip: 'Save and close', icon: Icons.check_rounded, onTap: _saveAndClose, primary: true),
+        ],
+      ),
     );
   }
 
