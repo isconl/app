@@ -6,6 +6,7 @@ import '../../services/habit_center.dart';
 import '../../services/habit_plan.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/rhythm_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/dashboard/space_overview.dart' show AnalyticsBuilder;
@@ -186,6 +187,13 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
         ],
         blocks: [
+          // BI26121219: the fortnight's line on the Overview, then the day.
+          DashBlock(
+            title: 'The last 14 days',
+            caption: 'Share of due habits kept each day.',
+            accent: C.greenBright,
+            child: TrendLine(values: _keptPerDay(m, 14), height: 90),
+          ),
           DashBlock(
             title: 'My day',
             caption: 'Where the day stands and the one thing to do next.',
@@ -419,6 +427,25 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'best streak, any', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
         ],
         blocks: [
+          // BI26121219: the mental state lines first, from the daily notes analysis.
+          const DashBlock(
+            title: 'Mental state',
+            caption: 'Mood, energy, stress, focus and rest, read from your notes each day. Tap a name to hide its line.',
+            accent: Color(0xFF3FB950),
+            child: _MoodBlock(),
+          ),
+          DashBlock(
+            title: 'Kept each day, 30 days',
+            caption: 'Share of the day\'s due habits kept.',
+            accent: C.greenBright,
+            child: TrendLine(values: _keptPerDay(m, 30)),
+          ),
+          DashBlock(
+            title: 'By weekday',
+            caption: 'Share of due days kept on each weekday, last 12 weeks. The strongest day is green.',
+            accent: C.cyan,
+            child: WeekdayBars(shares: _keptByWeekday(m)),
+          ),
           DashBlock(title: 'Last 12 weeks', caption: 'Share of due days kept each week, all habits.', child: DashBars(values: weekAll, format: (v) => '${v.round()}%')),
         ],
       ),
@@ -922,6 +949,50 @@ class _Heatmap extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+
+/// BI26121219: share of due habits kept on each of the last [days] days, oldest first (a day with nothing due is 0).
+List<double> _keptPerDay(_Model m, int days) => [
+      for (var i = days - 1; i >= 0; i--)
+        () {
+          final d = m.today.subtract(Duration(days: i));
+          final due = [for (final h in m.active) if (dueOn(h, d)) h];
+          if (due.isEmpty) return 0.0;
+          return due.where((h) => m.kept(h, d)).length / due.length * 100;
+        }(),
+    ];
+
+/// BI26121219: share of due days kept per weekday (Monday first) over the last [days] days.
+List<double> _keptByWeekday(_Model m, {int days = 84}) {
+  final due = List<int>.filled(7, 0), kept = List<int>.filled(7, 0);
+  for (var i = 0; i < days; i++) {
+    final d = m.today.subtract(Duration(days: i));
+    for (final h in m.active) {
+      if (!dueOn(h, d)) continue;
+      due[d.weekday - 1]++;
+      if (m.kept(h, d)) kept[d.weekday - 1]++;
+    }
+  }
+  return [for (var w = 0; w < 7; w++) due[w] == 0 ? 0.0 : kept[w] / due[w] * 100];
+}
+
+/// BI26121219: the mental state card, reading the notes analysis when it has answered.
+class _MoodBlock extends StatelessWidget {
+  const _MoodBlock();
+
+  @override
+  Widget build(BuildContext context) {
+    final snap = AppScope.of(context).store.moodMetrics;
+    if (!snap.hasData && !snap.loading) snap.refresh();
+    return ListenableBuilder(
+      listenable: snap,
+      builder: (context, _) => MentalStateChart(
+        rows: fmt.lm(fmt.m(snap.value)['days']),
+        unavailable: !snap.hasData,
+      ),
     );
   }
 }

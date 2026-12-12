@@ -760,6 +760,13 @@ class Mutations {
         label: 'Habits',
         view: 'rhythm',
         refresh: _store.rhythm,
+        // BI26121219 (Sconl, 12 Dec 2026: "when I add a habit, it is supposed to be responsive immediately"): the list on
+        // screen changes the moment he saves, online or not; the server's answer (or the outbox) follows.
+        optimisticFirst: true,
+        optimistic: () => _store.rhythm.patchLocal((current) => {
+              ...fmt.m(current),
+              'habits': [for (final h in habits) {...h}],
+            }),
       );
 
   // ---------- finance: wishlist ----------

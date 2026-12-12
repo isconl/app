@@ -194,6 +194,8 @@ class Store {
   // Domains the agent grew after the first native build (30 Jul - 1 Aug).
   Snapshot get ideas => of('ideas', '/api/ideas');
   Snapshot get rhythm => of('rhythm', '/api/personal/rhythm');
+  // BI26121219/BI26121227: daily mental-state readings derived from the notes (no note text).
+  Snapshot get moodMetrics => of('moodMetrics', '/api/personal/mood');
   Snapshot get insights => of('insights', '/api/insights');
   Snapshot get decisions => of('decisions', '/api/decisions');
   Snapshot get corporate => of('corporate', '/api/corporate');
