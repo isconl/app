@@ -10,6 +10,7 @@ import '../../util/tab_memory.dart';
 import 'common.dart';
 import 'space_manifest.dart';
 import 'sub_tabs.dart';
+import 'global_fab.dart';
 
 /// BI26101802: the header Study set the pattern for, as one widget every sub-tab space wears: a search entry, then
 /// exactly three tabs. The search is tailored to the space (its hint names what it finds, its hits are that space's own
@@ -609,6 +610,22 @@ class SpaceRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // BI26121212: while the logo's fan is open the rail steps aside, so the drawer of buttons never sits on it.
+    return ValueListenableBuilder<bool>(
+      valueListenable: GlobalFab.instance.fanOpen,
+      builder: (context, open, child) => IgnorePointer(
+        ignoring: open,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 160),
+          opacity: open ? 0 : 1,
+          child: child,
+        ),
+      ),
+      child: _rail(context),
+    );
+  }
+
+  Widget _rail(BuildContext context) {
     return Material(
       key: ValueKey('$space-rail'),
       // Sconl, 29 Nov 2026: no outline, and the whole rail filled with the secondary buttons' green (NavTint.fabBg);

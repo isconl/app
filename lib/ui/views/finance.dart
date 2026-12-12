@@ -55,7 +55,7 @@ class _FinanceViewState extends State<FinanceView> {
   void _publishFabExtras() {
     if (!mounted) return;
     GlobalFab.instance.setExtras(this, [
-      GlobalFabExtra(icon: Icons.edit_rounded, tip: 'Add a transaction', key: const Key('qfloat-add'), onTap: () => _addTxSheet(context)),
+      GlobalFabExtra(icon: Icons.add_rounded, tip: 'Add a transaction', key: const Key('qfloat-add'), onTap: () => _addTxSheet(context)),
       GlobalFabExtra(icon: Icons.receipt_long_rounded, tip: 'Capture a receipt', key: const Key('qfloat-receipt'), onTap: () => _captureReceipt(context)),
     ]);
   }
