@@ -66,7 +66,12 @@ class AlertService {
         if (p.startsWith(grantPayloadPrefix)) onGrant?.call(p.substring(grantPayloadPrefix.length));
         if (p.startsWith(tripPayloadPrefix)) onTrip?.call(p.substring(tripPayloadPrefix.length));
         if (p.startsWith(slateRowPayloadPrefix)) onSlateRow?.call(p.substring(slateRowPayloadPrefix.length));
-        if (p == blocksPayload || p == weatherPayload) onOpen?.call(p);
+        if (p == blocksPayload || p == weatherPayload || p == focusPayload) onOpen?.call(p);
+        // BI26121102: a habit reminder. "Done" ticks the habit for its day; a tap on the body opens Rhythm.
+        if (p.startsWith(habitPayloadPrefix)) {
+          final parts = p.substring(habitPayloadPrefix.length).split(':');
+          if (parts.length == 2) onHabit?.call(parts[0], parts[1], r.actionId == habitDoneAction);
+        }
       },
     );
     if (askPermission) {
@@ -347,6 +352,76 @@ class AlertService {
 
   /// Opens the screen a block or weather notification belongs to.
   void Function(String payload)? onOpen;
+
+  /// BI26121102: a habit reminder was answered: the habit id, its day (yyyy-mm-dd), and true when "Done" was tapped.
+  void Function(String habitId, String date, bool done)? onHabit;
+  static const habitPayloadPrefix = 'habit:';
+  static const habitDoneAction = 'habit_done';
+  static const focusPayload = 'focus';
+  static const _habitBase = 9700;
+  static const _habitSlots = 40;
+  static const _focusId = 9690;
+
+  /// BI26121102: the habit reminders for the next day and a half, replacing the last plan. Off cancels them all.
+  /// [nudges] come from planHabitNudges: one asking reminder carries a Done button that ticks the habit.
+  Future<void> scheduleHabitNudges(List<({DateTime at, String title, String body, String payload, bool ask})> nudges) async {
+    if (!_ready) return;
+    for (var i = 0; i < _habitSlots; i++) {
+      await _plugin.cancel(_habitBase + i);
+    }
+    if (!_on(NotifyKind.habits)) return;
+    var i = 0;
+    for (final n in nudges.take(_habitSlots)) {
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'isconl_habits',
+          'Habit reminders',
+          channelDescription: 'Asks whether a habit is done, at the times set on it',
+          importance: Importance.high,
+          priority: Priority.high,
+          color: const Color.fromARGB(255, 0x3F, 0xB9, 0x50),
+          actions: n.ask
+              ? const [AndroidNotificationAction(habitDoneAction, 'Done', showsUserInterface: true, cancelNotification: true)]
+              : null,
+        ),
+      );
+      await _plugin.zonedSchedule(
+        _habitBase + i,
+        n.title,
+        n.body,
+        tz.TZDateTime.from(n.at.toUtc(), tz.UTC),
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: n.payload,
+      );
+      i++;
+    }
+  }
+
+  /// BI26121102: the alert at the planned end of a focus session; null cancels it (paused, stopped or switched off).
+  Future<void> scheduleFocusEnd(DateTime? at, String intent) async {
+    if (!_ready) return;
+    await _plugin.cancel(_focusId);
+    if (at == null || !_on(NotifyKind.focus)) return;
+    final when = tz.TZDateTime.from(at.toUtc(), tz.UTC);
+    final body = intent.isEmpty ? 'Time is up. Note what it produced.' : '$intent: time is up. Note what it produced.';
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'isconl_focus',
+        'Focus session',
+        channelDescription: 'When a focus session reaches its planned end',
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    );
+    try {
+      await _plugin.zonedSchedule(_focusId, 'Focus session done', body, when, details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle, payload: focusPayload);
+    } catch (_) {
+      await _plugin.zonedSchedule(_focusId, 'Focus session done', body, when, details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle, payload: focusPayload);
+    }
+  }
 
   Future<void> cancelId(int id) async {
     if (!_ready) return;

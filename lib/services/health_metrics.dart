@@ -26,6 +26,9 @@ class HealthGauge {
   static const rem = 'g:sleep_rem_min';
   static const steps = 'g:steps';
   static const restingHr = 'g:rhr';
+
+  /// BI26121102: minute of the day he woke (the end of the night), for the "Up at 5:00" habit.
+  static const wake = 'g:wake_min';
 }
 
 enum HealthAccess {
@@ -291,6 +294,7 @@ class HealthMetrics {
   static void _book(HealthReading r, DateTime today, Analytics a) {
     for (final n in r.nights) {
       a.setGauge(n.wakeDay, HealthGauge.sleep, n.asleepMin);
+      a.setGauge(n.wakeDay, HealthGauge.wake, n.end.hour * 60 + n.end.minute);
       if (n.deepMin > 0) a.setGauge(n.wakeDay, HealthGauge.deep, n.deepMin);
       if (n.remMin > 0) a.setGauge(n.wakeDay, HealthGauge.rem, n.remMin);
     }
