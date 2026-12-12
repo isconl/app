@@ -54,17 +54,135 @@ class CircleView extends StatelessWidget {
           if (da != db) return da.compareTo(db);
           return fmt.s(a['NAME']).compareTo(fmt.s(b['NAME']));
         });
+        // BI26121218 (Sconl, 12 Dec 2026): those closest to him as wide horizontal tiles, everyone else as square tiles,
+        // three to a row; any tile opens the person's dossier.
+        final (close, others) = splitByCloseness(people);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final person in people)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _PersonTile(person: person),
-              ),
+            if (close.isNotEmpty) ...[
+              const SectionLabel('Closest'),
+              for (final person in close)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _PersonTile(person: person),
+                ),
+            ],
+            if (others.isNotEmpty) ...[
+              if (close.isNotEmpty) const SectionLabel('Everyone else'),
+              for (var r = 0; r < others.length; r += 3)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (var i = r; i < r + 3; i++) ...[
+                        if (i > r) const SizedBox(width: 8),
+                        Expanded(child: i < others.length ? _PersonSquare(person: others[i]) : const SizedBox()),
+                      ],
+                    ]),
+                  ),
+                ),
+            ],
           ],
         );
       },
+    );
+  }
+}
+
+/// BI26121218: how close a person is, highest first. Family and inner circles lead, then close friends and personal,
+/// then anyone touched in the last two weeks; an explicit CLOSENESS number (0 to 100) wins when present.
+int closenessOf(Map<String, dynamic> p, {DateTime? now}) {
+  final explicit = fmt.i(p['CLOSENESS'], -1);
+  if (explicit >= 0) return explicit;
+  final g = '${fmt.s(p['CIRCLE'])} ${fmt.s(p['GROUP'])}'.toLowerCase();
+  var score = 0;
+  if (g.contains('family') || g.contains('inner')) {
+    score = 90;
+  } else if (g.contains('close') || g.contains('friend') || g.contains('personal')) {
+    score = 70;
+  } else if (g.contains('work') || g.contains('wabba') || g.contains('viva') || g.contains('business')) {
+    score = 40;
+  }
+  final last = DateTime.tryParse(fmt.s(p['lastTouch']));
+  if (last != null) {
+    final days = (now ?? DateTime.now()).difference(last).inDays;
+    if (days <= 14) {
+      score += 15;
+    } else if (days <= 60) {
+      score += 5;
+    }
+  }
+  return score;
+}
+
+/// The closest (score 70 and up, at most 8, closest first) and everyone else, in the order given.
+(List<Map<String, dynamic>>, List<Map<String, dynamic>>) splitByCloseness(List<Map<String, dynamic>> people, {DateTime? now}) {
+  final scored = [for (final p in people) (p, closenessOf(p, now: now))];
+  final close = [for (final x in scored) if (x.$2 >= 70) x]..sort((a, b) => b.$2.compareTo(a.$2));
+  final top = [for (final x in close.take(8)) x.$1];
+  final rest = [for (final p in people) if (!top.contains(p)) p];
+  return (top, rest);
+}
+
+/// BI26121218: the dossier lines a person (or lead) row carries, in reading order, empty ones left out. Leads from tide
+/// (PI26121210) bring SUMMARY, RESEARCH and the rest under these same names.
+List<(String, String)> dossierFields(Map<String, dynamic> p) {
+  const keys = [
+    ('Summary', ['SUMMARY', 'BIO', 'ABOUT']),
+    ('How we know each other', ['MET', 'HOW_MET', 'CONTEXT']),
+    ('Company', ['COMPANY', 'ORG', 'ORGANISATION']),
+    ('Location', ['LOCATION', 'CITY', 'COUNTRY']),
+    ('Interests', ['INTERESTS']),
+    ('Research', ['RESEARCH', 'DOSSIER']),
+    ('Notes', ['NOTES', 'NOTE']),
+  ];
+  final out = <(String, String)>[];
+  for (final k in keys) {
+    for (final f in k.$2) {
+      final v = fmt.s(p[f]).trim();
+      if (v.isNotEmpty && v != '-') {
+        out.add((k.$1, v));
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+String _initials(String name) => name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+
+/// BI26121218: a square tile for people outside the closest: avatar, name, role, and a due dot.
+class _PersonSquare extends StatelessWidget {
+  const _PersonSquare({required this.person});
+  final Map<String, dynamic> person;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = fmt.s(person['NAME']);
+    final dueIn = person['dueIn'];
+    final overdue = dueIn != null && fmt.i(dueIn, 999) <= 0;
+    return Panel(
+      key: Key('person-square-${fmt.s(person['ID'])}'),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(person: person))),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: C.surface, shape: BoxShape.circle, border: Border.all(color: C.border)),
+            alignment: Alignment.center,
+            child: Text(_initials(name), style: T.mono.copyWith(color: C.text2, fontWeight: FontWeight.w500)),
+          ),
+          if (overdue)
+            Positioned(right: -1, top: -1, child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle))),
+        ]),
+        const SizedBox(height: 8),
+        Text(name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: T.w500(T.small)),
+        if (fmt.s(person['ROLE']).isNotEmpty)
+          Text(fmt.s(person['ROLE']), maxLines: 1, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
+      ]),
     );
   }
 }
@@ -265,6 +383,21 @@ class _PersonScreenState extends State<PersonScreen> {
                 child: CreateFolderButton(personId: id, name: name, circle: fmt.s(person['CIRCLE']), met: fmt.s(person['MET'])),
               ),
             ),
+            // BI26121218: the dossier: who they are, how he knows them, what is known and researched, kept on the phone.
+            if (dossierFields(person).isNotEmpty) ...[
+              const SectionLabel('Dossier'),
+              Panel(
+                key: const Key('person-dossier'),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final f in dossierFields(person)) ...[
+                    Text(f.$1.toUpperCase(), style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),
+                    const SizedBox(height: 2),
+                    Text(f.$2, style: T.body2),
+                    const SizedBox(height: 10),
+                  ],
+                ]),
+              ),
+            ],
             if (recent.isNotEmpty) ...[
               const SectionLabel('Recent interactions'),
               Panel(
