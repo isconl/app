@@ -279,8 +279,11 @@ void main() {
       expect(find.byKey(const Key('seed-study-sessions')), findsOneWidget);
       await tester.tap(find.byKey(const Key('seed-study-sessions')));
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-      await tester.pumpAndSettle();
+      // 30 inserts on the test database: give them real time under a loaded machine, then let the card rebuild.
+      for (var i = 0; i < 10 && find.textContaining('Active (trained on 30 sessions)').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await tester.pumpAndSettle();
+      }
 
       // Now model is Active!
       expect(find.textContaining('Active (trained on 30 sessions)'), findsOneWidget);
