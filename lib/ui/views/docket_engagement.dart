@@ -266,12 +266,20 @@ class _EngagementViewState extends State<EngagementView> {
   HoldApi? _hold;
   List<HoldEntry>? _files;
   String? _filesError;
+  Snapshot? _work;
+  Snapshot? _registry;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_hold == null) {
-      _hold = widget.holdApi ?? HttpHoldApi(AppScope.of(context).api);
+      final app = AppScope.of(context);
+      _hold = widget.holdApi ?? HttpHoldApi(app.api);
+      _work = widget.engagement.work(app.store);
+      _registry = widget.engagement.registry(app.store);
+      for (final s in [_work, _registry]) {
+        if (s != null) s.hydrate().then((_) => s.refresh());
+      }
       _loadFiles();
     }
   }
@@ -326,14 +334,20 @@ class _EngagementViewState extends State<EngagementView> {
   Widget build(BuildContext context) {
     final store = AppScope.of(context).store;
     return ListenableBuilder(
-      listenable: Listenable.merge([store.circle, store.state]),
+      listenable: Listenable.merge([store.circle, store.state, ?_work, ?_registry]),
       builder: (context, _) {
         final now = DateTime.now();
+        final work = openRows(_work?.value);
+        final mineFirst = [...work]..sort((a, b) => (rowState(a) == 'waits on you' ? 0 : 1) - (rowState(b) == 'waits on you' ? 0 : 1));
+        final reg = fmt.m(_registry?.value);
+        final regPeople = fmt.lm(reg['people']);
+        final decisions = fmt.lm(reg['decisions']);
+        final risks = fmt.lm(reg['risks']);
         final d = EngagementDigest.from(widget.engagement.key, circle: store.circle.value, state: store.state.value, now: now);
         final files = _files;
         return RefreshIndicator(
           onRefresh: () async {
-            await Future.wait([store.circle.refresh(), store.state.refresh()]);
+            await Future.wait([store.circle.refresh(), store.state.refresh(), if (_work != null) _work!.refresh(), if (_registry != null) _registry!.refresh()]);
             await _loadFiles();
           },
           child: ListView(
@@ -342,10 +356,55 @@ class _EngagementViewState extends State<EngagementView> {
               Wrap(spacing: 6, runSpacing: 6, children: [
                 Pill('${d.overdue.length} to follow up', color: d.overdue.isEmpty ? C.text3 : C.amber),
                 Pill('${d.thisWeek.length} this week', color: C.text2),
+                Pill('${work.length} open rows', color: C.text2),
                 Pill('${d.tasks.length} open tasks', color: C.text2),
+                Pill('${d.people + regPeople.length} people', color: C.text3),
                 Pill('${files?.length ?? 0} documents', color: C.text3),
               ]),
               const SizedBox(height: 14),
+              SectionLabel('The work (${work.length} open in slate)'),
+              Panel(
+                child: _work?.value == null
+                    ? (_work?.error != null
+                        ? Text('slate could not be reached: ${_work!.error}', style: T.small.copyWith(color: C.text3))
+                        : const Padding(padding: EdgeInsets.all(8), child: Center(child: MiniSpinner())))
+                    : work.isEmpty
+                        ? Text('No open slate row for ${widget.engagement.name}.', style: T.small.copyWith(color: C.text3))
+                        : Column(children: [
+                            for (final r in mineFirst.take(15)) SlateRowTile(r),
+                            if (work.length > 15)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text('and ${work.length - 15} more in xSlate', style: T.small.copyWith(color: C.text3)),
+                              ),
+                          ]),
+              ),
+              if (regPeople.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SectionLabel('Key people (${regPeople.length})'),
+                Panel(
+                  child: Column(children: [
+                    for (final p in regPeople)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(fmt.s(p['name']), style: T.body2.copyWith(color: C.text)),
+                        subtitle: fmt.s(p['role']).isEmpty ? null : Text(fmt.s(p['role']), style: T.small.copyWith(color: C.text3)),
+                      ),
+                  ]),
+                ),
+              ],
+              if (decisions.isNotEmpty || risks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const SectionLabel('Decisions and risks'),
+                Panel(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final x in decisions) KvRow('Decision', fmt.s(x['title'])),
+                    for (final x in risks) KvRow('Risk', fmt.s(x['title'])),
+                  ]),
+                ),
+              ],
+              const SizedBox(height: 12),
               const SectionLabel('Follow up now'),
               Panel(
                 child: d.overdue.isEmpty
