@@ -1276,11 +1276,16 @@ class _KeyDatesBody extends StatelessWidget {
               _card(context, picked.first, services, wide: true),
               for (var r = 1; r < picked.length; r += 2) ...[
                 const SizedBox(height: 8),
+                // BI26121211 (Sconl, 12 Dec 2026: "after the important dates, there seems to be some empty space"): a card
+                // left alone in the last row takes the full width instead of leaving a blank half beside it.
+                if (r + 1 >= picked.length)
+                  _card(context, picked[r], services, wide: true)
+                else
                 IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(child: _card(context, picked[r], services)),
                     const SizedBox(width: 8),
-                    Expanded(child: r + 1 < picked.length ? _card(context, picked[r + 1], services) : const SizedBox()),
+                    Expanded(child: _card(context, picked[r + 1], services)),
                   ]),
                 ),
               ],

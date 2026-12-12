@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/key_dates_strip.dart';
 import '../widgets/world_clock.dart';
 
 import '../../services/cycle_word.dart';
@@ -112,7 +113,8 @@ class ISignalDashboard extends StatelessWidget {
             return SpaceDashboard(
               key: const Key('isignal-dashboard'),
               // BI26120503: the world clock, three working markets side by side, near the top.
-              top: const WorldClockStrip(),
+              // BI26121211: the key dates get the same entry strip, right under it.
+              top: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [WorldClockStrip(), SizedBox(height: 8), KeyDatesStrip()]),
               hero: DashHero(
                 main: DashStat(
                   label: 'Today',
@@ -152,55 +154,31 @@ class ISignalDashboard extends StatelessWidget {
                   sub: '${n.freeDays30} free in the next 30',
                 ),
               ],
+              // BI26121211 (Sconl, 12 Dec 2026): all three tiles are weather, with icons and colour by value.
               tri: [
-                DashStat(
-                  label: n.block == null ? 'no block now' : '${SignalNumbers.blockName(n.block)} until ${SignalNumbers.clock(SignalNumbers.blockEnd(n.block))}',
-                  value: ((SignalNumbers.blockEnd(n.block) - (now.hour * 60 + now.minute)) % 1440).toDouble(),
-                  format: (v) => n.block == null ? '-' : dashMins(v),
-                  color: Color(kAxisToneHex[fmt.s(n.block?['axis'])] ?? 0xFF7C828D),
-                  onTap: onOpenTab == null ? null : () => onOpenTab!('Planner'),
-                ),
                 DashStat(
                   label: w.now == null ? 'weather not fetched' : '${weatherLook(w.now!.code).label}, ${w.place.name}',
                   value: w.now?.temp ?? 0,
                   format: (v) => w.now == null ? '-' : '${v.round()}°',
+                  icon: w.now == null ? Icons.cloud_off_rounded : weatherLook(w.now!.code).icon,
                   color: w.now == null ? C.text3 : weatherLook(w.now!.code).color,
                 ),
                 DashStat(
                   label: 'rain chance today',
                   value: (todayW?.rainChance ?? 0).toDouble(),
                   format: (v) => todayW == null ? '-' : '${v.round()}%',
-                  color: const Color(0xFF58A6FF),
+                  icon: Icons.water_drop_rounded,
+                  color: rainTone(todayW?.rainChance),
+                ),
+                DashStat(
+                  label: w.now == null ? 'wind' : 'wind, feels ${w.now!.feels.round()}°',
+                  value: w.now?.wind ?? 0,
+                  format: (v) => w.now == null ? '-' : '${v.round()} km/h',
+                  icon: Icons.air_rounded,
+                  color: windTone(w.now?.wind),
                 ),
               ],
               blocks: [
-                DashBlock(
-                  title: 'Next 30 days',
-                  caption: 'Events per day from today; the busiest is ${fmt.weekdayDate(busiest)}.',
-                  accent: const Color(0xFF58A6FF),
-                  child: _Forward(values: n.next30),
-                  onTap: onOpenTab == null ? null : () => onOpenTab!('Equicycle'),
-                  pair: [
-                    DashStat(
-                      label: 'Busiest day',
-                      value: n.next30.isEmpty ? 0 : n.next30[n.busiestOffset],
-                      format: (v) => '${v.round()} events',
-                      sub: fmt.weekdayDate(busiest),
-                      icon: Icons.local_fire_department_rounded,
-                      color: C.amber,
-                      detail: (_) => _events(byDay[fmt.isoDate(busiest)] ?? const []),
-                    ),
-                    DashStat(
-                      label: 'Next block',
-                      value: SignalNumbers.blockStart(n.nextBlock).toDouble(),
-                      format: (v) => SignalNumbers.clock(v.round()),
-                      sub: SignalNumbers.blockName(n.nextBlock),
-                      icon: Icons.view_timeline_rounded,
-                      color: Color(kAxisToneHex[fmt.s(n.nextBlock?['axis'])] ?? 0xFF7C828D),
-                      onTap: onOpenTab == null ? null : () => onOpenTab!('Planner'),
-                    ),
-                  ],
-                ),
                 DashBlock(
                   title: 'The week ahead',
                   caption: w.fetchedAt == null ? 'Forecast for ${w.place.name}, from the last copy kept.' : 'Forecast for ${w.place.name}.',
@@ -239,6 +217,34 @@ class ISignalDashboard extends StatelessWidget {
                     ),
                   ],
                 ),
+                DashBlock(title: 'Agenda', caption: 'The next two weeks.', accent: C.text3, child: agenda),
+                DashBlock(
+                  title: 'Next 30 days',
+                  caption: 'Events per day from today; the busiest is ${fmt.weekdayDate(busiest)}.',
+                  accent: const Color(0xFF58A6FF),
+                  child: _Forward(values: n.next30),
+                  onTap: onOpenTab == null ? null : () => onOpenTab!('Equicycle'),
+                  pair: [
+                    DashStat(
+                      label: 'Busiest day',
+                      value: n.next30.isEmpty ? 0 : n.next30[n.busiestOffset],
+                      format: (v) => '${v.round()} events',
+                      sub: fmt.weekdayDate(busiest),
+                      icon: Icons.local_fire_department_rounded,
+                      color: C.amber,
+                      detail: (_) => _events(byDay[fmt.isoDate(busiest)] ?? const []),
+                    ),
+                    DashStat(
+                      label: 'Next block',
+                      value: SignalNumbers.blockStart(n.nextBlock).toDouble(),
+                      format: (v) => SignalNumbers.clock(v.round()),
+                      sub: SignalNumbers.blockName(n.nextBlock),
+                      icon: Icons.view_timeline_rounded,
+                      color: Color(kAxisToneHex[fmt.s(n.nextBlock?['axis'])] ?? 0xFF7C828D),
+                      onTap: onOpenTab == null ? null : () => onOpenTab!('Planner'),
+                    ),
+                  ],
+                ),
                 DashBlock(
                   title: 'How you use iSignal',
                   caption: peak == null ? 'Visits and time, last 30 days.' : 'Last 30 days. Opened most around $peak:00.',
@@ -251,7 +257,6 @@ class ISignalDashboard extends StatelessWidget {
                         sub: '${a.last(30).count('act:calendar')} changes in 30 days'),
                   ],
                 ),
-                DashBlock(title: 'Agenda', caption: 'The next two weeks.', accent: C.text3, child: agenda),
               ],
             );
           },
@@ -259,6 +264,23 @@ class ISignalDashboard extends StatelessWidget {
       },
     );
   }
+}
+
+/// BI26121211: rain chance tone, from dry grey to deep blue.
+Color rainTone(int? pct) {
+  if (pct == null) return C.text3;
+  if (pct >= 70) return const Color(0xFF1F6FEB);
+  if (pct >= 40) return const Color(0xFF58A6FF);
+  if (pct >= 15) return const Color(0xFF9CC9FF);
+  return C.text2;
+}
+
+/// BI26121211: wind tone, calm green to strong amber and red.
+Color windTone(double? kmh) {
+  if (kmh == null) return C.text3;
+  if (kmh >= 40) return const Color(0xFFF85149);
+  if (kmh >= 20) return C.amber;
+  return C.greenBright;
 }
 
 /// Bars reading forward from today (today first, in amber).

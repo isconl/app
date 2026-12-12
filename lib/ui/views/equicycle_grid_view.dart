@@ -316,6 +316,8 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
       final starts = sprint != lastSprint && (sprint == 'A' || sprint == 'B');
       lastSprint = sprint;
       // 5 Dec 2026 (Sconl): each sprint named in small plain text at its top left, no tint, no colour.
+      // BI26121211 (Sconl, 12 Dec 2026): a little more room between sprint I and sprint II.
+      if (starts && rows.isNotEmpty) rows.add(SizedBox(key: Key('eq-sprint-gap-${week.first.date}'), height: small ? 4 : 10));
       if (starts && !small) {
         rows.add(Padding(
           key: Key('eq-sprint-label-${week.first.date}'),
