@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/ledger_data.dart';
 import '../../theme.dart';
+import 'entity_logo.dart';
 import '../../util/fmt.dart' as fmt;
 
 /// BI26121105 (Sconl, 11 Dec 2026: the ledger view should be "more aesthetic instead of just a list of inflows and
@@ -246,9 +247,12 @@ class TxDayHeader extends StatelessWidget {
 
 /// One movement: an icon disc, what and where from, and the signed amount.
 class TxTile extends StatelessWidget {
-  const TxTile({super.key, required this.tx, required this.onTap});
+  const TxTile({super.key, required this.tx, required this.onTap, this.accountName = ''});
   final Tx tx;
   final VoidCallback onTap;
+
+  /// The account it moved on (its institution's logo stands in when the payee has none).
+  final String accountName;
 
   @override
   Widget build(BuildContext context) {
@@ -263,11 +267,15 @@ class TxTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: (income ? C.moneyIn : C.moneyOut).withValues(alpha: 0.14)),
-            child: Icon(txIcon(t), size: 17, color: income ? C.moneyIn : C.moneyOut),
+          // BI26121242: the payee's or the account's own logo where it is known, the icon disc otherwise.
+          EntityLogo(
+            text: '${t.vendor} ${t.description} ${t.note} $accountName',
+            fallback: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: (income ? C.moneyIn : C.moneyOut).withValues(alpha: 0.14)),
+              child: Icon(txIcon(t), size: 17, color: income ? C.moneyIn : C.moneyOut),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

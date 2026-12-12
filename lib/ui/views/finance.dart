@@ -1,3 +1,4 @@
+import '../widgets/entity_logo.dart';
 import 'dart:async';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:convert';
@@ -174,6 +175,19 @@ class _FinanceViewState extends State<FinanceView> {
                                 horizontal: Sz.pad, vertical: 10),
                             child: Row(
                               children: [
+                                // BI26121242: the bank's or wallet's logo beside each account.
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: EntityLogo(
+                                    text: '${fmt.s(accounts[idx]['INSTITUTION'])} ${fmt.s(accounts[idx]['NAME'])}',
+                                    size: 32,
+                                    fallback: const SizedBox(
+                                      width: 32,
+                                      height: 32,
+                                      child: Icon(Icons.account_balance_wallet_rounded, size: 18, color: C.text3),
+                                    ),
+                                  ),
+                                ),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -1204,7 +1218,7 @@ class _TransactionsTabState extends State<_TransactionsTab> {
                 child: Column(children: [
                   for (var i = 0; i < day.items.length; i++) ...[
                     if (i > 0) const Divider(height: 1, indent: 62),
-                    TxTile(tx: day.items[i], onTap: () => showTransactionSheet(context, day.items[i], _accountName(day.items[i].accountId))),
+                    TxTile(tx: day.items[i], accountName: _accountName(day.items[i].accountId), onTap: () => showTransactionSheet(context, day.items[i], _accountName(day.items[i].accountId))),
                   ],
                 ]),
               ),

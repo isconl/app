@@ -449,7 +449,13 @@ class _QFloatActivityState extends State<QFloatActivity> {
           child: Column(children: [
             for (var i = 0; i < day.items.length; i++) ...[
               if (i > 0) const Divider(height: 1, indent: 62),
-              TxTile(tx: day.items[i], onTap: () => widget.onOpenTx(day.items[i])),
+              TxTile(
+                  tx: day.items[i],
+                  accountName: [
+                    for (final a in fmt.lm(widget.fin['accounts']))
+                      if (fmt.s(a['ID']) == day.items[i].accountId) '${fmt.s(a['INSTITUTION'])} ${fmt.s(a['NAME'])}'
+                  ].join(),
+                  onTap: () => widget.onOpenTx(day.items[i])),
             ],
           ]),
         ),
