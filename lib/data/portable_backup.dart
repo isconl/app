@@ -53,6 +53,8 @@ const kPortableKeys = <String>[
   'rhythm.habits.v1',
   'rhythm.checkins.v1',
   'rhythm.focus.v1',
+  // BI26121214: the hub Today timer's runs.
+  'timer.log.v1',
 ];
 
 /// Key prefixes kept the same way, for stores that write one key per item.

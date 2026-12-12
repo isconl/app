@@ -17,6 +17,8 @@ import '../../util/freshness.dart';
 import '../widgets/clock_card.dart';
 import '../widgets/revenue_actions_card.dart';
 import '../widgets/quick_nav_card.dart';
+import '../widgets/activity_timer_card.dart';
+import '../widgets/notices_panel.dart';
 import '../widgets/as_of_line.dart';
 import '../widgets/block_card.dart';
 import '../widgets/checkpoint_card.dart';
@@ -215,6 +217,8 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             if (part == 1) ...[
             // ---- BI26101408: the one-tap work-hours clock ----
             const ClockCard(),
+            // BI26121214: time anything, work tagged by engagement or practice, and where the hours went.
+            const ActivityTimerCard(),
             // ---- block card / today's tasks (BI26092625 + BI26092628) ----
             ListenableBuilder(
               listenable: services.store.day,
@@ -296,7 +300,13 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
       // BI26121210: Commander has the date and time at the top, so no rail view label.
       showViewLabel: false,
       top: _buildDate(now),
-      tabs: [for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(i))],
+      tabs: [
+        for (var i = 0; i < tabLabels.length; i++)
+          // BI26121214: Today holds the clock and the timer now, so its rail icon is a timer.
+          SpaceTab(tabLabels[i], _part(i), icon: tabLabels[i] == 'Today' ? Icons.av_timer_rounded : null),
+        // BI26121214: Notices, built out (it was a placeholder).
+        const SpaceTab('Notices', NoticesPanel()),
+      ],
     );
   }
 
