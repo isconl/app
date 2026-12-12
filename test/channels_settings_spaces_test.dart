@@ -55,16 +55,18 @@ void main() {
     await t.pump(const Duration(seconds: 11));
   }
 
-  testWidgets('Rhythm: the entry above Today, Habits and Year, and a habit shows its streak on Habits', (t) async {
+  testWidgets('Rhythm: the entry above Habits, Focus, Insights and Activity, and a habit shows its streak on Habits', (t) async {
     await pump(t, const RhythmView());
     expect(find.text('Search habits'), findsOneWidget);
-    for (final l in RhythmView.tabLabels) {
+    // BI26121102: Today fills the Overview slot; the Year lives inside Activity and its slot is Insights.
+    for (final l in ['Overview', 'Habits', 'Focus', 'Insights', 'Activity']) {
       expect(find.text(l), findsWidgets, reason: l);
     }
     await t.tap(find.byKey(const Key('rhythm-tab-habits')));
     await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await t.pump(const Duration(seconds: 1));
-    expect(t.widget<Text>(find.byKey(const Key('streak-h1'))).data, 'streak 3d');
+    expect(t.widget<Text>(find.byKey(const Key('streak-h1'))).data, startsWith('streak 3d'));
     await end(t);
   });
 

@@ -1,29 +1,35 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/dashboard/space_dashboard.dart';
 import '../../app_scope.dart';
+import '../../services/focus_session.dart';
+import '../../services/habit_center.dart';
+import '../../services/habit_plan.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../widgets/dashboard/space_dashboard.dart';
+import '../widgets/dashboard/space_overview.dart' show AnalyticsBuilder;
 import '../widgets/space_header.dart';
 import 'personal_dash_model.dart';
-import 'personal_dashboard.dart';
+import 'rhythm_focus.dart';
 
-/// Rhythm: today's habits and the year behind them.
+/// Rhythm: build, keep and see the habits (BI26121102, Sconl, 11 Dec 2026: "help me build, monitor and stay consistent
+/// with good habits", the analytics "deliberate", "the whole experience well architected").
 ///
-/// Four of the habits are derived rather than ticked - the server infers them
-/// from commits, lessons, journal entries and finished tasks. Those are shown
-/// as evidence, not as checkboxes, because a tick that the next sync overwrites
-/// is a lie about who is in control.
-class RhythmView extends StatelessWidget {
+/// Five destinations: Today (the dashboard, My day and what is due), Habits (configure: what, when, how it is judged,
+/// when it asks), Focus (the focus session), Insights (consistency, streaks, the weekday each habit slips) and
+/// Activity (the year, moved here from its own slot, and the day-by-day log).
+///
+/// A habit is kept when it is ticked, or when its evidence meets it (the watch's wake time, sleep and steps; reading
+/// time in iSpark; focus minutes). Four habits pulse derives from commits, lessons, journal and tasks are shown as
+/// evidence, not checkboxes, because a tick the next sync overwrites is a lie about who is in control.
+class RhythmView extends StatefulWidget {
   const RhythmView({super.key, this.onOpenSub});
 
   /// Switches the Personal tab to another sub-tab (Study 1, Holdings 2, Journal 3).
   final void Function(int sub)? onOpenSub;
 
-  static const _autoHabits = {'h-gh', 'h-learn', 'h-journal', 'h-tasks'};
-
-  static const tabLabels = ['Today', 'Habits', 'Year'];
+  static const tabLabels = ['Today', 'Habits', 'Focus', 'Insights', 'Activity'];
 
   /// BI26101816: the search finds a habit by title, focus word, minimum version or anchor and opens the Habits tab.
   static List<SpaceHit> hitsFor(BuildContext context) => [
@@ -48,128 +54,53 @@ class RhythmView extends StatelessWidget {
     return n;
   }
 
-  Widget _part(BuildContext context, int part) {
-    final services = AppScope.of(context);
-    return SnapshotView(
-      snapshot: services.store.rhythm,
-      builder: (context, data) {
-        final map = fmt.m(data);
-        final habits = fmt.lm(map['habits']);
-        final logs = fmt.m(map['logs']);
-        final days = fmt.lm(map['days']);
-        final today = fmt.isoDate(DateTime.now());
-        final todayLog = fmt.m(logs[today]);
+  @override
+  State<RhythmView> createState() => _RhythmViewState();
+}
 
-        final doneToday =
-            habits.where((h) => fmt.b(todayLog[fmt.s(h['id'])])).length;
+/// Everything the Rhythm screens read, worked out once per build.
+class _Model {
+  _Model(this.habits, this.logs, this.days, this.evidence, this.now) {
+    today = dayOf(now);
+    active = [for (final h in habits) if (!habitArchived(h)) h];
+    archived = [for (final h in habits) if (habitArchived(h)) h];
+    due = [for (final h in active) if (dueOn(h, today)) h];
+    stats = {for (final h in active) fmt.s(h['id']): habitStats(h, today, (d) => kept(h, d))};
+  }
+  final List<Map<String, dynamic>> habits;
+  final Map<String, dynamic> logs;
+  final List<Map<String, dynamic>> days;
+  final Map<String, DayEvidence> evidence;
+  final DateTime now;
+  late final DateTime today;
+  late final List<Map<String, dynamic>> active;
+  late final List<Map<String, dynamic>> archived;
+  late final List<Map<String, dynamic>> due;
+  late final Map<String, HabitStats> stats;
 
-        final now = DateTime.now();
-        final fin = fmt.m(services.store.finance.value);
-        Widget tile(Map<String, dynamic> h, {bool streak = false}) {
-          final id = fmt.s(h['id']);
-          final auto = _autoHabits.contains(id);
-          final done = fmt.b(todayLog[id]);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _HabitTile(
-                habit: h,
-                done: done,
-                auto: auto,
-                onEdit: () => _editHabit(context, services, habits, h),
-                onToggle: auto
-                    ? null
-                    : () async {
-                        final res = await services.mutations.toggleHabit(date: today, habitId: id, done: !done);
-                        if (!context.mounted) return;
-                        if (!res.ok) {
-                          toast(context, res.error!, error: true);
-                        } else if (res.queued) {
-                          toast(context, 'Queued - will sync');
-                        }
-                      },
-              ),
-              if (streak)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 2, 0, 0),
-                  child: Text('streak ${habitStreak(logs, id, now)}d', key: Key('streak-$id'), style: T.monoSmall.copyWith(color: C.cyan)),
-                ),
-            ]),
-          );
-        }
+  DayEvidence ev(DateTime d) => evidence[fmt.isoDate(d)] ?? const DayEvidence();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (part == 0) ...[
-              // BI26112930: Rhythm's dashboard. The square is today's habits done, the streak beneath; beside it the
-              // active days this year and the habits kept; the strip is the day's share; then the day itself.
-              SpaceDashboard(
-                key: const Key('rhythm-dashboard'),
-                hero: DashHero(
-                  main: DashStat(
-                    label: 'Habits today',
-                    value: doneToday.toDouble(),
-                    format: (v) => '${v.round()} / ${habits.length}',
-                    icon: Icons.check_circle_rounded,
-                    color: habits.isNotEmpty && doneToday == habits.length ? C.greenBright : C.amber,
-                    sub: habits.isEmpty ? 'add a habit to start' : '${habits.length - doneToday} to go',
-                  ),
-                  second: DashStat(label: 'day streak', value: _streak(days).toDouble(), format: (v) => '${v.round()} d',
-                      icon: Icons.local_fire_department_rounded, color: C.amber),
-                ),
-                side: [
-                  DashStat(label: 'Active days this year', value: _activeDays(days).toDouble(), icon: Icons.calendar_month_rounded, color: C.violet),
-                  DashStat(label: 'Habits kept', value: habits.length.toDouble(), icon: Icons.repeat_rounded, color: C.cyan,
-                      onTap: onOpenSub == null ? null : () => onOpenSub!(1)),
-                ],
-                tri: [
-                  DashStat(label: 'of today done', value: habits.isEmpty ? 0 : doneToday * 100 / habits.length, format: (v) => '${v.round()}%', color: C.greenBright),
-                  DashStat(label: 'streak, days', value: _streak(days).toDouble(), color: C.amber),
-                  DashStat(label: 'active this year', value: _activeDays(days).toDouble(), color: C.violet),
-                ],
-                blocks: [
-                  DashBlock(
-                    title: 'Your day',
-                    caption: 'The time blocks, the habits that matter most, and the money line.',
-                    child: PersonalDashboard(
-                      blocks: blocksProgress(fmt.lm(fmt.m(services.store.dayBlock.value)['blocks']), now),
-                      habits: topHabits(habits, logs, DateTime(now.year, now.month, now.day)),
-                      netWorth: fmt.m(fin['netWorth'])['net'],
-                      currency: fmt.s(fin['currency']).isEmpty ? 'KES' : fmt.s(fin['currency']),
-                      onOpenSub: onOpenSub,
-                    ),
-                  ),
-                ],
-              ),
-              const SectionLabel('Today'),
-              ...habits.map((h) => tile(h)),
-            ],
-            if (part == 1) ...[
-              SectionLabel('Habits · ${habits.length}',
-                  trailing: TextButton.icon(
-                    key: const Key('habit-add'),
-                    onPressed: () => _editHabit(context, services, habits, null),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Habit'),
-                  )),
-              if (habits.isEmpty) const EmptyState('No habits yet', 'Add one to start a streak.', icon: Icons.repeat_rounded),
-              ...habits.map((h) => tile(h, streak: true)),
-            ],
-            if (part == 2) ...[
-              const SectionLabel('The year'),
-              Panel(child: _Heatmap(days: days)),
-              const SizedBox(height: 10),
-              Text(
-                'Derived habits (commits, lessons, journal, tasks) are read from '
-                'what you actually did. Only the rest are yours to tick.',
-                style: T.tiny,
-              ),
-            ],
-          ],
-        );
-      },
-    );
+  bool kept(Map<String, dynamic> h, DateTime d) => loggedOn(logs, fmt.s(h['id']), d) || judged(h, ev(d)) == true;
+
+  int get doneToday => due.where((h) => kept(h, today)).length;
+  int get consistency => consistencyScore(stats.values.toList());
+
+  HabitStats? get bestRunning {
+    HabitStats? best;
+    for (final s in stats.values) {
+      if (best == null || s.streak > best.streak) best = s;
+    }
+    return best;
+  }
+}
+
+class _RhythmViewState extends State<RhythmView> {
+  final _tabs = SpaceTabController();
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   @override
@@ -177,99 +108,579 @@ class RhythmView extends StatelessWidget {
     return SpaceView(
       space: 'rhythm',
       searchHint: 'Search habits',
-      hits: hitsFor,
-      tabs: [for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i))],
+      hits: RhythmView.hitsFor,
+      controller: _tabs,
+      tabs: [
+        SpaceTab('Today', _body((m) => _today(context, m))),
+        SpaceTab('Habits', _body((m) => _habitsTab(context, m))),
+        SpaceTab('Focus', _body((m) => FocusPanel(habits: m.habits))),
+        SpaceTab('Insights', _body((m) => _insights(context, m)), icon: Icons.insights_rounded),
+        SpaceTab('Activity', _body((m) => _activity(context, m)), icon: Icons.history_rounded),
+      ],
     );
   }
 
-  /// BI26092515: add or edit a habit, with its focus word, minimum version and
-  /// anchor. The whole list is sent back (the server replaces it), including
-  /// the four derived habits when the store was still on its seeds.
-  Future<void> _editHabit(BuildContext context, dynamic services,
-      List<Map<String, dynamic>> habits, Map<String, dynamic>? existing) {
-    final title = TextEditingController(text: fmt.s(existing?['title']));
-    final word = TextEditingController(text: fmt.s(existing?['focusWord']));
-    final minimum =
-        TextEditingController(text: fmt.s(existing?['minimumVersion']));
-    final anchor = TextEditingController(text: fmt.s(existing?['anchor']));
-    return showFormSheet(
-      context,
-      title: existing == null ? 'New habit' : 'Edit habit',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Field(label: 'Habit', controller: title, autofocus: existing == null),
-          Field(
-              label: 'Focus word',
-              controller: word,
-              hint: 'optional, e.g. Recovery: links it to a cycle focus'),
-          Field(
-              label: 'Minimum version',
-              controller: minimum,
-              hint: 'optional, e.g. 10-min walk after lunch'),
-          Field(
-              label: 'Anchor',
-              controller: anchor,
-              hint: 'optional: the when/where it is stacked on'),
-          const SizedBox(height: 4),
-          FilledButton(
-            onPressed: () async {
-              if (title.text.trim().isEmpty) return;
-              Navigator.pop(ctx);
-              final focus = word.text.trim();
-              final updated = <String, dynamic>{
-                ...?existing,
-                if (existing == null)
-                  'id': 'h-${DateTime.now().millisecondsSinceEpoch}',
-                'title': title.text.trim(),
-                'focusWord': focus,
-                'minimumVersion': minimum.text.trim(),
-                'anchor': anchor.text.trim(),
-                // A habit starts when it is first linked to a word; editing
-                // keeps its original start.
-                if (focus.isNotEmpty && fmt.s(existing?['startedAt']).isEmpty)
-                  'startedAt': fmt.isoDate(DateTime.now()),
-              };
-              // Blank optional fields are sent as empty text, which the
-              // server treats as "not set".
-              final next = existing == null
-                  ? [...habits, updated]
-                  : [
-                      for (final h in habits)
-                        fmt.s(h['id']) == fmt.s(existing['id']) ? updated : h,
-                    ];
-              final res = await services.mutations.saveHabits(next);
-              if (!context.mounted) return;
-              if (!res.ok) {
-                toast(context, res.error!, error: true);
-              } else if (res.queued) {
-                toast(context, 'Queued - will sync');
-              }
-            },
-            child: Text(existing == null ? 'Add' : 'Save'),
-          ),
-        ],
+  Widget _body(Widget Function(_Model m) build) {
+    final services = AppScope.of(context);
+    return SnapshotView(
+      snapshot: services.store.rhythm,
+      builder: (context, data) => AnalyticsBuilder(
+        days: 120,
+        builder: (context, w) {
+          final map = fmt.m(data);
+          final evidence = {...HabitCenter.instance.evidence, ...evidenceByDay(w)};
+          return build(_Model(fmt.lm(map['habits']), fmt.m(map['logs']), fmt.lm(map['days']), evidence, DateTime.now()));
+        },
       ),
     );
   }
 
-  /// Consecutive active days ending today (or yesterday, so an unfinished
-  /// morning does not read as a broken streak).
-  int _streak(List<Map<String, dynamic>> days) {
-    var streak = 0;
-    for (var idx = days.length - 1; idx >= 0; idx--) {
-      final count = fmt.i(days[idx]['count']);
-      if (count > 0) {
-        streak++;
-      } else if (idx != days.length - 1) {
-        break;
-      }
-    }
-    return streak;
+  // ---------- Today ----------
+
+  Widget _today(BuildContext context, _Model m) {
+    final services = AppScope.of(context);
+    final ev = m.ev(m.today);
+    final last = m.ev(m.today);
+    final best = m.bestRunning;
+    final next = nextNudge(m.habits, m.logs, m.now, evidence: m.evidence);
+    final left = [for (final h in m.due) if (!m.kept(h, m.today)) h];
+    final focus = FocusStore.instance.run;
+    final blocks = blocksProgress(fmt.lm(fmt.m(services.store.dayBlock.value)['blocks']), m.now);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // BI26112930: Rhythm's dashboard. The square is today's due habits kept, with the consistency score beneath.
+      SpaceDashboard(
+        key: const Key('rhythm-dashboard'),
+        hero: DashHero(
+          main: DashStat(
+            label: 'Kept today',
+            value: m.doneToday.toDouble(),
+            format: (v) => '${v.round()} / ${m.due.length}',
+            icon: Icons.check_circle_rounded,
+            color: m.due.isNotEmpty && m.doneToday == m.due.length ? C.greenBright : C.amber,
+            sub: m.due.isEmpty ? 'nothing due today' : (left.isEmpty ? 'all kept' : '${left.length} to go'),
+          ),
+          second: DashStat(label: 'consistency, 30 days', value: m.consistency.toDouble(), format: (v) => '${v.round()}%',
+              icon: Icons.insights_rounded, color: C.cyan, onTap: () => _tabs.select(3)),
+        ),
+        side: [
+          DashStat(
+            label: best == null || best.streak == 0 ? 'Longest streak now' : best.title,
+            value: (best?.streak ?? 0).toDouble(),
+            format: (v) => '${v.round()} d',
+            icon: Icons.local_fire_department_rounded,
+            color: C.amber,
+            onTap: () => _tabs.select(3),
+          ),
+          DashStat(
+            label: 'Slept last night',
+            value: (last.sleepMin ?? 0).toDouble(),
+            format: (v) => last.sleepMin == null ? '-' : '${v ~/ 60}h ${(v % 60).round().toString().padLeft(2, '0')}',
+            icon: Icons.bedtime_rounded,
+            color: (last.sleepMin ?? 0) >= 420 ? C.greenBright : C.violet,
+          ),
+        ],
+        tri: [
+          DashStat(label: 'read today, min', value: (ev.studySecs ~/ 60).toDouble(), color: C.greenBright),
+          DashStat(label: 'focused, min', value: (ev.focusSecs ~/ 60).toDouble(), color: C.cyan, onTap: () => _tabs.select(2)),
+          DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
+        ],
+        blocks: [
+          DashBlock(
+            title: 'My day',
+            caption: 'Where the day stands and the one thing to do next.',
+            child: _MyDay(
+              blockName: blocks.currentName,
+              blocksDone: blocks.done,
+              blocksTotal: blocks.total,
+              next: next,
+              left: left,
+              ev: ev,
+              focusRunning: focus != null,
+              onFocus: () => _tabs.select(2),
+              onHabits: () => _tabs.select(1),
+            ),
+          ),
+        ],
+      ),
+      SectionLabel(m.due.isEmpty ? 'Today' : 'Due today · ${m.doneToday} of ${m.due.length}'),
+      if (m.active.isEmpty)
+        _SuggestPanel(habits: m.habits)
+      else if (m.due.isEmpty)
+        const EmptyState('Nothing due today', 'Habits set to other weekdays rest today.', icon: Icons.self_improvement_rounded),
+      ...m.due.map((h) => _tile(context, m, h)),
+    ]);
   }
 
-  int _activeDays(List<Map<String, dynamic>> days) =>
-      days.where((d) => fmt.i(d['count']) > 0).length;
+  Widget _tile(BuildContext context, _Model m, Map<String, dynamic> h, {bool detail = false}) {
+    final services = AppScope.of(context);
+    final id = fmt.s(h['id']);
+    final serverAuto = serverDerivedHabits.contains(id);
+    final logged = loggedOn(m.logs, id, m.today);
+    final done = m.kept(h, m.today);
+    final st = m.stats[id];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: _HabitTile(
+        habit: h,
+        done: done,
+        auto: serverAuto,
+        progress: progressLine(h, m.ev(m.today)),
+        streak: detail ? st?.streak : null,
+        rate30: detail ? st?.rate30 : null,
+        streakKey: Key('streak-$id'),
+        onEdit: () => _editHabit(context, m.habits, h),
+        onToggle: serverAuto
+            ? null
+            : () async {
+                final res = await services.mutations.toggleHabit(date: fmt.isoDate(m.today), habitId: id, done: !logged);
+                if (!context.mounted) return;
+                if (!res.ok) {
+                  toast(context, res.error!, error: true);
+                } else if (res.queued) {
+                  toast(context, 'Queued - will sync');
+                }
+              },
+      ),
+    );
+  }
+
+  // ---------- Habits ----------
+
+  Widget _habitsTab(BuildContext context, _Model m) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionLabel('Habits · ${m.active.length}',
+          trailing: TextButton.icon(
+            key: const Key('habit-add'),
+            onPressed: () => _editHabit(context, m.habits, null),
+            icon: const Icon(Icons.add_rounded, size: 16),
+            label: const Text('Habit'),
+          )),
+      if (m.active.isEmpty) const EmptyState('No habits yet', 'Add one, or take the suggestions below.', icon: Icons.repeat_rounded),
+      ...m.active.map((h) => _tile(context, m, h, detail: true)),
+      if (missingSuggestions(m.habits).isNotEmpty) ...[const SizedBox(height: 8), _SuggestPanel(habits: m.habits)],
+      if (m.archived.isNotEmpty)
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 2),
+            title: Text('Archived · ${m.archived.length}', style: T.label.copyWith(color: C.text2)),
+            children: [
+              for (final h in m.archived)
+                ListTile(
+                  dense: true,
+                  title: Text(fmt.s(h['title']), style: T.body2.copyWith(color: C.text2)),
+                  trailing: TextButton(onPressed: () => _save(context, m.habits, {...h, 'archived': false}), child: const Text('Restore')),
+                ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 8),
+      Text('Tap a habit to tick it, hold it to change it: what it is, the days it is due, how it is judged and when it asks.',
+          style: T.tiny),
+    ]);
+  }
+
+  Future<void> _save(BuildContext context, List<Map<String, dynamic>> habits, Map<String, dynamic> updated) async {
+    final services = AppScope.of(context);
+    final id = fmt.s(updated['id']);
+    final exists = habits.any((h) => fmt.s(h['id']) == id);
+    final next = exists ? [for (final h in habits) fmt.s(h['id']) == id ? updated : h] : [...habits, updated];
+    final res = await services.mutations.saveHabits(next);
+    if (!context.mounted) return;
+    if (!res.ok) {
+      toast(context, res.error!, error: true);
+    } else if (res.queued) {
+      toast(context, 'Queued - will sync');
+    }
+  }
+
+  /// BI26092515, BI26121102: add or edit a habit. The whole list is sent back (pulse replaces it and keeps every field).
+  Future<void> _editHabit(BuildContext context, List<Map<String, dynamic>> habits, Map<String, dynamic>? existing) {
+    final title = TextEditingController(text: fmt.s(existing?['title']));
+    final why = TextEditingController(text: fmt.s(existing?['why']));
+    final word = TextEditingController(text: fmt.s(existing?['focusWord']));
+    final minimum = TextEditingController(text: fmt.s(existing?['minimumVersion']));
+    final anchor = TextEditingController(text: fmt.s(existing?['anchor']));
+    final target = TextEditingController(text: existing == null || habitTarget(existing) == 0 ? '' : '${habitTarget(existing)}');
+    final remind = TextEditingController(text: existing == null ? '' : habitReminders(existing).join(', '));
+    var source = existing == null ? HabitSource.manual : habitSource(existing);
+    final days = <int>{...?(existing == null ? null : habitDays(existing))};
+    final serverAuto = existing != null && serverDerivedHabits.contains(fmt.s(existing['id']));
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    String unit(HabitSource s) => switch (s) {
+          HabitSource.wake => 'latest time to be up, as minutes after midnight (300 is 05:00)',
+          HabitSource.sleep => 'minutes asleep (420 is 7 hours)',
+          HabitSource.study => 'minutes read',
+          HabitSource.steps => 'steps',
+          HabitSource.focus => 'minutes focused',
+          HabitSource.manual => '',
+        };
+    return showFormSheet(
+      context,
+      title: existing == null ? 'New habit' : 'Edit habit',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field(label: 'Habit', controller: title, autofocus: existing == null),
+          Field(label: 'Why', controller: why, hint: 'one line, said in the reminder'),
+          if (!serverAuto) ...[
+            Segmented(
+              label: 'How it is judged',
+              options: [for (final s in HabitSource.values) s.label],
+              value: source.label,
+              onChanged: (v) => setSheet(() => source = HabitSource.values.firstWhere((s) => s.label == v)),
+            ),
+            if (source != HabitSource.manual) Field(label: 'Target', controller: target, hint: unit(source), keyboardType: TextInputType.number),
+          ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('DUE ON (NONE PICKED: EVERY DAY)', style: T.label.copyWith(letterSpacing: 0.6)),
+          ),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var d = 1; d <= 7; d++)
+              Pill(dayNames[d - 1], selected: days.contains(d), onTap: () => setSheet(() => days.contains(d) ? days.remove(d) : days.add(d))),
+          ]),
+          const SizedBox(height: 12),
+          Field(label: 'Ask me at', controller: remind, hint: 'times, e.g. 05:10, 21:30; empty for no reminder'),
+          Field(label: 'Smallest version', controller: minimum, hint: 'optional, e.g. one section'),
+          Field(label: 'Anchor', controller: anchor, hint: 'optional: what it is stacked on'),
+          Field(label: 'Focus word', controller: word, hint: 'optional, e.g. Recovery: links it to a cycle focus'),
+          const SizedBox(height: 4),
+          FilledButton(
+            key: const Key('habit-save'),
+            onPressed: () async {
+              if (title.text.trim().isEmpty) return;
+              final times = remind.text.split(RegExp(r'[,\s]+')).map((t) => t.trim()).where((t) => parseHm(t) != null).map((t) => hm(parseHm(t)!)).toList();
+              Navigator.pop(ctx);
+              final focus = word.text.trim();
+              final updated = <String, dynamic>{
+                ...?existing,
+                if (existing == null) 'id': 'h-${DateTime.now().millisecondsSinceEpoch}',
+                'title': title.text.trim(),
+                'why': why.text.trim(),
+                'focusWord': focus,
+                'minimumVersion': minimum.text.trim(),
+                'anchor': anchor.text.trim(),
+                if (!serverAuto) 'source': source.name,
+                if (!serverAuto) 'target': int.tryParse(target.text.trim()) ?? 0,
+                'days': (days.toList()..sort()),
+                'remind': times,
+                // A habit starts when it is first linked to a word; editing keeps its original start.
+                if (focus.isNotEmpty && fmt.s(existing?['startedAt']).isEmpty) 'startedAt': fmt.isoDate(DateTime.now()),
+              };
+              await _save(context, habits, updated);
+            },
+            child: Text(existing == null ? 'Add' : 'Save'),
+          ),
+          if (existing != null && !serverAuto)
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _save(context, habits, {...existing, 'archived': true});
+              },
+              child: const Text('Archive (keeps its history)'),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  // ---------- Insights ----------
+
+  Widget _insights(BuildContext context, _Model m) {
+    final stats = [for (final h in m.active) m.stats[fmt.s(h['id'])]!];
+    if (stats.isEmpty) {
+      return const EmptyState('No habits to read yet', 'Add habits on the Habits tab; the record builds from the first day.', icon: Icons.insights_rounded);
+    }
+    final ranked = [...stats]..sort((a, b) => (a.rate30 ?? 2).compareTo(b.rate30 ?? 2));
+    final weakest = ranked.firstWhere((s) => s.rate30 != null, orElse: () => ranked.first);
+    final strongest = ranked.lastWhere((s) => s.rate30 != null, orElse: () => ranked.last);
+    final weekAll = <double>[
+      for (var w = 0; w < 12; w++) stats.fold<double>(0, (a, s) => a + s.weeks[w]) / stats.length * 100,
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SpaceDashboard(
+        key: const Key('rhythm-insights'),
+        hero: DashHero(
+          main: DashStat(label: 'Consistency, 30 days', value: m.consistency.toDouble(), format: (v) => '${v.round()}%', icon: Icons.insights_rounded,
+              color: m.consistency >= 80 ? C.greenBright : (m.consistency >= 50 ? C.amber : C.red),
+              sub: 'due days kept, all habits'),
+          second: DashStat(label: 'habits active', value: stats.length.toDouble(), icon: Icons.repeat_rounded, color: C.cyan),
+        ),
+        side: [
+          DashStat(label: 'Holding best: ${strongest.title}', value: (strongest.rate30 ?? 0) * 100, format: (v) => '${v.round()}%',
+              icon: Icons.trending_up_rounded, color: C.greenBright),
+          DashStat(label: 'Slipping: ${weakest.title}', value: (weakest.rate30 ?? 0) * 100, format: (v) => '${v.round()}%',
+              icon: Icons.trending_down_rounded, color: C.amber),
+        ],
+        tri: [
+          DashStat(label: 'this week', value: weekAll.last, format: (v) => '${v.round()}%'),
+          DashStat(label: 'last week', value: weekAll[10], format: (v) => '${v.round()}%', color: C.cyan),
+          DashStat(label: 'best streak, any', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
+        ],
+        blocks: [
+          DashBlock(title: 'Last 12 weeks', caption: 'Share of due days kept each week, all habits.', child: DashBars(values: weekAll, format: (v) => '${v.round()}%')),
+        ],
+      ),
+      const SectionLabel('Each habit'),
+      for (final s in stats) _HabitInsight(stats: s),
+    ]);
+  }
+
+  // ---------- Activity ----------
+
+  Widget _activity(BuildContext context, _Model m) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionLabel('The year'),
+      Panel(child: _Heatmap(days: m.days)),
+      const SizedBox(height: 6),
+      Text('Every square is a day: commits, lessons, journal, tasks and ticked habits together.', style: T.tiny),
+      const SectionLabel('Day by day'),
+      for (var i = 0; i < 21; i++)
+        Builder(builder: (_) {
+          final d = m.today.subtract(Duration(days: i));
+          final due = [for (final h in m.active) if (dueOn(h, d)) h];
+          final kept = [for (final h in due) if (m.kept(h, d)) h];
+          final e = m.ev(d);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 70,
+                  child: Text(i == 0 ? 'Today' : (i == 1 ? 'Yesterday' : fmt.shortDate(fmt.isoDate(d))), style: T.mono.copyWith(color: C.text2)),
+                ),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(due.isEmpty ? 'nothing due' : '${kept.length} of ${due.length} kept', style: T.w500(T.body2.copyWith(color: C.text))),
+                    if (kept.isNotEmpty) Text(kept.map((h) => fmt.s(h['title'])).join(' · '), style: T.tiny),
+                    Text(
+                      [
+                        if (e.wakeMin != null) 'up ${hm(e.wakeMin!)}',
+                        if (e.sleepMin != null) 'slept ${e.sleepMin! ~/ 60}h ${(e.sleepMin! % 60).toString().padLeft(2, '0')}',
+                        if (e.studySecs >= 60) 'read ${e.studySecs ~/ 60} min',
+                        if (e.focusSecs >= 60) 'focused ${e.focusSecs ~/ 60} min',
+                        if (e.steps != null) '${e.steps} steps',
+                      ].join(' · '),
+                      style: T.tiny.copyWith(color: C.text3),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        }),
+    ]);
+  }
+}
+
+/// BI26121102: "My day", rethought (Sconl: the old tile was not "functional, or relevant, or even practically
+/// helpful"). Four lines a glance can use: where the day is, the next thing it will ask, the body (wake, sleep, steps)
+/// and the mind (reading, focus), and what is left, with a button to the thing to do.
+class _MyDay extends StatelessWidget {
+  const _MyDay({
+    required this.blockName,
+    required this.blocksDone,
+    required this.blocksTotal,
+    required this.next,
+    required this.left,
+    required this.ev,
+    required this.focusRunning,
+    required this.onFocus,
+    required this.onHabits,
+  });
+  final String blockName;
+  final int blocksDone;
+  final int blocksTotal;
+  final HabitNudge? next;
+  final List<Map<String, dynamic>> left;
+  final DayEvidence ev;
+  final bool focusRunning;
+  final VoidCallback onFocus;
+  final VoidCallback onHabits;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(IconData icon, Color color, String head, String body, {VoidCallback? onTap, Key? key}) => InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(head, style: T.w500(T.body2.copyWith(color: C.text))),
+                  if (body.isNotEmpty) Text(body, style: T.small.copyWith(color: C.text2)),
+                ]),
+              ),
+              if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 18, color: C.text3),
+            ]),
+          ),
+        );
+    final body = [
+      ev.wakeMin == null ? 'wake time not in yet' : 'up at ${hm(ev.wakeMin!)}',
+      if (ev.sleepMin != null) 'slept ${ev.sleepMin! ~/ 60}h ${(ev.sleepMin! % 60).toString().padLeft(2, '0')}',
+      if (ev.steps != null) '${ev.steps} steps',
+    ].join(' · ');
+    return Column(key: const Key('rhythm-my-day'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      line(Icons.schedule_rounded, C.cyan, blockName.isEmpty ? 'Between blocks' : 'Now: $blockName', '$blocksDone of $blocksTotal blocks behind you'),
+      line(
+        Icons.notifications_active_rounded,
+        C.amber,
+        next == null ? 'No more reminders today' : 'Next: ${next!.title.replaceFirst('Did you: ', '').replaceFirst('?', '')} at ${hm(next!.at.hour * 60 + next!.at.minute)}',
+        next == null ? 'The rest of the day is yours.' : next!.body,
+      ),
+      line(Icons.favorite_rounded, C.violet, 'Body', body),
+      line(Icons.menu_book_rounded, C.greenBright, 'Mind', 'read ${ev.studySecs ~/ 60} min · focused ${ev.focusSecs ~/ 60} min',
+          onTap: onFocus, key: const Key('my-day-focus')),
+      line(
+        left.isEmpty ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+        left.isEmpty ? C.greenBright : C.text2,
+        left.isEmpty ? 'Every habit due today is kept' : '${left.length} left: ${left.take(3).map((h) => fmt.s(h['title'])).join(', ')}',
+        '',
+        onTap: onHabits,
+      ),
+      const SizedBox(height: 6),
+      FilledButton.tonalIcon(
+        onPressed: onFocus,
+        icon: Icon(focusRunning ? Icons.timer_rounded : Icons.play_arrow_rounded),
+        label: Text(focusRunning ? 'Back to the focus session' : 'Start a focus session'),
+      ),
+    ]);
+  }
+}
+
+/// One habit's record on Insights: kept rates, streaks, the 12-week trend and the weekday it slips.
+class _HabitInsight extends StatelessWidget {
+  const _HabitInsight({required this.stats});
+  final HabitStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    String pct(double? v) => v == null ? '-' : '${(v * 100).round()}%';
+    const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final weak = stats.weakDay;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        key: Key('insight-${stats.id}'),
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(stats.title, style: T.w600(T.body2.copyWith(color: C.text)))),
+            Text('${stats.streak} d now · best ${stats.best} d', style: T.monoSmall.copyWith(color: C.amber)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _Rate(label: '7 days', value: stats.rate7, text: pct(stats.rate7))),
+            const SizedBox(width: 12),
+            Expanded(child: _Rate(label: '30 days', value: stats.rate30, text: pct(stats.rate30))),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 28,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final w in stats.weeks)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                    child: Container(
+                      height: 3 + 25 * w,
+                      decoration: BoxDecoration(color: C.greenBright.withValues(alpha: 0.35 + 0.65 * w), borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Column(children: [
+                  Text(dayLetters[i], style: T.tiny),
+                  Text(stats.byWeekday[i] == null ? '·' : '${(stats.byWeekday[i]! * 100).round()}', style: T.monoSmall.copyWith(
+                      color: stats.byWeekday[i] == null ? C.text3 : (stats.byWeekday[i]! >= 0.8 ? C.greenBright : (stats.byWeekday[i]! >= 0.5 ? C.amber : C.red)))),
+                ]),
+              ),
+          ]),
+          if (weak != null) ...[
+            const SizedBox(height: 8),
+            Text('It slips most on $weak. Set a reminder for that day, or shrink it to its smallest version then.', style: T.small.copyWith(color: C.text2)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _Rate extends StatelessWidget {
+  const _Rate({required this.label, required this.value, required this.text});
+  final String label;
+  final double? value;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Text(label, style: T.tiny), const Spacer(), Text(text, style: T.monoSmall.copyWith(color: C.text))]),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(value: value ?? 0, minHeight: 6, color: C.greenBright, backgroundColor: C.surface),
+        ),
+      ]);
+}
+
+/// The suggested habits not yet added, with one tap to add each or all.
+class _SuggestPanel extends StatelessWidget {
+  const _SuggestPanel({required this.habits});
+  final List<Map<String, dynamic>> habits;
+
+  Future<void> _add(BuildContext context, List<Map<String, dynamic>> picks) async {
+    final res = await AppScope.of(context).mutations.saveHabits([...habits, ...picks]);
+    if (!context.mounted) return;
+    if (!res.ok) {
+      toast(context, res.error!, error: true);
+    } else {
+      toast(context, res.queued ? 'Queued - will sync' : 'Added ${fmt.plural(picks.length, 'habit')}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = missingSuggestions(habits);
+    if (missing.isEmpty) return const SizedBox();
+    return Panel(
+      key: const Key('habit-suggestions'),
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('Suggested for you', style: T.w600(T.body2.copyWith(color: C.text)))),
+          TextButton(key: const Key('habit-suggest-all'), onPressed: () => _add(context, missing), child: const Text('Add all')),
+        ]),
+        Text('Each comes with its reminder times and is judged from the watch, iSpark or focus sessions where it can be.',
+            style: T.tiny),
+        const SizedBox(height: 6),
+        for (final s in missing)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(fmt.s(s['title']), style: T.body2.copyWith(color: C.text)),
+            subtitle: Text(
+              [
+                habitSource(s).label,
+                if (habitDays(s).isNotEmpty) habitDays(s).map((d) => const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d - 1]).join(' '),
+                if (habitReminders(s).isNotEmpty) 'asks ${habitReminders(s).join(', ')}',
+              ].join(' · '),
+              style: T.tiny,
+            ),
+            trailing: IconButton(icon: const Icon(Icons.add_circle_outline_rounded, color: C.greenBright), onPressed: () => _add(context, [s])),
+          ),
+      ]),
+    );
+  }
 }
 
 class _HabitTile extends StatelessWidget {
@@ -279,6 +690,10 @@ class _HabitTile extends StatelessWidget {
     required this.auto,
     required this.onToggle,
     required this.onEdit,
+    this.progress,
+    this.streak,
+    this.rate30,
+    this.streakKey,
   });
 
   final Map<String, dynamic> habit;
@@ -286,6 +701,12 @@ class _HabitTile extends StatelessWidget {
   final bool auto;
   final VoidCallback? onToggle;
   final VoidCallback onEdit;
+
+  /// BI26121102: how far the evidence has it today ("18 of 30 min read"), for a habit judged by evidence.
+  final String? progress;
+  final int? streak;
+  final double? rate30;
+  final Key? streakKey;
 
   /// BI26092515: colour of a stage tag. The stage itself is derived by the
   /// server from the cycle mix; this only paints it.
@@ -332,6 +753,23 @@ class _HabitTile extends StatelessWidget {
                         color: done ? C.text : C.text2))),
                 if (auto)
                   Text('tracked automatically', style: T.tiny),
+                if (progress != null) Text(progress!, style: T.tiny.copyWith(color: done ? C.greenBright : C.text2)),
+                if (habitReminders(habit).isNotEmpty || habitDays(habit).isNotEmpty)
+                  Text(
+                      [
+                        if (habitDays(habit).isNotEmpty) habitDays(habit).map((d) => const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d - 1]).join(' '),
+                        if (habitReminders(habit).isNotEmpty) 'asks ${habitReminders(habit).join(', ')}',
+                      ].join(' · '),
+                      style: T.tiny.copyWith(color: C.text3)),
+                if (streak != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      ['streak ${streak}d', if (rate30 != null) '${(rate30! * 100).round()}% of 30 days'].join(' · '),
+                      key: streakKey,
+                      style: T.monoSmall.copyWith(color: C.cyan),
+                    ),
+                  ),
                 if (word.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),

@@ -24,7 +24,8 @@ const Map<String, List<String>> spaceDestinations = {
   'practice': ['Overview', 'Practices', 'Enquiries', 'Documents', 'Activity'],
   'corporate': ['Overview', 'Entities', 'Work', 'People', 'Activity'],
   'projects-product': ['Overview', 'Building', 'Shipped', 'Platforms', 'Activity'],
-  'rhythm': ['Overview', 'Habits', 'Focus', 'Year', 'Activity'],
+  // BI26121102 (Sconl, 11 Dec 2026): the Year moves into Activity, and its slot goes to Insights, the habit analytics.
+  'rhythm': ['Overview', 'Habits', 'Focus', 'Insights', 'Activity'],
   'study': ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity'],
   'ledger': ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity'],
   'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Activity'],
@@ -76,6 +77,7 @@ const Map<String, String> _plannedFor = {
   'Practices': 'Your practices and their state.',
   'Platforms': 'The platforms behind the products.',
   'Focus': 'Your focus sessions and what they produced.',
+  'Insights': 'How consistently each habit is kept, and where it slips.',
   'Assets': 'What you own and what it is worth.',
   'Shared': 'Share links and the household routes.',
   'Hosts': 'The machines the fleet runs on.',
