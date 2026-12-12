@@ -34,6 +34,8 @@ const Map<String, List<String>> spaceDestinations = {
   'hold': ['Overview', 'Gallery', 'Browse', 'Device', 'Activity'],
   'accounts': ['Overview', 'Addresses', 'Sign-ups', 'AI seats', 'Activity'],
   'opsec': ['Overview', 'Services', 'Hosts', 'Security', 'Activity'],
+  // BI26121108: iSocial becomes a full space.
+  'isocial': ['Overview', 'People', 'From chats', 'Publishing', 'Activity'],
 };
 
 /// The name each space shows on its dashboard (the sub-tab label the shell gives it).
@@ -57,6 +59,7 @@ const Map<String, String> spaceTitles = {
   'hold': 'xHold',
   'accounts': 'Accounts',
   'opsec': 'OpSec',
+  'isocial': 'iSocial',
 };
 
 /// Destinations renamed into a slot by the adopted list ("was X"): space -> old label -> slot.

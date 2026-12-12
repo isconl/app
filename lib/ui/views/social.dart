@@ -16,11 +16,14 @@ import 'circle.dart';
 /// word, who he talked to lately, how his circles and channels stand, the chat imports waiting for a decision, and
 /// publishing (Buffer) underneath, saying plainly when it is not connected.
 class SocialView extends StatefulWidget {
-  const SocialView({super.key, this.compose = false});
+  const SocialView({super.key, this.compose = false, this.publishing = true});
 
   /// Days until this person is due a touch (zero or less is due now); shared with the Systems Today row.
   static int? dueInOf(Map<String, dynamic> p, DateTime now) => _SocialViewState.dueInOf(p, now);
   final bool compose;
+
+  /// Shows the Publishing row (Buffer). iSocial keeps Publishing as its own tab, so its Overview leaves it out.
+  final bool publishing;
 
   @override
   State<SocialView> createState() => _SocialViewState();
@@ -133,7 +136,7 @@ class _SocialViewState extends State<SocialView> {
                     value: people.length.toDouble(),
                     icon: Icons.diversity_3_rounded,
                     sub: '$sorted sorted · ${people.length - sorted} to sort',
-                    onTap: () => _open('Circle', const SingleChildScrollView(padding: EdgeInsets.all(14), child: CircleView())),
+                    onTap: () => _open('Circle', const CircleView()),
                   ),
                   second: DashStat(label: 'due a word', value: due.length.toDouble(), icon: Icons.notifications_active_outlined, color: C.amber),
                 ),
@@ -190,7 +193,7 @@ class _SocialViewState extends State<SocialView> {
                       const SizedBox(width: 10),
                       Expanded(child: Text('${people.length - sorted} people are not in any circle yet.', style: T.body2)),
                       TextButton(
-                        onPressed: () => _open('Circle', const SingleChildScrollView(padding: EdgeInsets.all(14), child: CircleView())),
+                        onPressed: () => _open('Circle', const CircleView()),
                         child: const Text('Sort'),
                       ),
                     ]),
@@ -221,8 +224,20 @@ class _SocialViewState extends State<SocialView> {
                     ),
                 ]),
               ],
-              const SectionLabel('Publishing'),
-              BufferView(compose: widget.compose),
+              // BI26121108: Buffer scrolls on its own, so it opens on its own screen rather than nesting inside this one.
+              if (widget.publishing) ...[
+                const SectionLabel('Publishing'),
+                Panel(
+                  key: const Key('social-publishing'),
+                  onTap: () => _open('Publishing', BufferView(compose: widget.compose)),
+                  child: Row(children: [
+                    const Icon(Icons.campaign_rounded, color: C.greenBright),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Scheduled posts and channels on Buffer', style: T.body2)),
+                    const Icon(Icons.chevron_right_rounded, color: C.text3),
+                  ]),
+                ),
+              ],
             ],
           );
         },
@@ -257,7 +272,7 @@ class _SocialViewState extends State<SocialView> {
         borderRadius: BorderRadius.circular(Sz.rMd),
         child: InkWell(
           borderRadius: BorderRadius.circular(Sz.rMd),
-          onTap: () => _open('Circle', SingleChildScrollView(padding: const EdgeInsets.all(14), child: CircleView(ring: fmt.s(p['CIRCLE'])))),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PersonScreen(person: p))),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(Sz.rMd), border: Border.all(color: C.border)),
