@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'widgets/sync_sheet.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../data/sync.dart' show SyncPhase;
 import '../main.dart' show BrandMark;
 import '../readiness/readiness_host.dart';
 import '../services/alerts.dart';
+import '../services/restore.dart';
 import '../theme.dart';
 import '../util/fmt.dart' as fmt;
 import 'views/articles.dart';
@@ -177,6 +179,10 @@ class _ShellState extends State<Shell> {
       services.sync.onNewAlerts =
           (fresh) => AlertService.instance.showAgentAlerts(fresh);
       services.sync.start();
+      // BI26121107: a fresh install pulls every space and the newest phone backup back; other phones back up daily.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      unawaited(RestoreService.of(services).maybeFirstRun(
+          say: (m) => messenger?.showSnackBar(SnackBar(content: Text(m)))));
       // BI26100531: "What's new" once after an update; never blocks the shell and fails quietly.
       maybeShowWhatsNew(context);
       services.sync.fullSync(wake: true).then((_) async {

@@ -27,6 +27,7 @@ import '../widgets/status_briefs_card.dart';
 import '../../services/day_close_planner.dart';
 import '../../util/day_close.dart';
 import '../widgets/space_header.dart';
+import '../widgets/sync_update_hero.dart';
 import 'learned_ranking.dart';
 import 'systems_dashboard.dart';
 import '../../data/hold_offline.dart';
@@ -101,7 +102,8 @@ class _SettingsViewState extends State<SettingsView> {
       hits: hitsFor,
       tabs: [
         // BI26112930: Settings lands on the shared Overview built from its own use (time, opens, changes made).
-        const SpaceTab('Overview', SpaceOverview(space: 'settings', title: 'Settings')),
+        // BI26121107: sync status, app version and update lead the Overview, above the usage dashboard.
+        const SpaceTab('Overview', SpaceOverview(space: 'settings', title: 'Settings', top: SyncUpdateHero())),
         for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i)),
       ],
     );

@@ -24,6 +24,9 @@ class AppDb {
   factory AppDb.forTesting(Database db) => AppDb._(db);
   final Database _db;
 
+  /// BI26121107: the portable backup reads and merges a few on-device tables directly (lib/data/portable_backup.dart).
+  Database get raw => _db;
+
   /// BI26092620: deck documents cached per version, plus their images.
   late final CdmCache cdm = CdmCache(_db);
 

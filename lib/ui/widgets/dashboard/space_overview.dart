@@ -102,11 +102,18 @@ class SpaceUsage {
   }
 }
 
+Widget _withTop(Widget? top, Widget body) => top == null
+    ? body
+    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [top, const SizedBox(height: 14), body]);
+
 class SpaceOverview extends StatelessWidget {
-  const SpaceOverview({super.key, required this.space, required this.title, this.onOpenTab});
+  const SpaceOverview({super.key, required this.space, required this.title, this.onOpenTab, this.top});
   final String space;
   final String title;
   final void Function(String tab)? onOpenTab;
+
+  /// BI26121107: a space's own lead card above its usage dashboard (Settings puts sync, version and update there).
+  final Widget? top;
 
   @override
   Widget build(BuildContext context) => AnalyticsBuilder(
@@ -116,7 +123,7 @@ class SpaceOverview extends StatelessWidget {
           return SingleChildScrollView(
             key: ValueKey('space-overview-$space'),
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-            child: SpaceDashboard(
+            child: _withTop(top, SpaceDashboard(
               hero: DashHero(
                 main: DashStat(
                   label: 'Today in $title',
@@ -211,7 +218,7 @@ class SpaceOverview extends StatelessWidget {
                   child: DashBreakdown(items: u.tabs, format: dashSecs),
                 ),
               ],
-            ),
+            )),
           );
         },
       );
