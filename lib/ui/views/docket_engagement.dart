@@ -6,14 +6,21 @@
 ///  - documents: hold files naming the engagement (the offer sheets, briefs and reports), PDFs drawn in the preview,
 ///    with Open, Save to phone and a 24 h share link;
 ///  - everyone else on the engagement, by circle.
+/// BI26121106 (Sconl, 11 Dec 2026: "Why do we still have no work, no engagement and no people on record yet we have a
+/// lot of coverage for WABBA? Have it pulled, built and rendered well."): the work is slate's rows for the engagement's
+/// project (tasks retired from scope into slate, so scope's task list is empty), and the key people, decisions and
+/// risks come from the career registry's detail when the engagement is on it.
 /// Nothing here names a person or a deal: the facts come from his own data, never from this public repo.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:slate_ui/slate_ui.dart' show RowDetailScreen;
 
 import '../../app_scope.dart';
 import '../../data/hold_data.dart';
+import '../../data/store.dart' show Store, Snapshot;
+import '../../services/slate_hub_client.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
@@ -24,10 +31,86 @@ import 'social.dart';
 
 /// An engagement on the docket: [key] is the word his records tag it with.
 class DocketEngagement {
-  const DocketEngagement(this.key, this.name, {this.role = ''});
+  const DocketEngagement(this.key, this.name, {this.role = '', this.corporateId = '', String? slateProject})
+      : slateProject = slateProject ?? key;
   final String key;
   final String name;
   final String role;
+  /// The career registry's id for it (/api/corporate/detail?id=), empty when the registry does not list it.
+  final String corporateId;
+  /// The slate project its work lives in.
+  final String slateProject;
+
+  /// slate's rows for the engagement, value order (first page).
+  Snapshot work(Store store) => store.detail('slaterows', slateProject, '/api/slate/rows?project=${Uri.encodeQueryComponent(slateProject)}');
+
+  /// The registry detail (people, decisions, risks), or null when the registry does not list it.
+  Snapshot? registry(Store store) =>
+      corporateId.isEmpty ? null : store.detail('corporate', corporateId, '/api/corporate/detail?id=${Uri.encodeQueryComponent(corporateId)}');
+}
+
+/// The open rows in a slate rows answer, as plain maps (id, project, type, subset, title, status).
+List<Map<String, dynamic>> openRows(Object? v) {
+  final m = v is List ? {'rows': v} : fmt.m(v);
+  return [
+    for (final r in fmt.lm(m['rows']))
+      if (!const {'done', 'shelved'}.contains(fmt.s(r['effectiveStatus']).isNotEmpty ? fmt.s(r['effectiveStatus']) : fmt.s(r['status']))) r,
+  ];
+}
+
+/// Plain words for a row's state.
+String rowState(Map<String, dynamic> r) {
+  final st = fmt.s(r['effectiveStatus']).isNotEmpty ? fmt.s(r['effectiveStatus']) : fmt.s(r['status']);
+  final gate = fmt.lm(r['blockedOn']).isEmpty ? fmt.s((r['blockedOn'] is List && (r['blockedOn'] as List).isNotEmpty) ? (r['blockedOn'] as List).first : '') : '';
+  if (st == 'blocked') {
+    final on = r['blockedOn'] is List ? (r['blockedOn'] as List).map((e) => '$e').join(', ') : gate;
+    return on.contains('sconl:') ? 'waits on you' : 'blocked';
+  }
+  if (st == 'claimed' || fmt.s(r['claimedBy']).isNotEmpty) return 'in progress';
+  return st.isEmpty ? 'ready' : st;
+}
+
+const _typeWord = {'build': 'Build', 'work': 'Work', 'plan': 'Plan', 'light': 'Light', 'content': 'Content', 'manual': 'Your hands'};
+String rowTypeWord(Map<String, dynamic> r) => _typeWord[fmt.s(r['type'])] ?? fmt.s(r['type']);
+
+/// Opens one slate row on the phone.
+void openSlateRow(BuildContext context, Map<String, dynamic> r) {
+  final app = AppScope.of(context);
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => RowDetailScreen(
+          client: HubSlateClient(app.api),
+          stepUp: passkeyWriteStepUp(app.api, app.session.passkeys),
+          id: fmt.s(r['id']),
+          project: fmt.s(r['project']).isEmpty ? '_' : fmt.s(r['project'])),
+    ),
+  );
+}
+
+/// One slate row as a list line: type, title, state.
+class SlateRowTile extends StatelessWidget {
+  const SlateRowTile(this.row, {super.key});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = rowState(row);
+    final mine = state == 'waits on you';
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: SizedBox(
+        width: 64,
+        child: Text(rowTypeWord(row), style: T.small.copyWith(color: C.text3)),
+      ),
+      title: Text(fmt.s(row['title']), style: T.body2.copyWith(color: C.text), maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: Text([fmt.s(row['id']), if (fmt.s(row['subset']).isNotEmpty) fmt.s(row['subset'])].join(' · '),
+          style: T.small.copyWith(color: C.text3)),
+      trailing: Text(state, style: T.small.copyWith(color: mine ? C.amber : (state == 'in progress' ? C.green : C.text2))),
+      onTap: () => openSlateRow(context, row),
+    );
+  }
 }
 
 /// The engagements always on the docket, plus any the career registry (/api/corporate) adds.
@@ -36,15 +119,21 @@ List<DocketEngagement> docketEngagements(Object? corporate) {
     const DocketEngagement('wabba', 'WABBA Global'),
     const DocketEngagement('viva', 'Viva Valentia'),
   ];
-  for (final e in fmt.lm(fmt.m(corporate)['engagements'])) {
+  final reg = fmt.lm(fmt.m(corporate)['engagements']).where((e) => fmt.s(e['status']).toLowerCase() != 'disabled' && !fmt.s(e['id']).startsWith('_'));
+  for (final e in reg) {
     final name = fmt.s(e['name']);
-    final id = fmt.s(e['id']).toLowerCase();
+    final rawId = fmt.s(e['id']);
+    final id = rawId.toLowerCase();
     if (name.isEmpty) continue;
     final i = out.indexWhere((d) => id.contains(d.key) || name.toLowerCase().contains(d.key));
     if (i >= 0) {
-      out[i] = DocketEngagement(out[i].key, out[i].name, role: fmt.s(e['role']));
+      // The first registry entry for an engagement wins; an active one replaces it.
+      if (out[i].corporateId.isEmpty || e['active'] == true) {
+        out[i] = DocketEngagement(out[i].key, out[i].name,
+            role: fmt.s(e['role']).isNotEmpty ? fmt.s(e['role']) : out[i].role, corporateId: rawId, slateProject: out[i].slateProject);
+      }
     } else {
-      out.add(DocketEngagement(id.isEmpty ? name.toLowerCase() : id, name, role: fmt.s(e['role'])));
+      out.add(DocketEngagement(id.isEmpty ? name.toLowerCase() : id, name, role: fmt.s(e['role']), corporateId: rawId));
     }
   }
   return out;
