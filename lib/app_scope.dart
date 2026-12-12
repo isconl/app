@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api/client.dart';
+import 'data/analytics.dart';
 import 'data/db.dart';
 import 'data/lesson_notes.dart';
 import 'data/modules.dart';
@@ -128,6 +129,15 @@ class AppServices {
     final updater = UpdateService(apiOf);
     final lessonNotes = LessonNotesRepository(apiOf: apiOf, mutations: mutations, db: db);
     sync.pushers.add(lessonNotes.pushAll);
+    // BI26121220: after every full pull, refresh the course library (new modules from any phone) and bring the
+    // other phones' activity over, so a second phone matches the first without a fresh install.
+    sync.afterPull.add(() => modules.check());
+    sync.afterPull.add(() async {
+      await Analytics.instance.sync(
+        get: (p) => session.api.getJson(p, stored: false),
+        post: (p, b) => session.api.postJson(p, b, queueIfOffline: false),
+      );
+    });
     await lessonNotes.refreshWaiting();
     await outbox.refreshCount();
     await modules.load();

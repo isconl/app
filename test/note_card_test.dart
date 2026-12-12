@@ -60,7 +60,9 @@ void main() {
     expect(t.getCenter(find.byKey(const Key('note-sync'))).dy, lessThan(field.top), reason: 'only the sync status stays on top');
     expect(t.getCenter(find.byKey(const Key('note-new'))).dx, lessThan(t.getCenter(find.byKey(const Key('note-save'))).dx),
         reason: 'Add on the left, Save & close on the right');
-    expect(find.text('Save & close'), findsOneWidget);
+    // BI26121215: Save & close is a squircle check now, Add a plus.
+    expect(find.byTooltip('Save and close'), findsOneWidget);
+    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
   });
 
   testWidgets('two paragraphs keep separate notes, each entry timed', (t) async {
@@ -95,6 +97,10 @@ void main() {
     await t.tap(find.byKey(const Key('note-new')));
     await t.pumpAndSettle();
     expect(find.text('earlier thought'), findsNothing, reason: 'a fresh page, not another box under the last one');
+    final field = t.widget<TextField>(find.byKey(const Key('note-field')));
+    expect(field.focusNode!.hasFocus, isTrue, reason: 'BI26121215: Add opens the page with the keyboard up');
+    expect(t.getCenter(find.byKey(const Key('note-page'))).dy, t.getCenter(find.byKey(const Key('note-save'))).dy,
+        reason: 'BI26121215: the page strip sits in the one action row');
     await t.enterText(find.byKey(const Key('note-field')), 'later thought');
     await t.pump(const Duration(seconds: 1));
     expect(find.text('2 words'), findsOneWidget);

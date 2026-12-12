@@ -62,7 +62,29 @@ class GlobalFab extends ChangeNotifier {
   /// that leaves clears only its own.
   List<GlobalFabExtra> _extras = const [];
   Object? _extrasOwner;
-  List<GlobalFabExtra> get extras => _extras;
+
+  /// BI26121212 (Sconl, 12 Dec 2026): "views ... with their custom secondary fabs, let us have them folded into where
+  /// the two notes and chat fabs are so that we just have sort of one drawer". Each [ViewFab] on screen registers its
+  /// button here, ordered by its slot, and the fan shows them between the pen and the chat.
+  final Map<Object, (int, GlobalFabExtra)> _viewButtons = {};
+  void setViewButton(Object owner, int slot, GlobalFabExtra button) {
+    final had = _viewButtons[owner];
+    _viewButtons[owner] = (slot, button);
+    if (had == null || had.$2.icon != button.icon || had.$2.tip != button.tip || had.$1 != slot) _later();
+  }
+
+  void clearViewButton(Object owner) {
+    if (_viewButtons.remove(owner) != null) _later();
+  }
+
+  List<GlobalFabExtra> get extras {
+    if (_viewButtons.isEmpty) return _extras;
+    final view = _viewButtons.values.toList()..sort((a, b) => a.$1.compareTo(b.$1));
+    return [..._extras, for (final v in view) v.$2];
+  }
+
+  /// True while the fan is open; the space rail steps aside then (BI26121212).
+  final fanOpen = ValueNotifier<bool>(false);
   void setExtras(Object owner, List<GlobalFabExtra> extras) {
     _extrasOwner = owner;
     _extras = extras;
@@ -176,6 +198,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
   void _toggle() {
     HapticFeedback.lightImpact();
     setState(() => _open = !_open);
+    GlobalFab.instance.fanOpen.value = _open;
     // The logo turns a full revolution on every press, forward to open and back to close.
     if (_open) {
       _spin.forward(from: 0);
@@ -187,6 +210,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
   void _close({bool animate = true}) {
     if (!_open) return;
     _open = false;
+    GlobalFab.instance.fanOpen.value = false;
     if (animate) {
       _spin.reverse(from: 1);
     } else {

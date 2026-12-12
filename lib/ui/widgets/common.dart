@@ -6,6 +6,7 @@ import '../../data/store.dart';
 import 'offline_banner.dart';
 import '../../theme.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
+import 'global_fab.dart';
 
 /// 1px-bordered panel card - the dashboard's base surface.
 class Panel extends StatelessWidget {
@@ -658,7 +659,7 @@ class CircleFab extends StatelessWidget {
 /// A screen's own add button on a shell tab (PI26100503): small, grey, stacked above the shell's
 /// green Assistant button (the one primary on every tab). Views place it with no positioning of
 /// their own; put it as a Stack child.
-class ViewFab extends StatelessWidget {
+class ViewFab extends StatefulWidget {
   const ViewFab({super.key, required this.icon, required this.tooltip, required this.onPressed, this.slot = 0, this.busy = false, this.fabKey});
 
   final IconData icon;
@@ -682,21 +683,64 @@ class ViewFab extends StatelessWidget {
   static const double bottom = 82;
 
   @override
+  State<ViewFab> createState() => _ViewFabState();
+}
+
+/// BI26121212: while the app's one logo button is up, a view's button lives in the logo's fan (one drawer) instead of
+/// floating over the others; it joins the fan only while its view is the one on screen. Without the logo button (the
+/// desktop shell, tests) it still floats as before.
+class _ViewFabState extends State<ViewFab> {
+  final _owner = Object();
+
+  bool get _inFan => GlobalFab.instance.shellUp;
+
+  void _register(BuildContext context) {
+    final g = GlobalFab.instance;
+    final route = ModalRoute.of(context);
+    final onScreen = TickerMode.valuesOf(context).enabled && (route == null || route.isCurrent);
+    if (!onScreen || widget.busy) {
+      g.clearViewButton(_owner);
+      return;
+    }
+    g.setViewButton(
+      _owner,
+      widget.slot,
+      GlobalFabExtra(
+        icon: widget.icon,
+        tip: widget.tooltip,
+        key: widget.fabKey ?? (widget.slot == 0 ? const Key('view-fab') : Key('view-fab-${widget.slot}')),
+        onTap: () => widget.onPressed(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    GlobalFab.instance.clearViewButton(_owner);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_inFan) {
+      _register(context);
+      return const Positioned(right: 0, bottom: 0, child: SizedBox.shrink());
+    }
+    GlobalFab.instance.clearViewButton(_owner);
     return Positioned(
-      right: right,
-      bottom: bottom + slot * slotStep,
+      right: ViewFab.right,
+      bottom: ViewFab.bottom + widget.slot * ViewFab.slotStep,
       child: FloatingActionButton.small(
-        key: fabKey ?? (slot == 0 ? const Key('view-fab') : Key('view-fab-$slot')),
-        heroTag: 'view-fab-$tooltip',
-        tooltip: tooltip,
+        key: widget.fabKey ?? (widget.slot == 0 ? const Key('view-fab') : Key('view-fab-${widget.slot}')),
+        heroTag: 'view-fab-${widget.tooltip}',
+        tooltip: widget.tooltip,
         backgroundColor: NavTint.fabBg,
         foregroundColor: NavTint.fg,
         shape: const CircleBorder(),
-        onPressed: busy ? null : onPressed,
-        child: busy
+        onPressed: widget.busy ? null : widget.onPressed,
+        child: widget.busy
             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: NavTint.fg))
-            : Icon(icon, size: 20),
+            : Icon(widget.icon, size: 20),
       ),
     );
   }

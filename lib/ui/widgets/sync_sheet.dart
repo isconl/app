@@ -6,8 +6,12 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../data/sync.dart';
+import '../../data/sync_state.dart';
+import '../../services/restore.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import 'common.dart';
 
 /// Changes waiting or refused, grouped by the view that made them. Pure, so it is tested.
 Map<String, List<Map<String, dynamic>>> groupWaiting(List<Map<String, dynamic>> history) {
@@ -81,6 +85,25 @@ Future<void> showSyncSheet(BuildContext context) {
                 icon: const Icon(Icons.sync_rounded, size: 18),
                 label: const Text('Sync now'),
               ),
+              const SizedBox(height: 8),
+              // BI26121220: a phone that is behind another can pull every space and the newest backup again.
+              OutlinedButton.icon(
+                key: const Key('sync-pull-all'),
+                onPressed: sync.online && sync.phase == SyncPhase.idle
+                    ? () async {
+                        final r = RestoreService.of(services);
+                        final ok = await r.restore();
+                        if (ctx.mounted) {
+                          toast(ctx, ok ? 'Everything pulled: ${r.lastSummary?.line ?? 'every space'}' : (r.error ?? 'Pull failed'),
+                              error: !ok);
+                        }
+                      }
+                    : null,
+                icon: const Icon(Icons.cloud_download_rounded, size: 18),
+                label: const Text('Pull everything again'),
+              ),
+              const SizedBox(height: 18),
+              SpacesSyncList(picture: sync.picture),
               const SizedBox(height: 18),
               FutureBuilder<List<Map<String, dynamic>>>(
                 future: services.outbox.history(),
@@ -124,4 +147,49 @@ Future<void> showSyncSheet(BuildContext context) {
       ),
     ),
   );
+}
+
+/// Every space with where it stands, behind first. BI26121220.
+class SpacesSyncList extends StatelessWidget {
+  const SpacesSyncList({super.key, required this.picture});
+  final SyncPicture picture;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(key: const Key('sync-spaces'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('SPACES · ${picture.line.toUpperCase()}', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
+      const SizedBox(height: 6),
+      for (final sp in picture.spaces)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Icon(
+              switch (sp.state) {
+                SpaceSync.fresh => Icons.check_circle_rounded,
+                SpaceSync.stale => Icons.schedule_rounded,
+                SpaceSync.failed => Icons.error_outline_rounded,
+                SpaceSync.never => Icons.radio_button_unchecked_rounded,
+              },
+              size: 15,
+              color: switch (sp.state) {
+                SpaceSync.fresh => C.green,
+                SpaceSync.stale => C.amber,
+                SpaceSync.failed => C.red,
+                SpaceSync.never => C.text3,
+              },
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(sp.label, style: T.body2)),
+            Text(
+              sp.state == SpaceSync.failed
+                  ? 'failed'
+                  : sp.at == null
+                      ? 'never pulled'
+                      : fmt.ago(sp.at!.toIso8601String()),
+              style: T.monoSmall.copyWith(color: sp.state == SpaceSync.failed ? C.red : C.text3),
+            ),
+          ]),
+        ),
+    ]);
+  }
 }

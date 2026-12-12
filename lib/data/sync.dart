@@ -7,6 +7,7 @@ import '../api/client.dart';
 import '../util/fmt.dart' as fmt;
 import 'outbox.dart';
 import 'store.dart';
+import 'sync_state.dart';
 
 enum SyncPhase { idle, waking, pulling, pushing }
 
@@ -92,6 +93,25 @@ class SyncEngine extends ChangeNotifier {
   /// BI26111402: other local-first stores (lesson notes) that send their own
   /// waiting changes. Run on every full sync and on every poll tick.
   final List<Future<int> Function()> pushers = [];
+
+  /// BI26121220: work that follows every successful pull (the course library, other phones' activity), so a phone
+  /// that is not new still picks up what another phone did, without opening each view first.
+  final List<Future<void> Function()> afterPull = [];
+
+  /// Where every space stands on this phone, for the Sync tile and the sync sheet.
+  SyncPicture get picture => syncPicture(
+        [for (final s in _store.syncSet) (key: s.key, at: s.fetchedAt, error: s.error)],
+        now: DateTime.now(),
+        pending: _outbox.pending,
+      );
+
+  Future<void> _runAfterPull() async {
+    for (final run in afterPull) {
+      try {
+        await run();
+      } catch (_) {}
+    }
+  }
 
   Future<int> _runPushers() async {
     var n = 0;
@@ -204,6 +224,7 @@ class SyncEngine extends ChangeNotifier {
         if (_outbox.pending > 0 && !_outbox.draining) unawaited(_outbox.drain());
         online = true;
         _recountAlerts(raise: true);
+        await _runAfterPull();
       } else {
         lastError = _store.state.error;
       }

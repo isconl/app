@@ -10,6 +10,7 @@ import '../../util/tab_memory.dart';
 import 'common.dart';
 import 'space_manifest.dart';
 import 'sub_tabs.dart';
+import 'global_fab.dart';
 
 /// BI26101802: the header Study set the pattern for, as one widget every sub-tab space wears: a search entry, then
 /// exactly three tabs. The search is tailored to the space (its hint names what it finds, its hits are that space's own
@@ -163,6 +164,14 @@ List<SpaceHit> filterHits(List<SpaceHit> all, String query, {int limit = 60}) {
 }
 
 /// Lets a space's own code switch its tab (OpSec jumps to Logs when a service's logs are asked for).
+/// BI26121213: a request from outside a space (the hub's quick-nav card) to open one of its views. The space that
+/// matches takes it, whether it is already built or builds next, and clears it.
+class SpaceOpen {
+  SpaceOpen._();
+  static final request = ValueNotifier<(String, String)?>(null);
+  static void open(String space, String tab) => request.value = (space, tab);
+}
+
 class SpaceTabController extends ChangeNotifier {
   int? _requested;
   int? get requested => _requested;
@@ -217,6 +226,7 @@ class SpaceView extends StatefulWidget {
     this.subtitleKey,
     this.top,
     this.showSearch = true,
+    this.showViewLabel = true,
     this.controller,
     this.openTab,
   }) : assert(tabs.length >= 2 && tabs.length <= spaceMaxTabs, 'a space has two to $spaceMaxTabs destinations');
@@ -237,6 +247,9 @@ class SpaceView extends StatefulWidget {
   /// Something that sits above the search entry (OpSec's headline line).
   final Widget? top;
   final bool showSearch;
+
+  /// BI26121210: hub Commander shows the date and time instead of the rail view label.
+  final bool showViewLabel;
   final SpaceTabController? controller;
 
   /// BI26112930: a link that names a destination (a slot index) opens it this once instead of the dashboard.
@@ -269,13 +282,36 @@ class _SpaceViewState extends State<SpaceView> {
   void initState() {
     super.initState();
     widget.controller?.addListener(_onRequest);
+    SpaceOpen.request.addListener(_onOpenRequest);
+    _takeOpenRequest();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _seen(_railIndex);
     });
   }
 
+  /// True when an outside request named this space; the view it named is selected.
+  bool _takeOpenRequest() {
+    final r = SpaceOpen.request.value;
+    if (r == null || r.$1 != widget.space) return false;
+    final i = _tabs.indexWhere((t) => t.label == r.$2);
+    SpaceOpen.request.value = null;
+    if (i < 0) return false;
+    _tab = i;
+    _restored++;
+    _read = true; // the request wins over the remembered tab
+    return true;
+  }
+
+  void _onOpenRequest() {
+    if (!mounted) return;
+    final before = _restored;
+    _takeOpenRequest();
+    if (_restored != before) setState(() {});
+  }
+
   @override
   void dispose() {
+    SpaceOpen.request.removeListener(_onOpenRequest);
     widget.controller?.removeListener(_onRequest);
     super.dispose();
   }
@@ -331,68 +367,79 @@ class _SpaceViewState extends State<SpaceView> {
   @override
   Widget build(BuildContext context) {
     final hasSearch = widget.showSearch && widget.searchHint != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.top != null)
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, hasSearch ? 0 : 8),
-            child: widget.top,
-          ),
-        if (hasSearch)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            child: KeyedSubtree(
-              key: widget.searchKey ?? Key('${widget.space}-search-entry'),
-              child: SpaceSearchEntry(hint: widget.searchHint!, onTap: _search),
-            ),
-          ),
-        if (widget.subtitle != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(widget.subtitle!, key: widget.subtitleKey, style: T.small.copyWith(color: C.text3)),
-          ),
-        Expanded(
-          child: ValueListenableBuilder<SpaceNav>(
-            valueListenable: SpaceNavMode.mode,
-            // BI26121104 (Sconl, 11 Dec 2026: "a sort of title or label or header in the view that lets me know what
-            // rail view I am in"): in rail mode the icons carry no words, so the view names itself over its content:
-            // the space, then the destination open now. Tabs mode already shows the destination names.
-            builder: (context, mode, _) => mode == SpaceNav.rail
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    SpaceViewLabel(
-                      space: spaceTitles[widget.space] ?? _titleCase(widget.space),
-                      destination: _tabs[_railIndex].label,
-                    ),
-                    Expanded(
-                      child: SpaceRailBody(
-                        key: ValueKey('${widget.space}-rail-view-$_restored'),
-                        space: widget.space,
-                        tabs: _tabs,
-                        index: _railIndex,
-                        onSelect: (i) {
-                          setState(() => _tab = i);
-                          _remember(i);
-                          _seen(i);
-                        },
+    return ValueListenableBuilder<SpaceNav>(
+      valueListenable: SpaceNavMode.mode,
+      builder: (context, mode, _) {
+        final rail = mode == SpaceNav.rail;
+        // BI26121210 (Sconl, 12 Dec 2026): in rail mode the view label and the search share ONE row: the label on the
+        // left, the search as a squircle icon on the right, so the label costs no extra height.
+        final labelRow = rail && widget.showViewLabel;
+        final searchInLabel = labelRow && hasSearch;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.top != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, hasSearch && !searchInLabel ? 0 : 8),
+                child: widget.top,
+              ),
+            if (hasSearch && !searchInLabel)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: KeyedSubtree(
+                  key: widget.searchKey ?? Key('${widget.space}-search-entry'),
+                  child: SpaceSearchEntry(hint: widget.searchHint!, onTap: _search),
+                ),
+              ),
+            if (widget.subtitle != null && !labelRow)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(widget.subtitle!, key: widget.subtitleKey, style: T.small.copyWith(color: C.text3)),
+              ),
+            Expanded(
+              child: rail
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (labelRow)
+                        SpaceViewLabel(
+                          space: spaceTitles[widget.space] ?? _titleCase(widget.space),
+                          destination: _tabs[_railIndex].label,
+                          search: searchInLabel
+                              ? KeyedSubtree(
+                                  key: widget.searchKey ?? Key('${widget.space}-search-entry'),
+                                  child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search),
+                                )
+                              : null,
+                        ),
+                      Expanded(
+                        child: SpaceRailBody(
+                          key: ValueKey('${widget.space}-rail-view-$_restored'),
+                          space: widget.space,
+                          tabs: _tabs,
+                          index: _railIndex,
+                          onSelect: (i) {
+                            setState(() => _tab = i);
+                            _remember(i);
+                            _seen(i);
+                          },
+                        ),
                       ),
+                    ])
+                  : SubTabs(
+                      key: ValueKey('${widget.space}-view-$_restored'),
+                      keyPrefix: widget.space,
+                      labels: [for (final t in widget.tabs) t.label],
+                      initialIndex: _tabsIndex,
+                      onChanged: (i) {
+                        _tab = i;
+                        _remember(i);
+                        _seen(i);
+                      },
+                      children: [for (final t in widget.tabs) t.body],
                     ),
-                  ])
-                : SubTabs(
-                    key: ValueKey('${widget.space}-view-$_restored'),
-                    keyPrefix: widget.space,
-                    labels: [for (final t in widget.tabs) t.label],
-                    initialIndex: _tabsIndex,
-                    onChanged: (i) {
-                      _tab = i;
-                      _remember(i);
-                      _seen(i);
-                    },
-                    children: [for (final t in widget.tabs) t.body],
-                  ),
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -405,12 +452,14 @@ class _SpaceViewState extends State<SpaceView> {
 
 String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-/// BI26121104: the label at the top of a space in rail mode: the space's name as a small green eyebrow, then the
-/// destination open now in the title size. It changes with a short cross-fade when another rail icon is tapped.
+/// BI26121104, reshaped by BI26121210: the label at the top of a space in rail mode, on one line. Sconl, 12 Dec 2026:
+/// "the first part is the space like ispark and the second part being the rail view itself, the first part in green
+/// light font and the rail label in bold white", with the search "a squirrel on the right side of this row".
 class SpaceViewLabel extends StatelessWidget {
-  const SpaceViewLabel({super.key, required this.space, required this.destination});
+  const SpaceViewLabel({super.key, required this.space, required this.destination, this.search});
   final String space;
   final String destination;
+  final Widget? search;
 
   @override
   Widget build(BuildContext context) {
@@ -418,31 +467,61 @@ class SpaceViewLabel extends StatelessWidget {
     final overview = destination == 'Overview';
     return Padding(
       key: const Key('space-view-label'),
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
-      child: Semantics(
-        header: true,
-        label: overview ? space : '$space, $destination',
-        excludeSemantics: true,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(a), child: child),
-          ),
-          child: Row(
-            key: ValueKey('$space/$destination'),
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Flexible(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(space, style: T.label.copyWith(color: C.green, letterSpacing: 0.6)),
-                  const SizedBox(height: 3),
-                  Text(overview ? 'Overview' : destination,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: T.headline.copyWith(fontSize: 22)),
+      padding: const EdgeInsets.fromLTRB(18, 6, 12, 6),
+      child: Row(children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            label: overview ? space : '$space, $destination',
+            excludeSemantics: true,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+              child: Text.rich(
+                key: ValueKey('$space/$destination'),
+                TextSpan(children: [
+                  TextSpan(
+                    text: space,
+                    style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w400, color: C.greenBright),
+                  ),
+                  if (!overview) ...[
+                    const TextSpan(text: '  '),
+                    TextSpan(
+                      text: destination,
+                      style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ],
                 ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
+            ),
           ),
+        ),
+        if (search != null) ...[const SizedBox(width: 10), search!],
+      ]),
+    );
+  }
+}
+
+/// BI26121210: the search as a squircle icon at the right end of the view label row.
+class SpaceSearchButton extends StatelessWidget {
+  const SpaceSearchButton({super.key, required this.hint, required this.onTap});
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border));
+    return Tooltip(
+      message: hint,
+      child: Material(
+        color: C.panel,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: const SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: C.text2)),
         ),
       ),
     );
@@ -562,6 +641,22 @@ class SpaceRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // BI26121212: while the logo's fan is open the rail steps aside, so the drawer of buttons never sits on it.
+    return ValueListenableBuilder<bool>(
+      valueListenable: GlobalFab.instance.fanOpen,
+      builder: (context, open, child) => IgnorePointer(
+        ignoring: open,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 160),
+          opacity: open ? 0 : 1,
+          child: child,
+        ),
+      ),
+      child: _rail(context),
+    );
+  }
+
+  Widget _rail(BuildContext context) {
     return Material(
       key: ValueKey('$space-rail'),
       // Sconl, 29 Nov 2026: no outline, and the whole rail filled with the secondary buttons' green (NavTint.fabBg);
