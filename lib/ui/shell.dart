@@ -19,6 +19,7 @@ import 'views/channel_subs.dart';
 import 'views/channels_home.dart';
 import 'views/chat.dart';
 import 'views/circle.dart';
+import 'views/isocial.dart';
 import 'views/cover_pane.dart';
 import 'views/corporate.dart';
 import 'views/decisions.dart';
@@ -266,7 +267,7 @@ class _ShellState extends State<Shell> {
           p.label,
           switch (p.kind) {
             ChannelKind.inbox => InboxView(onOpenView: _openChannelView),
-            ChannelKind.circle => const CircleView(),
+            ChannelKind.circle => const ISocialView(),
             ChannelKind.cove => const CoverPane(),
             ChannelKind.deck => const DeckChannelView(),
             ChannelKind.teams => const TeamsView(),

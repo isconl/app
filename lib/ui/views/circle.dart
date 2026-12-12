@@ -8,6 +8,10 @@ import '../../util/markdown.dart';
 import '../shell.dart' show ShellAppBar;
 import '../widgets/circle_depth_widgets.dart';
 import '../widgets/common.dart';
+import 'social.dart' show SocialView;
+
+/// The ring name that lists people in no circle.
+const circleUnsorted = 'Unsorted';
 
 /// People, by ring or full flat roster. Cards show cadence state; detail
 /// view has the DIA profile, interactions, reachout suggestion, and native
@@ -23,12 +27,19 @@ class CircleView extends StatelessWidget {
       snapshot: services.store.circle,
       builder: (context, data) {
         final allPeople = fmt.lm(fmt.m(data)['people']);
+        // BI26121108: due follows the same rhythm the iSocial dashboard uses, and Unsorted lists people in no circle.
+        final now = DateTime.now();
+        for (final p in allPeople) {
+          p['dueIn'] = SocialView.dueInOf(p, now);
+        }
         final people = ring == null || ring!.isEmpty || ring!.toLowerCase() == 'all'
             ? allPeople
-            : allPeople
-                .where((p) =>
-                    fmt.s(p['CIRCLE']).toLowerCase() == ring!.toLowerCase())
-                .toList();
+            : ring == circleUnsorted
+                ? allPeople.where((p) => fmt.s(p['CIRCLE']).trim().isEmpty || fmt.s(p['CIRCLE']).trim() == '-').toList()
+                : allPeople
+                    .where((p) =>
+                        fmt.s(p['CIRCLE']).toLowerCase() == ring!.toLowerCase())
+                    .toList();
         if (people.isEmpty) {
           return EmptyState(
             ring == null ? 'No contacts yet' : 'No one in $ring yet',
