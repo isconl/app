@@ -3,7 +3,7 @@
 ///
 /// An account is a wallet on a SIM. The SIM comes from the phone (Android's subscription id on the message); the
 /// wallet from the balance the message names (mpesa.dart: personal, business till or Pochi, M-Shwari savings). Fuliza
-/// is kept as its own account holding what is owed, as a negative balance, so net worth counts the debt.
+/// is kept as its own debt account holding what is owed, so net worth counts the debt.
 ///
 /// Nothing here guesses an amount. A balance is the figure the message states; the running check that each balance
 /// follows from the one before (prev + in - out - fee) is reported as breaks, a health figure for the account, never
@@ -22,7 +22,7 @@ class MpesaAccountState {
   /// The name a new ledger account is created with; Sconl's own rename wins after that.
   final String name;
 
-  /// The ledger account type: mobile money, savings or loan.
+  /// The ledger account type ([accountTypes]): mobile-money, bank (M-Shwari) or debt (Fuliza).
   final String type;
   final String? sim;
 
@@ -90,8 +90,8 @@ Map<String, MpesaAccountState> mpesaAccounts(List<(SmsMessage, MpesaEvent)> item
     switch (e.kind) {
       case MpesaKind.toSavings:
       case MpesaKind.fromSavings:
-        final wallet = acc(mpesaAccountId(MpesaWallet.personal, m.sim), 'M-Pesa', 'mobile money', m.sim);
-        final save = acc(mpesaAccountId(MpesaWallet.savings, m.sim), 'M-Shwari', 'savings', m.sim);
+        final wallet = acc(mpesaAccountId(MpesaWallet.personal, m.sim), 'M-Pesa', 'mobile-money', m.sim);
+        final save = acc(mpesaAccountId(MpesaWallet.savings, m.sim), 'M-Shwari', 'bank', m.sim);
         final toSave = e.kind == MpesaKind.toSavings;
         stated(wallet, e.balance, toSave ? -(e.amount + fee) : e.amount, at);
         stated(save, e.savingsBalance, toSave ? e.amount : -e.amount, at);
@@ -99,13 +99,13 @@ Map<String, MpesaAccountState> mpesaAccounts(List<(SmsMessage, MpesaEvent)> item
         save.movements++;
       case MpesaKind.fuliza:
       case MpesaKind.fulizaRepay:
-        final loan = acc(fulizaAccountId(m.sim), 'Fuliza', 'loan', m.sim);
+        final loan = acc(fulizaAccountId(m.sim), 'Fuliza', 'debt', m.sim);
         if (e.fulizaOutstanding != null) {
-          loan.balance = -e.fulizaOutstanding!;
+          loan.balance = e.fulizaOutstanding!; // a debt account holds what is owed as a positive figure
           loan.at = at;
         }
         loan.movements++;
-        final wallet = acc(mpesaAccountId(MpesaWallet.personal, m.sim), 'M-Pesa', 'mobile money', m.sim);
+        final wallet = acc(mpesaAccountId(MpesaWallet.personal, m.sim), 'M-Pesa', 'mobile-money', m.sim);
         if (e.kind == MpesaKind.fulizaRepay) {
           stated(wallet, e.balance, -e.amount, at);
           wallet.movements++;
@@ -116,7 +116,7 @@ Map<String, MpesaAccountState> mpesaAccounts(List<(SmsMessage, MpesaEvent)> item
         final a = acc(
             mpesaAccountId(e.wallet, m.sim),
             e.wallet == MpesaWallet.business ? 'M-Pesa business' : 'M-Pesa',
-            'mobile money',
+            'mobile-money',
             m.sim);
         final delta = e.isInflow ? e.amount : (e.isOutflow ? -(e.amount + fee) : 0.0);
         if (e.isInflow) a.inflow += e.amount;
@@ -141,3 +141,7 @@ Map<String, dynamic> mpesaAccountBody(MpesaAccountState a, {required bool exists
         'note': 'Kept current from M-Pesa SMS on the phone',
       },
     };
+
+/// The account a message's money moved in.
+String smsAccountFor(SmsMessage m, MpesaEvent e) =>
+    e.kind == MpesaKind.fuliza ? mpesaAccountId(MpesaWallet.personal, m.sim) : mpesaAccountId(e.wallet, m.sim);

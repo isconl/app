@@ -314,9 +314,12 @@ class MainActivity : AudioServiceFragmentActivity() {
                         // BI26121105: the inbox query ran on the main thread, so a 90-day read froze the screen.
                         val since = (call.argument<Number>("since")?.toLong()) ?: 0L
                         val limit = (call.argument<Number>("limit")?.toInt()) ?: 500
+                        // BI26121238: the money senders (M-Pesa, banks) as LIKE patterns from Dart; M-Pesa alone when absent.
+                        val senders = (call.argument<List<String>>("senders") ?: listOf("MPESA", "M-PESA"))
+                            .filter { it.isNotBlank() && it.length <= 32 }.take(12)
                         Thread {
                             try {
-                                val rows = readSms(since, limit)
+                                val rows = readSms(since, limit, senders)
                                 runOnUiThread { result.success(mapOf("granted" to true, "messages" to rows)) }
                             } catch (e: Exception) {
                                 runOnUiThread { result.error("SMS", e.message, null) }
@@ -340,12 +343,12 @@ class MainActivity : AudioServiceFragmentActivity() {
      * pull the thread id, read state, subject and service centre for no purpose,
      * and the less of his message store crosses the channel the better.
      *
-     * Filtered to M-Pesa at the query level so ordinary conversations are never
+     * Filtered to the money senders (M-Pesa and his banks, BI26121238) at the query level so ordinary conversations are never
      * even loaded into memory, let alone forwarded. The Dart side checks the
      * sender again - two gates, because this one is an optimisation and that one
      * is the guarantee.
      */
-    private fun readSms(since: Long, limit: Int): List<Map<String, Any?>> {
+    private fun readSms(since: Long, limit: Int, senders: List<String> = listOf("MPESA", "M-PESA")): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
         val cols = arrayOf(
             Telephony.Sms._ID,
@@ -355,8 +358,9 @@ class MainActivity : AudioServiceFragmentActivity() {
             // BI26121238: which SIM it came in on, so two M-Pesa lines are told apart.
             Telephony.Sms.SUBSCRIPTION_ID
         )
-        val where = "${Telephony.Sms.DATE} > ? AND (${Telephony.Sms.ADDRESS} LIKE ? OR ${Telephony.Sms.ADDRESS} LIKE ?)"
-        val args = arrayOf(since.toString(), "MPESA", "M-PESA")
+        val list = if (senders.isEmpty()) listOf("MPESA", "M-PESA") else senders
+        val where = "${Telephony.Sms.DATE} > ? AND (" + list.joinToString(" OR ") { "${Telephony.Sms.ADDRESS} LIKE ?" } + ")"
+        val args = (listOf(since.toString()) + list).toTypedArray()
         contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI, cols, where, args,
             // BI26121002: oldest first, so a batch capped at [limit] leaves the rest for the next run instead of jumping

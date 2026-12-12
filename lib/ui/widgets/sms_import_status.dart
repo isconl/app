@@ -183,9 +183,9 @@ class MpesaAccountsList extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
                 Icon(
-                    a.type == 'loan'
+                    a.type == 'debt'
                         ? Icons.credit_card_rounded
-                        : a.type == 'savings'
+                        : a.name.contains('M-Shwari')
                             ? Icons.savings_rounded
                             : Icons.account_balance_wallet_rounded,
                     size: 15,

@@ -108,7 +108,7 @@ const reviewCategories = [
   'transfer/own-accounts',
 ];
 
-const accountTypes = ['cash', 'mobile-money', 'bank', 'sacco', 'investment', 'receivable', 'debt'];
+const accountTypes = ['cash', 'mobile-money', 'bank', 'card', 'sacco', 'investment', 'receivable', 'debt'];
 const ventureKinds = ['saas', 'app', 'service', 'candidate'];
 const ventureCategories = ['-', 'product', 'platform'];
 
@@ -143,6 +143,10 @@ abstract class LedgerApi {
   Future<void> setBalance(String id, String balance);
   Future<void> renameAccount(String id, String name);
   Future<void> addAccount({required String name, required String type, required String balance});
+
+  /// BI26121238: create or update an account with every field the register keeps (id, name, type, institution,
+  /// currency, balance, note).
+  Future<void> upsertAccount(Map<String, dynamic> body);
   Future<void> addGoal({required String title, required String target, String due = ''});
   Future<void> addIncome({required String name, required String amount, required String recurs, String day = '', String source = '', String match = ''});
   Future<void> setIncomeStatus(String id, String status);
@@ -232,6 +236,9 @@ class HubLedgerApi implements LedgerApi {
   @override
   Future<void> addAccount({required String name, required String type, required String balance}) async =>
       _ok(await api.postJson('/api/finance/account', {'name': name, 'type': type, 'balance': balance}));
+
+  @override
+  Future<void> upsertAccount(Map<String, dynamic> body) async => _ok(await api.postJson('/api/finance/account', body));
 
   @override
   Future<void> addGoal({required String title, required String target, String due = ''}) async =>

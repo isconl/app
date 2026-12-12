@@ -81,6 +81,7 @@ void main() {
       expect(accts['acc-mpesa']!.balance, 2035.5);
       expect(accts['acc-mshwari']!.balance, 3300);
       expect(accts['acc-fuliza']!.balance, 0);
+      expect(accts['acc-fuliza']!.type, 'debt');
       expect(accts['acc-mpesa-business']!.balance, 4300);
       expect(accts['acc-mpesa']!.inflow, 1000);
       expect(accts['acc-mpesa']!.out, 513 + 1.5, reason: 'the send and its fee, and Fuliza access fee');
