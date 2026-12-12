@@ -3,7 +3,9 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeed
 
 import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
-import '../../data/note_entries.dart' show parseNoteEntries, NoteEntry, noteStamp, noteWordCount;
+import '../../data/note_entries.dart' show parseNoteEntries, NoteEntry, noteLongStamp, noteWordCount;
+import '../../util/equicycle.dart' show EquicycleYears;
+import '../../util/note_groups.dart';
 import '../note_spot.dart';
 import '../widgets/note_card.dart' show showNoteCard;
 import '../widgets/rich_note_controller.dart' show richNoteSpan;
@@ -55,6 +57,9 @@ class _StudyNotesViewState extends State<StudyNotesView> {
   bool _busy = false;
   String? _expanded;
 
+  /// BI26121103: folders (week, cycle, year) Sconl has opened; days are always open.
+  final Set<String> _openFolders = {};
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +68,10 @@ class _StudyNotesViewState extends State<StudyNotesView> {
 
   Future<void> _load() async {
     final services = AppScope.of(context);
+    // The cycle folders need the Equicycle tables; a cold start straight into notes loads them here.
+    EquicycleYears.instance.ensureLoaded(services.api, services.db).then((_) {
+      if (mounted) setState(() {});
+    });
     final local = await services.lessonNotes.allNotes();
     final elsewhere = <_ServerNote>[];
     try {
@@ -214,7 +223,7 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     final key = '${p.note.course}/${p.note.file}#${p.entry.id}';
     final open = _expanded == key;
     final words = noteWordCount(p.entry.text);
-    final stamp = [if (p.entry.created != null) noteStamp(p.entry.created!), p.spot.place].join(' · ');
+    final stamp = [if (p.entry.created != null) noteLongStamp(p.entry.created!), p.spot.place].join(' · ');
     return Padding(
       key: Key('note-$key'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -301,14 +310,68 @@ class _StudyNotesViewState extends State<StudyNotesView> {
         ),
       );
 
+  /// BI26121103: a folder of older notes (a week, a cycle, a year): label, span and count, and a chevron that turns.
+  Widget _folder(NoteGroup<_Page> g) {
+    final open = _openFolders.contains(g.key);
+    final icon = switch (g.fold) {
+      NoteFold.week => Icons.view_week_rounded,
+      NoteFold.cycle => Icons.autorenew_rounded,
+      _ => Icons.folder_rounded,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 6),
+      child: Material(
+        color: C.panel,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: Key('notes-folder-${g.key}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => open ? _openFolders.remove(g.key) : _openFolders.add(g.key)),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: open ? C.borderMid : C.border),
+            ),
+            child: Row(children: [
+              Icon(icon, size: 18, color: C.text3),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(g.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(g.range, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(10)),
+                child: Text('${g.items.length}', style: T.tiny.copyWith(color: C.text2)),
+              ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: open ? 0.25 : 0,
+                duration: const Duration(milliseconds: 160),
+                child: const Icon(Icons.chevron_right_rounded, color: C.text3),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _group(String label, int count) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
         child: Row(children: [
           Expanded(
-            child: Text(label.toUpperCase(),
+            child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: T.label.copyWith(color: C.text3, letterSpacing: 0.8)),
+                style: T.small.copyWith(color: C.text2, fontWeight: FontWeight.w700)),
           ),
           Text('$count', style: T.tiny.copyWith(color: C.text3)),
         ]),
@@ -328,11 +391,10 @@ class _StudyNotesViewState extends State<StudyNotesView> {
       for (final p in all)
         if ((_space == 'All' || p.spot.space == _space) && _matches(p.spot.heading, p.entry.text, p.spot.place)) p
     ];
-    final byDay = <String, List<_Page>>{};
-    for (final p in shown) {
-      final d = p.at == null ? 'Earlier' : noteStamp(p.at!).substring(0, 8);
-      byDay.putIfAbsent(d, () => []).add(p);
-    }
+    // BI26121103: the last seven days day by day, open; older notes folded by week, Equicycle cycle and year.
+    final groups = groupNotes<_Page>(shown, (p) => p.at, now: DateTime.now(), years: EquicycleYears.instance.years);
+    // A search opens every folder that holds a match, so a hit is never hidden.
+    final searching = _query.isNotEmpty;
     final elsewhere = [for (final e in _elsewhere) if (_matches(e.title, e.preview, e.courseTitle)) e];
     return RefreshIndicator(
       onRefresh: _syncNow,
@@ -396,10 +458,18 @@ class _StudyNotesViewState extends State<StudyNotesView> {
               child: Text('No note matches "$_query".', style: T.body2.copyWith(color: C.text3)),
             ),
           if (spaces.length > 1) _spaceChips(spaces, counts),
-          for (final e in byDay.entries) ...[
-            _group(e.key, e.value.length),
-            for (final p in e.value) _pageCard(p),
-          ],
+          for (final g in groups)
+            if (g.startsOpen) ...[
+              _group(g.label, g.items.length),
+              for (final p in g.items) _pageCard(p),
+            ] else ...[
+              _folder(g),
+              if (searching || _openFolders.contains(g.key))
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Column(children: [for (final p in g.items) _pageCard(p)]),
+                ),
+            ],
           if (elsewhere.isNotEmpty) ...[
             _group('Written elsewhere', elsewhere.length),
             for (final s in elsewhere)
