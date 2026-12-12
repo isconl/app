@@ -1074,40 +1074,34 @@ class StudyActivityView extends StatelessWidget {
         data: data,
         builder: (context, s, tracks, a) {
           final recent = s.sessions.reversed.take(200).toList();
-          return Column(
+          // BI26121240: the layout every Activity destination now shares (ActivityPage); iSpark keeps its own year map
+          // of minutes read.
+          return ActivityPage(
             key: const Key('study-activity'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _NowCard(activity: a),
-              _Card(
-                title: 'Study activity',
-                caption: '${s.activeDays365} active days this year · streak ${s.currentStreak} d (best ${s.longestStreak})',
-                child: YearMap(stats: s),
-              ),
-              // BI26121216: every session on the shared activity timeline, filterable by read, listened and finished.
-              ActivityTimeline(
-                scrollable: false,
-                padding: const EdgeInsets.only(top: 4),
-                kindLabels: const {'lesson': 'Read', 'listen': 'Listened', 'finished': 'Finished'},
-                emptyText: 'Sessions show here as you read. Each one records the module, when, how long and how far.',
-                entries: [
-                  for (final x in recent)
-                    ActivityEntry(
-                      day: x.started,
-                      at: x.started,
-                      kind: x.finished ? 'finished' : (x.kind == 'listen' ? 'listen' : 'lesson'),
-                      icon: x.kind == 'listen' ? Icons.headphones_rounded : (x.finished ? Icons.task_alt_rounded : Icons.chrome_reader_mode_rounded),
-                      color: x.finished ? C.green : (x.kind == 'listen' ? C.cyan : C.greenBright),
-                      title: x.title,
-                      detail: [
-                        s.courseTitles[x.course] ?? x.course,
-                        if (x.wordsRead > 0) '${_compact(x.wordsRead)} words',
-                        '${(x.maxFraction * 100).round()}% through',
-                        _mins(x.minutes),
-                      ].join(' · '),
-                    ),
-                ],
-              ),
+            scrollable: false,
+            padding: EdgeInsets.zero,
+            title: 'Study activity',
+            caption: '${s.activeDays365} active days this year · streak ${s.currentStreak} d (best ${s.longestStreak})',
+            map: YearMap(stats: s),
+            top: [_NowCard(activity: a)],
+            kindLabels: const {'lesson': 'Read', 'listen': 'Listened', 'finished': 'Finished'},
+            emptyText: 'Sessions show here as you read. Each one records the module, when, how long and how far.',
+            entries: [
+              for (final x in recent)
+                ActivityEntry(
+                  day: x.started,
+                  at: x.started,
+                  kind: x.finished ? 'finished' : (x.kind == 'listen' ? 'listen' : 'lesson'),
+                  icon: x.kind == 'listen' ? Icons.headphones_rounded : (x.finished ? Icons.task_alt_rounded : Icons.chrome_reader_mode_rounded),
+                  color: x.finished ? C.green : (x.kind == 'listen' ? C.cyan : C.greenBright),
+                  title: x.title,
+                  detail: [
+                    s.courseTitles[x.course] ?? x.course,
+                    if (x.wordsRead > 0) '${_compact(x.wordsRead)} words',
+                    '${(x.maxFraction * 100).round()}% through',
+                    _mins(x.minutes),
+                  ].join(' · '),
+                ),
             ],
           );
         },

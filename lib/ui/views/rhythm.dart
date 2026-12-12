@@ -458,24 +458,20 @@ class _RhythmViewState extends State<RhythmView> {
   // ---------- Activity ----------
 
   Widget _activity(BuildContext context, _Model m) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SectionLabel('The year'),
-      Panel(child: _Heatmap(days: m.days)),
-      const SizedBox(height: 6),
-      Text('Every square is a day: commits, lessons, journal, tasks and ticked habits together.', style: T.tiny),
-      const SectionLabel('Day by day'),
-      // BI26121216: the shared activity timeline: each day's habits, sleep, reading, focus and steps as entries.
-      ActivityTimeline(
-        scrollable: false,
-        padding: EdgeInsets.zero,
-        today: m.today,
-        kindLabels: const {'habit': 'Habits', 'sleep': 'Sleep', 'study': 'Reading', 'focus': 'Focus', 'steps': 'Steps'},
-        emptyText: 'Nothing recorded in the last three weeks.',
-        entries: [
-          for (var i = 0; i < 21; i++) ..._rhythmDayEntries(m, m.today.subtract(Duration(days: i))),
-        ],
-      ),
-    ]);
+    // BI26121240: the shared Activity layout (iSpark's): the year in a card, then each day on the timeline.
+    return ActivityPage(
+      scrollable: false,
+      padding: EdgeInsets.zero,
+      title: 'The year',
+      caption: 'Every square is a day: commits, lessons, journal, tasks and ticked habits together.',
+      map: _Heatmap(days: m.days),
+      today: m.today,
+      kindLabels: const {'habit': 'Habits', 'sleep': 'Sleep', 'study': 'Reading', 'focus': 'Focus', 'steps': 'Steps'},
+      emptyText: 'Nothing recorded in the last three weeks.',
+      entries: [
+        for (var i = 0; i < 21; i++) ..._rhythmDayEntries(m, m.today.subtract(Duration(days: i))),
+      ],
+    );
   }
 }
 
