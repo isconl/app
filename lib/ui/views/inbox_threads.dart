@@ -62,12 +62,84 @@ class ThreadRow {
   /// Links from bare-link rows that followed this message within ten minutes, same direction.
   final List<String> extraLinks;
 
-  bool get outbound => fmt.s(message['DIRECTION']) == 'out';
+  bool get outbound => isOwnMessage(message);
   DateTime? get time => fmt.parseDate(receivedAt(message));
+}
+
+/// BI26121217 (Sconl, 12 Dec 2026: "I need the parser to be even more intelligent to separate and render well,
+/// messages from them on the left side and messages from me on the right side"). The names Sconl's own messages
+/// carry in imported chats and feeds.
+const ownSenderNames = {'you', 'me', 'sconl', 'sconl peter', 'peter sconl', 'sconl.vv', '@sconl.vv', 'sconl.vv (you)'};
+
+/// A sender string reduced for comparison: lowercase, no angle-bracket address, no "~" or leading/trailing marks.
+String _senderKey(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp(r'<[^>]*>'), '')
+    .replaceAll(RegExp(r'^[\s~@]+|[\s:]+$'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// True when the message is Sconl's own: sent from the app or a bridge (DIRECTION out, FROM_ME), or imported with
+/// his name, "You" or his address as the sender.
+bool isOwnMessage(Map<String, dynamic> m) {
+  final dir = fmt.s(m['DIRECTION']).toLowerCase();
+  if (dir == 'out' || dir == 'outbound' || dir == 'sent') return true;
+  if (dir == 'in' && fmt.s(m['SENDER']).isEmpty) return false;
+  final fromMe = m['FROM_ME'] ?? m['fromMe'];
+  if (fromMe == true || '$fromMe'.toLowerCase() == 'true' || '$fromMe' == '1') return true;
+  final sender = _senderKey(fmt.s(m['SENDER']));
+  if (sender.isEmpty) return false;
+  if (ownSenderNames.contains(sender)) return true;
+  final addr = RegExp(r'<([^>]+)>').firstMatch(fmt.s(m['SENDER']))?.group(1)?.toLowerCase() ?? sender;
+  return addr.startsWith('sconl.vv@') || addr.startsWith('sconl@') || addr.startsWith('sconlpeter');
+}
+
+/// WhatsApp export lines: `[12/11/26, 9:01 PM] Name: text`, `12/11/2026, 21:01 - Name: text`, and the Desktop
+/// time-first copy `[21:01, 12/11/2026] Name: text`.
+final _chatLine = RegExp(
+    r'^\[?\s*(?:(\d{1,2}[/.]\d{1,2}[/.]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)|(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?),?\s+(\d{1,2}[/.]\d{1,2}[/.]\d{2,4}))\s*\]?\s*(?:-\s*)?([^:]{1,60}?):\s(.*)$',
+    caseSensitive: false);
+
+/// BI26121217: a message whose body is a pasted run of chat lines (two or more `time Name: text` lines) is split into
+/// one message per line, each with its own sender, so each side lands where it belongs. Lines that carry on a message
+/// join the one above. A body that is not a transcript comes back as the single message it was.
+List<Map<String, dynamic>> splitChatTranscript(Map<String, dynamic> m) {
+  final body = fmt.s(m['BODY']);
+  if (!body.contains('\n')) return [m];
+  final lines = body.split('\n');
+  final hits = lines.where((l) => _chatLine.hasMatch(l.trim())).length;
+  if (hits < 2) return [m];
+  final out = <Map<String, dynamic>>[];
+  var i = 0;
+  for (final raw in lines) {
+    final l = raw.trim();
+    final x = _chatLine.firstMatch(l);
+    if (x == null) {
+      if (out.isNotEmpty && l.isNotEmpty) out.last['BODY'] = '${out.last['BODY']}\n$l';
+      continue;
+    }
+    final sender = x.group(5)!.trim();
+    out.add({
+      ...m,
+      'ID': '${fmt.s(m['ID'])}#${i++}',
+      'SENDER': sender,
+      'DIRECTION': ownSenderNames.contains(_senderKey(sender)) ? 'out' : 'in',
+      'BODY': x.group(6)!.trim(),
+      // The parent's time plus the line's order in milliseconds, so the split rows sort in the order they were written.
+      'RECEIVED_AT': _nudged(receivedAt(m), i),
+    });
+  }
+  return out.isEmpty ? [m] : out;
+}
+
+String _nudged(String iso, int ms) {
+  final t = DateTime.tryParse(iso);
+  return t == null ? iso : t.add(Duration(milliseconds: ms)).toIso8601String();
 }
 
 /// A thread's visible rows, oldest first: notices dropped, link-only rows folded into the message before them.
 List<ThreadRow> threadRows(List<Map<String, dynamic>> messages) {
+  messages = [for (final m in messages) ...splitChatTranscript(m)];
   final sorted = [...messages]..sort((a, b) => receivedAt(a).compareTo(receivedAt(b)));
   final shown = <ThreadRow>[];
   for (final m in sorted) {
@@ -78,7 +150,7 @@ List<ThreadRow> threadRows(List<Map<String, dynamic>> messages) {
         if (shown.isNotEmpty) {
           final prev = shown.last;
           final a = prev.time, b = fmt.parseDate(receivedAt(m));
-          final sameWay = prev.outbound == (fmt.s(m['DIRECTION']) == 'out');
+          final sameWay = prev.outbound == isOwnMessage(m);
           if (sameWay && a != null && b != null && b.difference(a).abs() <= const Duration(minutes: 10)) {
             prev.extraLinks.addAll(linksIn(fmt.s(m['BODY'])));
             continue;

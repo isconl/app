@@ -316,7 +316,9 @@ class _InboxViewState extends State<InboxView> {
               listenable: Listenable.merge([services.store.state, services.store.jira, services.store.buffer]),
               builder: (context, _) => _overview(context, _dash(services, fmt.lm(fmt.m(services.store.state.value)['feed']))),
             )),
-            for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i)),
+            // BI26121217: All is the conversations list, and its icon says so.
+            for (var i = 0; i < tabLabels.length; i++)
+              SpaceTab(tabLabels[i], _part(context, i), icon: tabLabels[i] == 'All' ? Icons.forum_rounded : null),
           ],
         ),
         Positioned(
