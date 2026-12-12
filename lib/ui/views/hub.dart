@@ -290,6 +290,8 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
     return SpaceView(
       space: 'hub',
       showSearch: false,
+      // BI26121210: Commander has the date and time at the top, so no rail view label.
+      showViewLabel: false,
       top: _buildDate(now),
       tabs: [for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(i))],
     );
