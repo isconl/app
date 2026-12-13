@@ -381,6 +381,12 @@ class LearningStats {
   late final Map<String, double> minutesByTrack;
   late final Map<String, double> minutesByCourse;
   late final Map<String, String> courseTitles;
+
+  /// BI26121323: each course's track, so its bar takes the track's colour.
+  late final Map<String, String> courseTrack;
+
+  /// BI26121323: when each course was last read, for "the top five" (most recent activity).
+  late final Map<String, DateTime> lastByCourse;
   late final double readMinutes, listenMinutes;
   late final int currentStreak, longestStreak, activeDays365;
   late final double today, week, prevWeek, month, prevMonth, total;
@@ -428,6 +434,8 @@ class LearningStats {
     s.minutesByTrack = {};
     s.minutesByCourse = {};
     s.courseTitles = {};
+    s.courseTrack = Map.of(courseTrack);
+    s.lastByCourse = {};
     var read = 0.0, listen = 0.0, words = 0, finished = 0, longest = 0.0, depthSum = 0.0;
     s.depthBuckets = List.filled(4, 0);
     final touched = <String>{};
@@ -440,6 +448,7 @@ class LearningStats {
       final track = courseTrack[x.course] ?? '';
       s.minutesByTrack[track] = (s.minutesByTrack[track] ?? 0) + m;
       s.minutesByCourse[x.course] = (s.minutesByCourse[x.course] ?? 0) + m;
+      s.lastByCourse[x.course] = x.started;
       if (x.kind == 'listen') {
         listen += m;
       } else {

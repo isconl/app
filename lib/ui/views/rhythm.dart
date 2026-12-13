@@ -67,7 +67,7 @@ class _Model {
     active = [for (final h in habits) if (!habitArchived(h)) h];
     archived = [for (final h in habits) if (habitArchived(h)) h];
     due = [for (final h in active) if (dueOn(h, today)) h];
-    stats = {for (final h in active) fmt.s(h['id']): habitStats(h, today, (d) => kept(h, d))};
+    stats = {for (final h in active) fmt.s(h['id']): habitStats(h, today, (d) => kept(h, d), missed: (d) => missedOn(logs, fmt.s(h['id']), d))};
   }
   final List<Map<String, dynamic>> habits;
   final Map<String, dynamic> logs;
@@ -188,14 +188,16 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
         ],
         blocks: [
-          // BI26121219: the fortnight's line on the Overview, then the day.
-          DashBlock(
-            title: 'The last 14 days',
-            caption: 'Share of due habits kept each day.',
-            accent: C.greenBright,
-            child: TrendLine(values: _keptPerDay(m, 14), height: 90),
+          // BI26121325 (Sconl, 13 Dec 2026): the mental state card takes the fortnight's place above My day.
+          const DashBlock(
+            title: 'Mental state',
+            caption: 'Mood, energy and stress, read from the notes.',
+            accent: C.violet,
+            section: 'Mind',
+            child: _MoodBlock(),
           ),
           DashBlock(
+            section: 'Today',
             title: 'My day',
             caption: 'Where the day stands and the one thing to do next.',
             child: _MyDay(
@@ -573,6 +575,12 @@ class _HabitInsight extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(stats.title, style: T.w600(T.body2.copyWith(color: C.text)))),
             Text('${stats.streak} d now · best ${stats.best} d', style: T.monoSmall.copyWith(color: C.amber)),
+            // BI26121320: the Missed answers, counted apart from days simply left open.
+            if (stats.missed30 > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text('missed ${stats.missed30} in 30 d', key: const Key('habit-missed30'), style: T.monoSmall.copyWith(color: C.red)),
+              ),
           ]),
           const SizedBox(height: 8),
           Row(children: [

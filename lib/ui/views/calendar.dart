@@ -14,6 +14,7 @@ import 'isignal_dashboard.dart';
 import '../../util/key_dates.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/reminders_card.dart';
 import '../widgets/dot_glyph.dart';
 import '../widgets/common.dart';
 import '../widgets/month_grid.dart';
@@ -414,6 +415,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           ),
         ],
         _KeyDates(onAdd: () => _addDateSheet(context)),
+        // BI26121322: reminders sit apart from events and key dates, as chips to check off, with their switches.
+        const Padding(padding: EdgeInsets.only(top: 10), child: RemindersCard()),
       ],
     );
   }

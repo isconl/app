@@ -7,6 +7,7 @@ import '../../data/note_entries.dart' show parseNoteEntries, NoteEntry, noteLong
 import '../../util/equicycle.dart' show EquicycleYears;
 import '../../util/note_groups.dart';
 import '../note_spot.dart';
+import '../widgets/privacy_veil.dart';
 import '../widgets/note_card.dart' show showNoteCard;
 import '../widgets/rich_note_controller.dart' show richNoteSpan;
 import '../../theme.dart';
@@ -396,7 +397,8 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     // A search opens every folder that holds a match, so a hit is never hidden.
     final searching = _query.isNotEmpty;
     final elsewhere = [for (final e in _elsewhere) if (_matches(e.title, e.preview, e.courseTitle)) e];
-    return RefreshIndicator(
+    // BI26121327: his notes are private; they show only while the logo has been held.
+    return Veiled(child: RefreshIndicator(
       onRefresh: _syncNow,
       color: C.green,
       backgroundColor: C.surface,
@@ -495,6 +497,6 @@ class _StudyNotesViewState extends State<StudyNotesView> {
           ],
         ],
       ),
-    );
+    ));
   }
 }

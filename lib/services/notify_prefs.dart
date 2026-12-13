@@ -22,7 +22,8 @@ enum NotifyKind {
   weatherMorning('Morning weather', "Today's forecast for where you are"),
   weatherRain('Rain coming', 'When rain is likely in the next two hours'),
   habits('Habit reminders', 'At the times set on each habit, asking whether it is done'),
-  focus('Focus session', 'When a focus session reaches its planned end');
+  focus('Focus session', 'When a focus session reaches its planned end'),
+  reminders('Reminders', 'Things to do, repeating until checked off');
 
   const NotifyKind(this.label, this.detail);
   final String label;

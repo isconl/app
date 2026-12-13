@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/reminders_card.dart';
 import '../widgets/key_dates_strip.dart';
 import '../widgets/world_clock.dart';
 
@@ -114,7 +115,14 @@ class ISignalDashboard extends StatelessWidget {
               key: const Key('isignal-dashboard'),
               // BI26120503: the world clock, three working markets side by side, near the top.
               // BI26121211: the key dates get the same entry strip, right under it.
-              top: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [WorldClockStrip(), SizedBox(height: 8), KeyDatesStrip()]),
+              // BI26121322: today's reminders under them, chips to check off, never time blocks.
+              top: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                WorldClockStrip(),
+                SizedBox(height: 8),
+                KeyDatesStrip(),
+                SizedBox(height: 8),
+                RemindersCard(),
+              ]),
               hero: DashHero(
                 main: DashStat(
                   label: 'Today',

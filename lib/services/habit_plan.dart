@@ -66,6 +66,15 @@ bool dueOn(Map<String, dynamic> h, DateTime day) {
 
 bool loggedOn(Map<String, dynamic> logs, String id, DateTime day) => fmt.b(fmt.m(logs[fmt.isoDate(day)])[id]);
 
+/// BI26121320: answered either way for [day]: kept (true) or marked Missed (false). A missed habit stops nudging.
+bool answeredOn(Map<String, dynamic> logs, String id, DateTime day) => fmt.m(logs[fmt.isoDate(day)]).containsKey(id);
+
+/// BI26121320: marked Missed for [day] (the notification's Missed button, or by hand).
+bool missedOn(Map<String, dynamic> logs, String id, DateTime day) {
+  final v = fmt.m(logs[fmt.isoDate(day)])[id];
+  return v == false;
+}
+
 /// What the phone knows about one day, for judging the habits that are not ticked by hand.
 class DayEvidence {
   const DayEvidence({this.wakeMin, this.sleepMin, this.studySecs = 0, this.steps, this.focusSecs = 0});
@@ -200,7 +209,7 @@ List<HabitNudge> planHabitNudges(
     for (final h in habits) {
       final id = fmt.s(h['id']);
       if (id.isEmpty || serverDerivedHabits.contains(id) || !dueOn(h, day)) continue;
-      if (loggedOn(logs, id, day)) continue;
+      if (answeredOn(logs, id, day)) continue;
       final ev = evidence[iso];
       if (ev != null && judged(h, ev) == true) continue;
       for (final r in habitReminders(h)) {
@@ -253,8 +262,12 @@ class HabitStats {
     required this.weeks,
     required this.byWeekday,
     required this.due30,
+    this.missed30 = 0,
   });
   final String id;
+
+  /// BI26121320: due days in the last 30 marked Missed (answered, not just left open).
+  final int missed30;
   final String title;
 
   /// Due days kept in a row, ending today (or yesterday while today is still open).
@@ -293,7 +306,7 @@ class HabitStats {
 }
 
 /// [done] says whether the habit counts as kept on a day (logged by hand, or met by its evidence).
-HabitStats habitStats(Map<String, dynamic> h, DateTime today, bool Function(DateTime day) done) {
+HabitStats habitStats(Map<String, dynamic> h, DateTime today, bool Function(DateTime day) done, {bool Function(DateTime day)? missed}) {
   final t = dayOf(today);
   final id = fmt.s(h['id']);
   // Streak: walk back over due days; today open does not break it.
@@ -331,9 +344,12 @@ HabitStats habitStats(Map<String, dynamic> h, DateTime today, bool Function(Date
     return due == 0 ? null : kept / due;
   }
 
-  var due30 = 0;
+  var due30 = 0, missed30 = 0;
   for (var i = 0; i < 30; i++) {
-    if (dueOn(h, t.subtract(Duration(days: i)))) due30++;
+    final d = t.subtract(Duration(days: i));
+    if (!dueOn(h, d)) continue;
+    due30++;
+    if (missed != null && !done(d) && missed(d)) missed30++;
   }
   final weeks = <double>[];
   for (var w = 11; w >= 0; w--) {
@@ -363,6 +379,7 @@ HabitStats habitStats(Map<String, dynamic> h, DateTime today, bool Function(Date
     weeks: weeks,
     byWeekday: [for (var i = 0; i < 7; i++) wdDue[i] == 0 ? null : wdKept[i] / wdDue[i]],
     due30: due30,
+    missed30: missed30,
   );
 }
 

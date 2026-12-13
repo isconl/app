@@ -87,6 +87,10 @@ class _NoteCardState extends State<NoteCard> {
 
   final _controller = RichNoteController();
   final _focus = FocusNode();
+
+  /// BI26121327: the one text field keeps its state across page turns (the page wrapper is re-keyed for the slide),
+  /// so it never detaches from its focus node and the keyboard never drops between "+" and the first letter.
+  final _fieldKey = GlobalKey(debugLabel: 'note-field');
   List<NoteEntry> _entries = [];
   final Set<String> _savedBefore = {};
   late NoteSpot _spot = widget.spot;
@@ -144,6 +148,7 @@ class _NoteCardState extends State<NoteCard> {
     }
     _controller.removeListener(_onChanged);
     _controller.dispose();
+    _refocus?.cancel();
     _focus.dispose();
     super.dispose();
   }
@@ -322,16 +327,30 @@ class _NoteCardState extends State<NoteCard> {
   /// autofocuses whenever it is built) and the keyboard is only asked for once it does.
   void _focusField() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 20; i++) {
         if (!mounted) return;
         if (_focus.context != null) _focus.requestFocus();
         if (_focus.hasFocus) break;
         await Future<void>.delayed(const Duration(milliseconds: 60));
       }
-      if (mounted && _focus.hasFocus) {
-        SystemChannels.textInput.invokeMethod<void>('TextInput.show').catchError((_) {});
-      }
+      _showKeyboard();
+      // BI26121327 (Sconl, 13 Dec 2026, third time asked): ask again once the page slide (260 ms) has settled, in
+      // case anything in the turn took focus away; a field that still has it just keeps its keyboard.
+      _refocus?.cancel();
+      _refocus = Timer(const Duration(milliseconds: 320), () {
+        if (!mounted) return;
+        if (!_focus.hasFocus && _focus.context != null) _focus.requestFocus();
+        _showKeyboard();
+      });
     });
+  }
+
+  Timer? _refocus;
+
+  void _showKeyboard() {
+    if (mounted && _focus.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show').catchError((_) {});
+    }
   }
 
   void _turn(int delta) {
@@ -607,7 +626,9 @@ class _NoteCardState extends State<NoteCard> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('edited ${noteTime(cur!.edited!)}', style: T.tiny.copyWith(color: C.text3)),
             ),
-          TextField(
+          KeyedSubtree(
+           key: _fieldKey,
+           child: TextField(
             key: const Key('note-field'),
             controller: _controller,
             focusNode: _focus,
@@ -625,6 +646,7 @@ class _NoteCardState extends State<NoteCard> {
               filled: false,
               isDense: true,
             ),
+          ),
           ),
           if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
         ],

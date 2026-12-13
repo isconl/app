@@ -89,8 +89,12 @@ class DashHero {
 
 /// A large card and the two small stats that follow it.
 class DashBlock {
-  const DashBlock({required this.title, this.caption, required this.child, this.accent = C.greenBright, this.pair = const [], this.onTap, this.detail});
+  const DashBlock({required this.title, this.caption, required this.child, this.accent = C.greenBright, this.pair = const [], this.onTap, this.detail, this.section});
   final String title;
+
+  /// BI26121325: a quiet section head drawn above this block (iSpark's "Rhythm", "Progress"). When no block of a
+  /// dashboard names one, its blocks sit under one "In depth" head.
+  final String? section;
   final String? caption;
   final Widget child;
   final Color accent;
@@ -126,8 +130,26 @@ Future<void> showDashDetail(BuildContext context, String title, WidgetBuilder bu
 VoidCallback? _tapOf(BuildContext context, String title, VoidCallback? onTap, WidgetBuilder? detail) =>
     onTap ?? (detail == null ? null : () => showDashDetail(context, title, detail));
 
+/// BI26121325: a quiet section head on an overview, the iSpark style shared by every dashboard.
+class DashSection extends StatelessWidget {
+  const DashSection(this.title, {super.key, this.first = false});
+  final String title;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(2, first ? 4 : 12, 2, 10),
+        child: Text(title, style: T.title.copyWith(fontSize: 15, color: C.text2)),
+      );
+}
+
 class SpaceDashboard extends StatelessWidget {
-  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top});
+  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance'});
+
+  /// BI26121325 (Sconl, 13 Dec 2026: "I love how the ispark overview is organized with labels for the sections such
+  /// as at a glance, progress, rhythm... Have this applied to all overview views"): the head above the grid. Null
+  /// draws none (a view that heads its own sections).
+  final String? glance;
 
   final DashHero hero;
 
@@ -145,9 +167,11 @@ class SpaceDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     var i = 0;
     Widget rise(Widget w) => _Rise(order: i++, child: w);
+    final anyNamed = blocks.any((b) => b.section != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (glance != null) DashSection(glance!, first: true),
         if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 14), child: top)),
         rise(LayoutBuilder(builder: (context, c) {
           // BI26121104: a little more air between the hero and its side cards, app-wide.
@@ -174,7 +198,9 @@ class SpaceDashboard extends StatelessWidget {
         const SizedBox(height: Sz.gap),
         rise(DashTriStrip(stats: tri)),
         const SizedBox(height: 16),
+        if (glance != null && blocks.isNotEmpty && !anyNamed) const DashSection('In depth'),
         for (final b in blocks) ...[
+          if (b.section != null) DashSection(b.section!),
           rise(DashLargeCard(block: b)),
           if (b.pair.isNotEmpty) ...[
             rise(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -11,6 +11,7 @@ import '../../theme.dart';
 import '../note_spot.dart';
 import 'brand.dart' show MonoBrandMark;
 import 'note_card.dart';
+import 'privacy_veil.dart';
 
 /// 5 Dec 2026 (Sconl's note): the logo button is the one primary floating button, on every view, at any time.
 ///
@@ -340,6 +341,11 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: _toggle,
+            // BI26121327: holding the logo shows (or hides again) amounts and private views.
+            onLongPress: () {
+              HapticFeedback.mediumImpact();
+              PrivacyVeil.instance.toggle();
+            },
             child: SizedBox(
               width: 56,
               height: 56,

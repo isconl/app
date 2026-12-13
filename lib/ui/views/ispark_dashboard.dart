@@ -254,6 +254,26 @@ const _palette = [
   Color(0xFFFF7B72), Color(0xFFA8C95A),
 ];
 
+/// BI26121323: the [n] courses with time on them, most recently read first.
+List<MapEntry<String, double>> recentCourses(LearningStats s, int n) {
+  final all = s.minutesByCourse.entries.where((e) => e.value > 0).toList()
+    ..sort((a, b) {
+      final la = s.lastByCourse[a.key], lb = s.lastByCourse[b.key];
+      if (la != null && lb != null && la != lb) return lb.compareTo(la);
+      return b.value.compareTo(a.value);
+    });
+  return all.take(n).toList();
+}
+
+/// BI26121323: how many course bars "Where the time goes" draws.
+const kCourseBarsShown = 5;
+
+/// BI26121323: a course bar's colour is its track's, matching that track's slice (its place in [trackOrder]).
+Color courseBarColor(Map<String, TrackInfo> tracks, List<String> trackOrder, String track) {
+  final i = trackOrder.indexOf(track);
+  return _trackColor(tracks, track, i < 0 ? 0 : i);
+}
+
 Color _trackColor(Map<String, TrackInfo> tracks, String id, int i) {
   final t = tracks[id];
   if (t != null && t.colorValue != 0 && (t.colorValue & 0xFFFFFF) != 0) return Color(t.colorValue);
@@ -415,7 +435,7 @@ class IsparkCharts extends StatelessWidget {
             // large cards, each followed by two small ones. BI26121104: grouped under three quiet section heads
             // (At a glance, Rhythm, Progress) so the long page reads in parts.
             const _Section('At a glance', first: true),
-            SpaceDashboard(top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
+            SpaceDashboard(glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
             const _Section('Rhythm'),
             _last30(s),
             _pair(_DashPairs.after30(s)),
@@ -649,8 +669,9 @@ class IsparkCharts extends StatelessWidget {
   Widget _whereTimeGoes(LearningStats s, Map<String, TrackInfo> tracks) {
     final entries = s.minutesByTrack.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final total = entries.fold<double>(0, (a, e) => a + e.value);
-    final courses = s.minutesByCourse.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
-    final topCourse = courses.isEmpty ? 1.0 : courses.first.value;
+    // BI26121323: the five courses read most recently, each bar sized against the largest of them.
+    final courses = recentCourses(s, kCourseBarsShown);
+    final topCourse = courses.isEmpty ? 1.0 : courses.map((e) => e.value).reduce(math.max);
     return _Card(
       title: 'Where the time goes',
       caption: total <= 0 ? 'Shows once a module has been read on this phone.' : 'By track, then the courses with the most time.',
@@ -707,7 +728,9 @@ class IsparkCharts extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 14),
-              for (final e in courses.take(6))
+              // BI26121323 (Sconl, 13 Dec 2026): the top five courses, each bar in its track's colour (the same
+              // colour as the track's slice above), not one colour for all.
+              for (final e in courses.take(kCourseBarsShown))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -729,7 +752,7 @@ class IsparkCharts extends StatelessWidget {
                           value: t,
                           minHeight: 6,
                           backgroundColor: C.surface,
-                          color: const Color(0xFFBC8CFF),
+                          color: courseBarColor(tracks, entries.map((x) => x.key).toList(), s.courseTrack[e.key] ?? ''),
                         ),
                       ),
                     ),

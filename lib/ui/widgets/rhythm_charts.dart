@@ -29,7 +29,8 @@ const moodAspects = <MoodAspect>[
 ];
 
 /// The time ranges the chart can cover.
-const moodRanges = <(String, int)>[('7d', 7), ('30d', 30), ('90d', 90), ('1y', 365)];
+/// BI26121325 (Sconl, 13 Dec 2026): 28 and 84 days are exactly one and three Equicycle cycles; ten years for the long view.
+const moodRanges = <(String, int)>[('7d', 7), ('28d', 28), ('84d', 84), ('1y', 365), ('10y', 3650)];
 
 /// Per-aspect points for the last [days] days ending [today], x = day index from the range start. Missing days are
 /// gaps, never zeros.
@@ -73,7 +74,8 @@ class _MentalStateChartState extends State<MentalStateChart> {
     final series = moodSeries(widget.rows, widget.today ?? DateTime.now(), days);
     final any = series.values.any((s) => s.isNotEmpty);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
+      // Five ranges: a wrap, so a narrow card never clips 10y.
+      Wrap(runSpacing: 4, children: [
         for (var i = 0; i < moodRanges.length; i++)
           Padding(
             padding: const EdgeInsets.only(right: 6),

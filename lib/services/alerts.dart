@@ -13,6 +13,9 @@ import '../data/analytics.dart';
 import 'close_feed.dart' show CloseNotice;
 import 'notify_plans.dart' show PlannedNotice;
 import 'notify_prefs.dart';
+import 'habit_answers.dart';
+
+export 'habit_answers.dart' show HabitAnswer, habitAnswerOf, reminderQueuePrefix;
 
 /// System notifications for high-severity agent alerts discovered on sync.
 /// No web implementation is registered for this plugin, so it stays quietly
@@ -67,12 +70,14 @@ class AlertService {
         if (p.startsWith(tripPayloadPrefix)) onTrip?.call(p.substring(tripPayloadPrefix.length));
         if (p.startsWith(slateRowPayloadPrefix)) onSlateRow?.call(p.substring(slateRowPayloadPrefix.length));
         if (p == blocksPayload || p == weatherPayload || p == focusPayload) onOpen?.call(p);
-        // BI26121102: a habit reminder. "Done" ticks the habit for its day; a tap on the body opens Rhythm.
-        if (p.startsWith(habitPayloadPrefix)) {
-          final parts = p.substring(habitPayloadPrefix.length).split(':');
-          if (parts.length == 2) onHabit?.call(parts[0], parts[1], r.actionId == habitDoneAction);
+        // BI26121102 / BI26121320: a habit reminder. Done ticks the habit for its day, Missed books it as missed; a
+        // tap on the body opens Rhythm.
+        if (p.startsWith(habitPayloadPrefix) || p.startsWith(reminderPayloadPrefixConst)) {
+          final a = habitAnswerOf(p, r.actionId);
+          if (a != null) onHabit?.call(a.habitId, a.date, a.answer);
         }
       },
+      onDidReceiveBackgroundNotificationResponse: habitAnswerInBackground,
     );
     if (askPermission) {
       await _plugin
@@ -353,10 +358,12 @@ class AlertService {
   /// Opens the screen a block or weather notification belongs to.
   void Function(String payload)? onOpen;
 
-  /// BI26121102: a habit reminder was answered: the habit id, its day (yyyy-mm-dd), and true when "Done" was tapped.
-  void Function(String habitId, String date, bool done)? onHabit;
-  static const habitPayloadPrefix = 'habit:';
-  static const habitDoneAction = 'habit_done';
+  /// BI26121102 / BI26121320: a habit reminder was answered: the habit id, its day (yyyy-mm-dd), and the answer:
+  /// `done`, `missed`, or null for a tap on the body.
+  void Function(String habitId, String date, String? answer)? onHabit;
+  static const habitPayloadPrefix = habitPayloadPrefixConst;
+  static const habitDoneAction = habitDoneActionConst;
+  static const habitMissedAction = habitMissedActionConst;
   static const focusPayload = 'focus';
   static const _habitBase = 9700;
   static const _habitSlots = 40;
@@ -380,8 +387,13 @@ class AlertService {
           importance: Importance.high,
           priority: Priority.high,
           color: const Color.fromARGB(255, 0x3F, 0xB9, 0x50),
+          // BI26121320 (Sconl, 13 Dec 2026): two one-word answers, taken without opening the app; the answer is
+          // queued on the phone (habitAnswerInBackground) and booked through the outbox when the app next runs.
           actions: n.ask
-              ? const [AndroidNotificationAction(habitDoneAction, 'Done', showsUserInterface: true, cancelNotification: true)]
+              ? const [
+                  AndroidNotificationAction(habitDoneAction, 'Done', cancelNotification: true),
+                  AndroidNotificationAction(habitMissedAction, 'Missed', cancelNotification: true),
+                ]
               : null,
         ),
       );
@@ -393,6 +405,43 @@ class AlertService {
         details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: n.payload,
+      );
+      i++;
+    }
+  }
+
+  static const _reminderBase = 9800;
+  static const _reminderSlots = 60;
+
+  /// BI26121322: the reminder fires for the next day and a half, replacing the last plan. Each carries a Done
+  /// button that checks the occurrence off (queued, like the habit answers, when the app is closed).
+  Future<void> scheduleReminders(List<({DateTime at, String id, String title, String body, String day})> fires) async {
+    if (!_ready) return;
+    for (var i = 0; i < _reminderSlots; i++) {
+      await _plugin.cancel(_reminderBase + i);
+    }
+    if (!_on(NotifyKind.reminders)) return;
+    var i = 0;
+    for (final f in fires.take(_reminderSlots)) {
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'isconl_reminders',
+          'Reminders',
+          channelDescription: 'Things to do, repeating until checked off',
+          importance: Importance.high,
+          priority: Priority.high,
+          color: Color.fromARGB(255, 0xD2, 0x99, 0x22),
+          actions: [AndroidNotificationAction(reminderDoneActionConst, 'Done', cancelNotification: true)],
+        ),
+      );
+      await _plugin.zonedSchedule(
+        _reminderBase + i,
+        f.title,
+        f.body,
+        tz.TZDateTime.from(f.at.toUtc(), tz.UTC),
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: '$reminderPayloadPrefixConst${f.id}:${f.day}',
       );
       i++;
     }

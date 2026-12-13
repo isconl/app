@@ -1,3 +1,4 @@
+import '../widgets/privacy_veil.dart';
 import '../widgets/entity_logo.dart';
 import 'dart:async';
 import '../widgets/dashboard/space_dashboard.dart';
@@ -141,9 +142,12 @@ class _FinanceViewState extends State<FinanceView> {
 
   /// A tab whose body comes from the finance summary snapshot.
   Widget _financeTab(AppServices services, Widget Function(BuildContext, Map<String, dynamic>) body) {
-    return SnapshotView(
-      snapshot: services.store.finance,
-      builder: (context, data) => body(context, fmt.m(data)),
+    // BI26121327: amounts stay veiled until the logo is held.
+    return Veiled(
+      child: SnapshotView(
+        snapshot: services.store.finance,
+        builder: (context, data) => body(context, fmt.m(data)),
+      ),
     );
   }
 
@@ -622,13 +626,13 @@ class _FinanceViewState extends State<FinanceView> {
   }
 
   /// Transactions: the whole book, newest first, filtered by account, envelope (category), month and type.
-  Widget _transactionsTab(AppServices services) => _TransactionsTab(
+  Widget _transactionsTab(AppServices services) => Veiled(child: _TransactionsTab(
         key: ValueKey('tx-${_filter.hashCode}'),
         data: LedgerData(services.api),
         filter: _filter,
         accounts: realAccounts(fmt.lm(fmt.m(services.store.finance.value)['accounts'])),
         onFilter: (f) => setState(() => _filter = f),
-      );
+      ));
 
   Future<void> _openSearch(BuildContext ctx) async {
     final fin = fmt.m(AppScope.of(ctx).store.finance.value);

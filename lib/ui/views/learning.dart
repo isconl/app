@@ -1350,6 +1350,59 @@ String moduleStatusWords(String status) => switch (status.toLowerCase()) {
 @visibleForTesting
 /// BI26101803: the line under a module's heading in the list. The module's own `subtitle`; until the content has one
 /// (CI26101803), the first sentence of its objective, cut to 80 characters.
+/// BI26121321: the date a module's issue goes out, from `publish_date` on the module (or its manifest entry), or null.
+DateTime? modulePublishDate(Map<String, dynamic> lesson, [Map<String, dynamic>? manifest]) {
+  for (final src in [lesson, if (manifest != null) manifest]) {
+    final raw = fmt.s(src['publish_date'] ?? src['publishDate'] ?? src['PUBLISH_DATE']).trim();
+    if (raw.isEmpty) continue;
+    final d = DateTime.tryParse(raw.length >= 10 ? raw.substring(0, 10) : raw);
+    if (d != null) return d;
+  }
+  return null;
+}
+
+/// BI26121321: "Tue 5 Jan 2027" in a quiet pill in the track's colour; the year only when it is not this year.
+class PublishDatePill extends StatelessWidget {
+  const PublishDatePill({super.key, required this.date, this.color = C.green, this.now});
+  final DateTime date;
+  final Color color;
+  final DateTime? now;
+
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  static String label(DateTime d, {DateTime? now}) {
+    final year = d.year == (now ?? DateTime.now()).year ? '' : ' ${d.year}';
+    return '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}$year';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final past = date.isBefore(DateUtils.dateOnly(now ?? DateTime.now()));
+    final tint = past ? C.text3 : color;
+    return Padding(
+      padding: const EdgeInsets.only(top: 3, bottom: 1),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          key: const Key('module-publish-pill'),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: tint.withValues(alpha: 0.35), width: 0.8),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.event_outlined, size: 11, color: tint),
+            const SizedBox(width: 4),
+            Text(label(date, now: now), style: T.tiny.copyWith(color: tint, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 String moduleSubtitle(Map<String, dynamic> lesson) {
   final own = stripEmoji(fmt.s(lesson['subtitle'] ?? lesson['SUBTITLE']));
   if (own.isNotEmpty) return own;
@@ -1525,6 +1578,7 @@ class LessonRow extends StatelessWidget {
     final numStr = numVal.toString().padLeft(2, '0');
     final subtitle = moduleSubtitle(lesson);
     final m = lib?.manifestEntry(courseId, file);
+    final publishOn = modulePublishDate(lesson, m);
     final meta = moduleMetaLine(
       lesson: lesson,
       manifest: m,
@@ -1596,6 +1650,9 @@ class LessonRow extends StatelessWidget {
                         color: shown == 'done' ? C.text3 : C.text,
                       ),
                     ),
+                    // BI26121321 (Sconl, 13 Dec 2026): a course written ahead of its newsletter (Before You Decide)
+                    // carries each issue's Tuesday as `publish_date`; it shows as a small pill under the title.
+                    if (publishOn != null) PublishDatePill(date: publishOn, color: trackColor),
                     // BI26101803 (Sconl, 18 Oct, reversing 6 Oct): a subtitle under the heading, as tracks and courses have.
                     if (subtitle.isNotEmpty)
                       Padding(
