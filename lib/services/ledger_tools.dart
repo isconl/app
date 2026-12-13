@@ -36,6 +36,45 @@ bool isRealAccount(Map<String, dynamic> a) {
   return bal != 0 || v('NOTE').isNotEmpty || v('INSTITUTION').isNotEmpty;
 }
 
+/// BI26121326 (architecture 13 Dec, section 7): the group an account sits in, and its sub-group. Groups, in order:
+/// Banks (Checking, Savings), Mobile money, Cards, Business (tills and business accounts), Other. Read from the
+/// account's TYPE, OWNER and NAME; the numbers themselves are data, never written in code.
+const accountGroupOrder = ['Banks', 'Mobile money', 'Cards', 'Business', 'Other'];
+
+(String, String) accountGroup(Map<String, dynamic> a) {
+  String v(String k) {
+    final x = '${a[k] ?? ''}'.trim().toLowerCase();
+    return x == '-' ? '' : x;
+  }
+
+  final type = v('TYPE'), owner = v('OWNER'), name = v('NAME');
+  final text = '$type $name';
+  if (text.contains('till') || text.contains('business') || text.contains('paybill') || (owner.isNotEmpty && owner != 'personal' && owner != 'me')) {
+    return ('Business', text.contains('till') ? 'Tills' : 'Accounts');
+  }
+  if (text.contains('card') || text.contains('prepaid')) return ('Cards', '');
+  if (text.contains('mpesa') || text.contains('m-pesa') || text.contains('mobile') || text.contains('shwari') || text.contains('fuliza') || text.contains('airtel')) {
+    return ('Mobile money', '');
+  }
+  if (text.contains('bank') || text.contains('saving') || text.contains('checking') || text.contains('current') || v('INSTITUTION').isNotEmpty) {
+    return ('Banks', text.contains('saving') ? 'Savings' : 'Checking');
+  }
+  return ('Other', '');
+}
+
+/// Accounts by group (in [accountGroupOrder]), then sub-group, keeping the ledger's order inside each.
+List<(String group, List<(String sub, List<Map<String, dynamic>>)>)> groupAccounts(List<Map<String, dynamic>> accounts) {
+  final by = <String, Map<String, List<Map<String, dynamic>>>>{};
+  for (final a in accounts) {
+    final (g, sub) = accountGroup(a);
+    by.putIfAbsent(g, () => {}).putIfAbsent(sub, () => []).add(a);
+  }
+  return [
+    for (final g in accountGroupOrder)
+      if (by[g] != null) (g, [for (final e in by[g]!.entries) (e.key, e.value)]),
+  ];
+}
+
 /// The accounts worth showing, in the ledger's order.
 List<Map<String, dynamic>> realAccounts(List<Map<String, dynamic>> all) => [for (final a in all) if (isRealAccount(a)) a];
 

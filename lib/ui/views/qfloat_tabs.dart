@@ -153,9 +153,27 @@ class _QFloatAssetsState extends State<QFloatAssets> {
     if (accounts.isEmpty) return const SizedBox.shrink();
     return _Card(
       title: 'Accounts',
-      child: Column(children: [
-        for (final a in accounts)
+      // BI26121326: grouped as Banks (Checking, Savings), Mobile money, Cards, Business, Other.
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (group, subs) in groupAccounts(accounts)) ...[
           Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 2),
+            child: Text(group.toUpperCase(), key: Key('account-group-$group'), style: T.label.copyWith(color: C.text3, letterSpacing: 0.8, fontSize: 10)),
+          ),
+          for (final (sub, list) in subs) ...[
+            if (sub.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 2, top: 2),
+                child: Text(sub, style: T.tiny.copyWith(color: C.text3, fontWeight: FontWeight.w600)),
+              ),
+            for (final a in list) _accountRow(a),
+          ],
+        ],
+      ]),
+    );
+  }
+
+  Widget _accountRow(Map<String, dynamic> a) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(children: [
               Icon(_accountIcon(fmt.s(a['TYPE'])), size: 16, color: C.text3),
@@ -169,10 +187,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
               Text(fmt.money(a['BALANCE'], currency: fmt.s(a['CURRENCY']).isEmpty || fmt.s(a['CURRENCY']) == '-' ? _cur : fmt.s(a['CURRENCY'])),
                   style: T.mono.copyWith(color: _num(a['BALANCE']) < 0 ? C.amber : C.text)),
             ]),
-          ),
-      ]),
-    );
-  }
+          );
 
   static IconData _accountIcon(String type) {
     final t = type.toLowerCase();

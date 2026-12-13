@@ -24,6 +24,7 @@ import '../../services/slate_hub_client.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
+import '../widgets/privacy_veil.dart';
 import '../widgets/common.dart';
 import 'hold_space.dart' show openHoldEntry;
 import 'circle.dart' show CircleView;
@@ -47,6 +48,54 @@ class DocketEngagement {
   /// The registry detail (people, decisions, risks), or null when the registry does not list it.
   Snapshot? registry(Store store) =>
       corporateId.isEmpty ? null : store.detail('corporate', corporateId, '/api/corporate/detail?id=${Uri.encodeQueryComponent(corporateId)}');
+}
+
+/// BI26121324: the balance still owed across an engagement's receivables (`[{month, fee, paid, paidOn, note}]`), in
+/// words. Amounts come from the registry's data on the server, never from this public code.
+String receivablesOutstanding(List<Map<String, dynamic>> rows) {
+  var owed = 0.0;
+  var cur = 'KES';
+  for (final r in rows) {
+    final fee = fmt.d(r['fee']), paid = fmt.d(r['paid']);
+    if (fee > paid) owed += fee - paid;
+    if (fmt.s(r['currency']).isNotEmpty) cur = fmt.s(r['currency']);
+  }
+  return owed <= 0 ? 'settled' : '${fmt.money(owed, currency: cur)} outstanding';
+}
+
+/// One line per month: the fee, what was paid and when, and the balance.
+class ReceivablesTable extends StatelessWidget {
+  const ReceivablesTable({super.key, required this.rows});
+  final List<Map<String, dynamic>> rows;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(fmt.s(r['month']), style: T.body2.copyWith(color: C.text)),
+                  Text(
+                    [
+                      'fee ${fmt.money(r['fee'], currency: fmt.s(r['currency']).isEmpty ? 'KES' : fmt.s(r['currency']))}',
+                      if (fmt.d(r['paid']) > 0) 'paid ${fmt.money(r['paid'], currency: fmt.s(r['currency']).isEmpty ? 'KES' : fmt.s(r['currency']))}${fmt.s(r['paidOn']).isEmpty ? '' : ' on ${fmt.s(r['paidOn'])}'}',
+                      if (fmt.s(r['note']).isNotEmpty) fmt.s(r['note']),
+                    ].join(' · '),
+                    style: T.small.copyWith(color: C.text3),
+                  ),
+                ]),
+              ),
+              Builder(builder: (_) {
+                final bal = fmt.d(r['fee']) - fmt.d(r['paid']);
+                return Text(bal <= 0 ? 'paid' : fmt.money(bal, currency: fmt.s(r['currency']).isEmpty ? 'KES' : fmt.s(r['currency'])),
+                    key: Key('receivable-${fmt.s(r['month'])}'),
+                    style: T.mono.copyWith(color: bal <= 0 ? C.greenBright : C.amber));
+              }),
+            ]),
+          ),
+      ]);
 }
 
 /// The open rows in a slate rows answer, as plain maps (id, project, type, subset, title, status).
@@ -405,6 +454,13 @@ class _EngagementViewState extends State<EngagementView> {
                       ),
                   ]),
                 ),
+              ],
+              // BI26121324 (Sconl, 13 Dec 2026: "About what wabba owes me, have it documented in my entities or
+              // engagements information"): the registry's receivables, month by month, veiled like every amount.
+              if (fmt.lm(reg['receivables']).isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SectionLabel('Owed to you · ${receivablesOutstanding(fmt.lm(reg['receivables']))}'),
+                Veiled(child: Panel(child: ReceivablesTable(rows: fmt.lm(reg['receivables'])))),
               ],
               if (decisions.isNotEmpty || risks.isNotEmpty) ...[
                 const SizedBox(height: 12),
