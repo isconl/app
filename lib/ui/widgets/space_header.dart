@@ -572,12 +572,13 @@ class _SpaceRailBodyState extends State<SpaceRailBody> {
     if (n.metrics.axis != Axis.vertical) return false;
     // BI26121236: back at the top, or on a page too short to scroll back up, the rail always returns.
     final atTop = n.metrics.pixels <= n.metrics.minScrollExtent + 8 || n.metrics.maxScrollExtent <= 0;
-    final show = atTop ||
-        switch (n.direction) {
-          ScrollDirection.reverse => false, // reading on: the content moves up, the rail steps aside
-          ScrollDirection.forward => true, // heading back up: the rail returns
-          ScrollDirection.idle => _shown,
-        };
+    // The top check applies only once scrolling settles: a downward drag starts at the top, so testing it on
+    // `reverse` kept the rail on screen for good (caught by space_rail_test, 13 Dec 2026).
+    final show = switch (n.direction) {
+      ScrollDirection.reverse => n.metrics.maxScrollExtent <= 0, // reading on: the rail steps aside, unless nothing scrolls
+      ScrollDirection.forward => true, // heading back up: the rail returns
+      ScrollDirection.idle => atTop || _shown,
+    };
     if (show != _shown) setState(() => _shown = show);
     return false;
   }

@@ -14,7 +14,6 @@ import 'package:isconl/services/narration.dart';
 import 'package:isconl/services/session.dart';
 import 'package:isconl/services/sms_ingest.dart';
 import 'package:isconl/services/updater.dart';
-import 'package:isconl/theme.dart';
 import 'package:isconl/ui/shell.dart';
 import 'package:isconl/ui/widgets/global_fab.dart';
 import 'package:isconl/ui/widgets/nav_bar.dart';
@@ -172,9 +171,6 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    Future<void> shot(String n) async {
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('_nav_$n.png'));
-    }
     void navVisible(String where) {
       final bar = find.byType(PillNavBar);
       expect(bar, findsOneWidget, reason: where);

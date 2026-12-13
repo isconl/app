@@ -142,7 +142,8 @@ void main() {
     await t.tap(find.byKey(const Key('article-draft')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text('This hub does not serve that yet.'), findsOneWidget);
+    // BI26121241: the error reports to the app bar's cloud rather than drawing text on the page.
+    expect(find.byKey(const Key('error-in-cloud:This hub does not serve that yet.')), findsOneWidget);
     expect(find.byKey(const Key('article-proposal')), findsNothing);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
