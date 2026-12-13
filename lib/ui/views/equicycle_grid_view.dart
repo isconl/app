@@ -14,7 +14,7 @@ import '../../services/weather.dart';
 /// day; moon and rains overlays that can be switched off; and a year view with all 13 cycles in a scrolling column. Everything
 /// comes from the calendar service through [EquicycleGrids]; nothing here does calendar arithmetic.
 class EquicycleGridView extends StatefulWidget {
-  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage, this.onGregorian, this.onPlanner, this.dayCard});
+  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage, this.onGregorian, this.onPlanner, this.dayCard, this.remindersOn = false, this.onReminders});
 
   /// Events by `YYYY-MM-DD`, for the dot on a day that has any.
   final Map<String, List<Map<String, dynamic>>> byDay;
@@ -33,6 +33,10 @@ class EquicycleGridView extends StatefulWidget {
 
   /// 5 Dec 2026: the view toggle cycles cycle, year, planner; the planner is drawn by the calendar, so this hands over.
   final VoidCallback? onPlanner;
+
+  /// BI26121329: the Reminders toggle in the row (shows or hides the day's reminders under the grid).
+  final bool remindersOn;
+  final VoidCallback? onReminders;
 
   /// 5 Dec 2026: the selected day's weather and events, shown above the grid (under the cycle line), not below it.
   final Widget? dayCard;
@@ -270,6 +274,8 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
           on: _weather,
           onTap: () => setState(() => _weather = !_weather),
         ),
+        if (widget.onReminders != null)
+          EqIconToggle(key: const Key('eq-reminders'), icon: Icons.task_alt_rounded, tip: 'Reminders', on: widget.remindersOn, onTap: widget.onReminders),
         EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian),
       ]),
     ]);

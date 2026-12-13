@@ -258,14 +258,23 @@ class _StripItem extends StatelessWidget {
     final diffLabel = diff == Duration.zero ? 'same' : '${h > 0 ? '+' : '−'}${h.abs() == h.abs().roundToDouble() ? h.abs().round() : h.abs()} h';
     return Container(
       key: Key('world-clock-strip-${city.id}'),
+      // BI26121329 (Sconl, 13 Dec 2026): no colour wash inside the card; the country's map sits in a small rounded
+      // chip at the top left whose corner follows the card's (card radius 12 less the 6 of padding).
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        gradient: worldClockWash(city, alpha: 0.16),
+        color: C.surface,
         border: Border.all(color: c.withValues(alpha: 0.28)),
       ),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(6, 6, 8, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(height: 44, child: CountryMap(cityId: city.id, color: worldMapColor)),
+        Container(
+          key: Key('world-clock-map-chip-${city.id}'),
+          width: 58,
+          height: 38,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: C.bgRaised, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.border)),
+          child: CountryMap(cityId: city.id, color: worldMapColor),
+        ),
         const SizedBox(height: 6),
         Text(city.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: c, fontWeight: FontWeight.w700)),
         FittedBox(
@@ -508,7 +517,8 @@ class WorldClockCard extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.fromLTRB(14, wide ? 15 : 10, 10, wide ? 17 : 12),
         decoration: BoxDecoration(
-          gradient: worldClockWash(city),
+          // BI26121329: no gradient inside the country cards.
+          color: C.surface,
           border: Border.all(color: c.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(16),
         ),

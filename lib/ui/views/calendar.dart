@@ -98,6 +98,9 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   /// 5 Dec 2026: the planner is the third state of the grid's view toggle (cycle, year, planner), not a rail slot.
   bool _eqPlanner = false;
+
+  /// BI26121329: the Reminders toggle in the grid's row.
+  bool _showReminders = true;
   bool _busy = false;
 
   // BI26112917: the cycle's word comes from CycleWordService (Compass's resolver), which reloads itself when Compass
@@ -416,7 +419,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
         ],
         _KeyDates(onAdd: () => _addDateSheet(context)),
         // BI26121322: reminders sit apart from events and key dates, as chips to check off, with their switches.
-        const Padding(padding: EdgeInsets.only(top: 10), child: RemindersCard()),
+        if (_showReminders) const Padding(padding: EdgeInsets.only(top: 10), child: RemindersCard()),
       ],
     );
   }
@@ -733,7 +736,9 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           selected: _selected,
           onSelect: (d) => setState(() => _selected = d),
           onGregorian: () => setState(() => _eqGregorian = true),
-          onPlanner: () => setState(() => _eqPlanner = true),
+          // BI26121329 (Sconl, 13 Dec 2026): the planner leaves the grid; the agenda covers it.
+          remindersOn: _showReminders,
+          onReminders: () => setState(() => _showReminders = !_showReminders),
         ),
       ],
     );

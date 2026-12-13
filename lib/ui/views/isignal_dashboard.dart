@@ -116,13 +116,13 @@ class ISignalDashboard extends StatelessWidget {
               // BI26120503: the world clock, three working markets side by side, near the top.
               // BI26121211: the key dates get the same entry strip, right under it.
               // BI26121322: today's reminders under them, chips to check off, never time blocks.
+              // BI26121329 (Sconl, 13 Dec 2026): the key dates sit just above the weather strip.
               top: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 WorldClockStrip(),
                 SizedBox(height: 8),
-                KeyDatesStrip(),
-                SizedBox(height: 8),
                 RemindersCard(),
               ]),
+              beforeTri: const KeyDatesStrip(),
               hero: DashHero(
                 main: DashStat(
                   label: 'Today',
