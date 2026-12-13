@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'projects_dash_model.dart' show ProjectsDash;
 import '../../app_scope.dart';
-import '../../data/store.dart' show Snapshot;
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show ShellAppBar;
 import '../widgets/common.dart';
 import '../widgets/space_header.dart';
+import 'docket_across.dart';
 import 'docket_engagement.dart';
 
 /// Corporate Engagements, from /api/corporate.
@@ -59,9 +59,10 @@ class CorporateView extends StatelessWidget {
       hits: hitsFor,
       tabs: [
         SpaceTab('Overview', DocketDashboard(onOpenSub: onOpenSub)),
-        const SpaceTab('Entities', _EntitiesTab()),
-        const SpaceTab('Work', _AcrossTab(work: true)),
-        const SpaceTab('People', _AcrossTab(work: false)),
+        // BI26121304: the three read the live sources every engagement's workspace reads (circle, slate, deck, hold).
+        const SpaceTab('Entities', DocketEntitiesTab()),
+        const SpaceTab('Work', DocketWorkTab()),
+        const SpaceTab('People', DocketPeopleTab()),
       ],
     );
   }
@@ -88,104 +89,6 @@ List<Map<String, dynamic>> docketEntities(List<Map<String, dynamic>> engagements
     });
   }
   return out;
-}
-
-class _EntitiesTab extends StatelessWidget {
-  const _EntitiesTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final store = AppScope.of(context).store;
-    if (!store.projects.hasData && !store.projects.loading) store.projects.refresh();
-    return SnapshotView(
-      snapshot: store.corporate,
-      builder: (context, data) => ListenableBuilder(
-        listenable: store.projects,
-        builder: (context, _) {
-          final entities = docketEntities(fmt.lm(fmt.m(data)['engagements']), fmt.lm(fmt.m(store.projects.value)['projects']));
-          if (entities.isEmpty) {
-            return const EmptyState(
-              'No engagements on record',
-              'Corporate engagements appear here from the career vault (career/_active.yaml) and from corporate '
-                  'projects in the projects registry.',
-              icon: Icons.apartment_rounded,
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final eng in entities)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _EngagementCard(engagement: eng),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Work (tasks, decisions and risks) or People across every engagement, one section per engagement, from each one's
-/// detail (already cached for the detail screen).
-class _AcrossTab extends StatelessWidget {
-  const _AcrossTab({required this.work});
-  final bool work;
-
-  @override
-  Widget build(BuildContext context) {
-    final services = AppScope.of(context);
-    return SnapshotView(
-      snapshot: services.store.corporate,
-      builder: (context, data) {
-        final engagements = fmt.lm(fmt.m(data)['engagements']);
-        if (engagements.isEmpty) {
-          return EmptyState(work ? 'No work on record' : 'No people on record', 'Engagements appear here from the career vault.', icon: Icons.apartment_rounded);
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final eng in engagements)
-            _AcrossSection(
-              key: ValueKey('${work ? 'work' : 'people'}-${fmt.s(eng['id'])}'),
-              name: fmt.s(eng['name']),
-              snapshot: services.store.detail('corporate', fmt.s(eng['id']), '/api/corporate/detail?id=${fmt.s(eng['id'])}'),
-              work: work,
-            ),
-        ]);
-      },
-    );
-  }
-}
-
-class _AcrossSection extends StatelessWidget {
-  const _AcrossSection({super.key, required this.name, required this.snapshot, required this.work});
-  final String name;
-  final Snapshot snapshot;
-  final bool work;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: snapshot,
-      builder: (context, _) {
-        final d = fmt.m(snapshot.value);
-        final rows = work
-            ? [
-                for (final t in fmt.lm(d['tasks'])) KvRow(fmt.s(t['status']), fmt.s(t['title'])),
-                for (final x in fmt.lm(d['decisions'])) KvRow(fmt.s(x['id']), fmt.s(x['title'])),
-                for (final x in fmt.lm(d['risks'])) KvRow(fmt.s(x['id']), fmt.s(x['title'])),
-              ]
-            : [for (final p in fmt.lm(d['people'])) KvRow(fmt.s(p['role']), fmt.s(p['name']))];
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionLabel(name),
-          if (rows.isEmpty)
-            Panel(child: Text(snapshot.value == null ? 'Loading…' : (work ? 'No tasks, decisions or risks.' : 'No people.'), style: T.small.copyWith(color: C.text3)))
-          else
-            Panel(child: Column(children: rows)),
-        ]);
-      },
-    );
-  }
 }
 
 class _EngagementCard extends StatelessWidget {
