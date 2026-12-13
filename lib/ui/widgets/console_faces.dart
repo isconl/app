@@ -33,6 +33,8 @@ import '../../theme.dart';
 import 'hold_video.dart' show SpeakerIcon, clockOf;
 import '../../console/playlists.dart';
 import 'playlist_views.dart';
+import '../views/media_view.dart' show MediaView;
+import '../shell.dart' show SecondaryScreen;
 
 const double kConsoleRingSize = 170;
 
@@ -211,7 +213,7 @@ class PlayerFace extends StatelessWidget {
           return Column(mainAxisSize: MainAxisSize.min, children: [
             CardVideoFace(player: player, track: track),
             const SizedBox(height: 10),
-            SizedBox(height: ConsoleFaceLayout.line1Height, child: Center(child: consoleLine1(track.title, key: const ValueKey('console-player-title')))),
+            SizedBox(height: ConsoleFaceLayout.line1Height, child: Center(child: _mediaTap(context, consoleLine1(track.title, key: const ValueKey('console-player-title'))))),
             const SizedBox(height: 4),
             SizedBox(height: ConsoleFaceLayout.line2Height, child: Center(child: chips)),
           ]);
@@ -227,7 +229,7 @@ class PlayerFace extends StatelessWidget {
                 child: Center(child: _PlayerControls(player: player)),
               ),
             ),
-            line1: consoleLine1(track?.title ?? 'Nothing queued', key: const ValueKey('console-player-title')),
+            line1: _mediaTap(context, consoleLine1(track?.title ?? 'Nothing queued', key: const ValueKey('console-player-title'))),
             line2: chips,
             extra: [
               if (player.error != null)
@@ -241,6 +243,22 @@ class PlayerFace extends StatelessWidget {
       },
     );
   }
+
+  /// BI26121328 (Sconl, 13 Dec 2026): on the media tile, one tap opens the media player view and a long press mutes
+  /// or unmutes. On the title line, so the card's own double tap (next face) is untouched.
+  Widget _mediaTap(BuildContext context, Widget child) => GestureDetector(
+        key: const ValueKey('console-media-tap'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const SecondaryScreen(title: 'Media', child: MediaView()),
+        )),
+        onLongPress: () async {
+          HapticFeedback.mediumImpact();
+          await player.toggleMute();
+          await CardVideo.instance.controller?.setVolume(player.muted ? 0 : 1);
+        },
+        child: child,
+      );
 
   static String _speedLabel(double s) => s == s.roundToDouble() ? s.toInt().toString() : s.toString();
 

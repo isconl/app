@@ -105,6 +105,15 @@ void main() {
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
     });
 
+    testWidgets('BI26121328: a long press on the media tile title mutes and unmutes', (tester) async {
+      await pumpPlayer(tester);
+      final before = player.muted;
+      await tester.longPress(find.byKey(const ValueKey('console-media-tap')));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      expect(player.muted, !before);
+    });
+
     testWidgets('a long press on previous and next moves 15 s back and 30 s forward', (tester) async {
       await pumpPlayer(tester);
       await tester.runAsync(() async {
