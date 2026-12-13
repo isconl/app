@@ -477,8 +477,15 @@ class SpaceViewLabel extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
               transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+              // BI26121305 (Sconl, 13 Dec 2026): "the labels in the rail view, like rhythm . overview the text to be
+              // aligned left, not center". AnimatedSwitcher's default layout centres its child, so it is pinned left.
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
               child: Text.rich(
                 key: ValueKey('$space/$destination'),
+                textAlign: TextAlign.left,
                 TextSpan(children: [
                   TextSpan(
                     text: space,
