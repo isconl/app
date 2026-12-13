@@ -460,7 +460,8 @@ class SmsMessage {
   /// SENDER as well as the body is what stops a forwarded screenshot of a message,
   /// or a scam SMS imitating the format, from becoming a ledger row.
   bool get looksLikeMpesa =>
-      RegExp(r'^M-?PESA$', caseSensitive: false).hasMatch(sender.trim());
+      // BI26121302: Safaricom's M-Shwari and Fuliza alerts come from their own sender names as well.
+      RegExp(r'^(M-?PESA|M-?SHWARI|FULIZA)$', caseSensitive: false).hasMatch(sender.trim());
 }
 
 /// What a batch of SMS yielded. Unparsed messages are carried, not discarded -

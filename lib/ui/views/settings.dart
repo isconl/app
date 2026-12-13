@@ -682,6 +682,15 @@ class _SmsCardState extends State<SmsCard> {
                   _Stat('not recognised', '${sms.unparsedCount}'),
                 ],
               ),
+              if (sms.unparsedByInstitution.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Not recognised from ${[for (final e in sms.unparsedByInstitution.entries) '${e.key} ${e.value}'].join(', ')}',
+                    key: const Key('sms-unrecognised-by-bank'),
+                    style: T.small.copyWith(color: C.text3),
+                  ),
+                ),
               if (sms.lastRun != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

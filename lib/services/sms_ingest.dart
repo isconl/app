@@ -63,6 +63,10 @@ class SmsIngest extends ChangeNotifier {
   int imported = 0;
   int skippedDuplicate = 0;
   int unparsedCount = 0;
+
+  /// BI26121302: messages from his banks and M-Pesa that matched no known shape, per institution, so a gap in the
+  /// parser shows where it is ("KCB 3, ABSA 1") instead of hiding in one total.
+  final Map<String, int> unparsedByInstitution = {};
   DateTime? lastRun;
 
   /// Messages that looked like M-Pesa and matched no known shape. Kept so the
@@ -180,6 +184,10 @@ class SmsIngest extends ChangeNotifier {
         parsedAll.addAll(plan.mpesa);
         movesAll.addAll(plan.moves);
         unparsedCount += plan.unparsed.length;
+        for (final u in plan.unparsed) {
+          final inst = institutionOfSender(u.sender) ?? 'M-Pesa';
+          unparsedByInstitution[inst] = (unparsedByInstitution[inst] ?? 0) + 1;
+        }
         for (final u in plan.unparsed.take(5)) {
           if (unparsedSamples.length < 20) unparsedSamples.add(u.body);
         }

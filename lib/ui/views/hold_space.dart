@@ -1148,6 +1148,14 @@ class _HoldSearchState extends State<_HoldSearch> {
 
 // ── Storage Overview (BI26102801 / BH26102801) ──────────────────────────────
 
+/// BI26121303: when the figure was taken, in the phone's time: "13 Dec 08:40".
+String holdAsOf(DateTime t) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final l = t.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${l.day} ${months[l.month - 1]} ${two(l.hour)}:${two(l.minute)}';
+}
+
 /// BI26121007: the archive's real figures in one line, for when hold reports no quota.
 String holdArchiveLine(HoldUsage u) {
   final parts = <String>[
@@ -1155,6 +1163,7 @@ String holdArchiveLine(HoldUsage u) {
     if (u.fileCount > 0) '${dashCompact(u.fileCount.toDouble())} files',
     if (u.photos > 0) '${dashCompact(u.photos.toDouble())} photos',
     if (u.videos > 0) '${dashCompact(u.videos.toDouble())} videos',
+    if (u.computedAt != null) 'as of ${holdAsOf(u.computedAt!)}',
   ];
   return parts.join(' · ');
 }
@@ -1263,18 +1272,27 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
   Future<void> _load() async {
     if (!mounted) return;
     setState(() => _loading = true);
+    // BI26121303 (Sconl, 13 Dec 2026: "in hold why is it that I am seeing up there 100 GB but the overview doesn't
+    // show the same?"): usage and the largest files load apart. Before, a failed largest-files call threw away the
+    // usage figure the header shows, and the overview fell back to an empty 15 GB meter.
+    HoldUsage? u;
     try {
-      final u = await widget.api.usage();
-      final l = await widget.api.largestFiles(type: _typeFilter, limit: 20);
-      if (mounted) {
-        setState(() {
-          _usage = u;
-          _largest = l;
-          _loading = false;
-        });
-      }
+      u = await widget.api.usage();
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      u = null;
+    }
+    List<HoldEntry> l = const [];
+    try {
+      l = await widget.api.largestFiles(type: _typeFilter, limit: 20);
+    } catch (_) {
+      l = const [];
+    }
+    if (mounted) {
+      setState(() {
+        _usage = u ?? _usage;
+        _largest = l;
+        _loading = false;
+      });
     }
   }
 
@@ -1355,7 +1373,16 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
     if (_loading && _usage == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final u = _usage ?? const HoldUsage(quotaBytes: 15 * 1024 * 1024 * 1024, usedBytes: 0);
+    final u = _usage;
+    if (u == null) {
+      // No invented quota: say the figure could not be read, and offer to try again.
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Storage figures could not be read from hold just now.', key: const Key('storage-unavailable'), style: T.small.copyWith(color: C.text2)),
+          TextButton(onPressed: _load, child: const Text('Try again')),
+        ]),
+      );
+    }
     final segments = switch (_mode) {
       'product' => u.bySource,
       'type' => u.byType,

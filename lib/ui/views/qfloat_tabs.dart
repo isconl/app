@@ -252,7 +252,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = fmt.lm(widget.fin['accounts']);
+    final accounts = realAccounts(fmt.lm(widget.fin['accounts']));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 8),
       _hero(),
@@ -452,7 +452,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
               TxTile(
                   tx: day.items[i],
                   accountName: [
-                    for (final a in fmt.lm(widget.fin['accounts']))
+                    for (final a in realAccounts(fmt.lm(widget.fin['accounts'])))
                       if (fmt.s(a['ID']) == day.items[i].accountId) '${fmt.s(a['INSTITUTION'])} ${fmt.s(a['NAME'])}'
                   ].join(),
                   onTap: () => widget.onOpenTx(day.items[i])),

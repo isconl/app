@@ -13,6 +13,7 @@ import '../../theme.dart';
 import '../../util/current_block.dart' show nairobiClock;
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../../services/ledger_tools.dart' show realAccounts;
 import 'ledger_tools.dart';
 import 'qfloat_tabs.dart';
 import '../widgets/ledger_visuals.dart';
@@ -122,7 +123,7 @@ class _FinanceViewState extends State<FinanceView> {
   }
 
   String _accountNameIn(Map<String, dynamic> fin, String id) {
-    for (final a in fmt.lm(fin['accounts'])) {
+    for (final a in realAccounts(fmt.lm(fin['accounts']))) {
       if (fmt.s(a['ID']) == id) return fmt.s(a['NAME']);
     }
     return id;
@@ -151,7 +152,7 @@ class _FinanceViewState extends State<FinanceView> {
     final currency = fmt.s(fin['currency']).isEmpty ? 'KES' : fmt.s(fin['currency']);
     final net = fmt.m(fin['netWorth']);
     final month = fmt.m(fin['month']);
-    final accounts = fmt.lm(fin['accounts']);
+    final accounts = realAccounts(fmt.lm(fin['accounts']));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -625,7 +626,7 @@ class _FinanceViewState extends State<FinanceView> {
         key: ValueKey('tx-${_filter.hashCode}'),
         data: LedgerData(services.api),
         filter: _filter,
-        accounts: fmt.lm(fmt.m(services.store.finance.value)['accounts']),
+        accounts: realAccounts(fmt.lm(fmt.m(services.store.finance.value)['accounts'])),
         onFilter: (f) => setState(() => _filter = f),
       );
 
@@ -636,7 +637,7 @@ class _FinanceViewState extends State<FinanceView> {
       MaterialPageRoute(
         builder: (_) => _LedgerSearchScreen(
           data: LedgerData(AppScope.of(ctx).api),
-          accounts: fmt.lm(fin['accounts']),
+          accounts: realAccounts(fmt.lm(fin['accounts'])),
           envelopeNames: [
             for (final b in fmt.lm(fmt.m(fin['allocation'])['buckets'])) for (final c in fmt.lm(b['children'])) fmt.s(c['name']),
           ],

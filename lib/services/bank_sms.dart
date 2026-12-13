@@ -11,7 +11,7 @@
 library;
 
 /// Senders read from the phone's inbox, as SQL LIKE patterns for the native query (case-insensitive there).
-const moneySenderPatterns = ['MPESA', 'M-PESA', 'KCB%', '%ABSA%'];
+const moneySenderPatterns = ['MPESA', 'M-PESA', 'MSHWARI', 'M-SHWARI', 'FULIZA', 'KCB%', '%ABSA%'];
 
 /// The bank a sender belongs to, or null for anyone else.
 String? institutionOfSender(String sender) {

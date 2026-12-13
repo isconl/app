@@ -21,6 +21,24 @@ class LedgerAccount {
   double get amount => double.tryParse(balance) ?? 0;
 }
 
+/// BI26121302 (Sconl, 13 Dec 2026: "in the accounts view, I want the empty accounts or placeholders to be removed, let
+/// us just have the actual accounts we added"): the ledger's accounts table carries empty records (no id or name, every
+/// field "-"), drawn as blank accounts. An account is real when it has an id and a name; one with neither a balance
+/// nor a note (no register fields, no SMS source) is a placeholder too.
+bool isRealAccount(Map<String, dynamic> a) {
+  String v(String k) {
+    final x = '${a[k] ?? ''}'.trim();
+    return x == '-' ? '' : x;
+  }
+
+  if (v('ID').isEmpty || v('NAME').isEmpty) return false;
+  final bal = double.tryParse(v('BALANCE')) ?? 0;
+  return bal != 0 || v('NOTE').isNotEmpty || v('INSTITUTION').isNotEmpty;
+}
+
+/// The accounts worth showing, in the ledger's order.
+List<Map<String, dynamic>> realAccounts(List<Map<String, dynamic>> all) => [for (final a in all) if (isRealAccount(a)) a];
+
 class LedgerGoal {
   const LedgerGoal({required this.title, this.target = 0, this.current = 0, this.due = ''});
   final String title;
@@ -195,7 +213,7 @@ class HubLedgerApi implements LedgerApi {
       currency: _s(f['currency']).isEmpty ? 'KES' : _s(f['currency']),
       accounts: [
         for (final a in _l(f['accounts']))
-          LedgerAccount(
+          if (isRealAccount(_m(a))) LedgerAccount(
             id: _s(_m(a)['ID']),
             name: _s(_m(a)['NAME']),
             type: _s(_m(a)['TYPE']),
