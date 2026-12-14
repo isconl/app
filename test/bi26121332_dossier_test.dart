@@ -60,17 +60,50 @@ void main() {
     expect(d.isEmpty, isFalse);
   });
 
-  test('an SDIAIF v3 dossier: numbered sections, the card with carrot and stick, the change log', () {
-    final d = parseDossier(File('test/fixtures/dossier_sdiaif_v3.md').readAsStringSync());
+  test('a v3 dossier: numbered sections, the card with carrot and stick, the change log', () {
+    final d = parseDossier(File('test/fixtures/dossier_v3.md').readAsStringSync());
     expect(d.revision, '2, 14 Dec 2026 (session x)');
     expect(d.carrot, ['to succeed visibly', 'recognition of wins']);
     expect(d.stick, ['facing hard questions without answers', 'organising badly']);
-    expect(d.glance, ['Seat: runs onboarding.', 'Register that lands: thanks first, short and warm.']);
+    expect(d.glance, ['Seat: runs onboarding. [OBSERVED: call 3 Dec]', 'Register that lands: thanks first, short and warm.']);
     expect(d.sections.map((s) => s.title),
         ['EXECUTIVE SUMMARY & COGNITIVE CONTEXT', 'INDIVIDUAL PROFILE & BEHAVIORAL ARCHETYPE', 'RELATIONSHIP READ (THE NON-OBVIOUS LAYER)']);
     expect(d.sections.first.body, isNot(contains('---')));
     expect(d.changes.map((c) => c.date), ['2026-12-14', '2026-12-12']);
     expect(d.changes.first.text, 'rev 2: full rewrite.');
+  });
+
+  test('evidence tags come off the line as chips, and quietly in prose', () {
+    final (line, tags) = splitEvidence('Ships fast \u2014 [OBSERVED: 2026-08-01 call] [INFERRED]');
+    expect(line, 'Ships fast');
+    expect(tags.map((t) => t.kind), ['observed', 'inferred']);
+    expect(tags.first.detail, '2026-08-01 call');
+    expect(quietEvidence('He is. [INFERRED: count of openings]'), 'He is. `inferred: count of openings`');
+  });
+
+  test('the older framework heading still reads', () {
+    final d = parseDossier("# SCONL'S DYNAMIC INDIVIDUAL ANALYSIS & INTERACTION FRAMEWORK (SDIAIF)\nVersion: 3.0\n\n## 1. EXECUTIVE SUMMARY\nText");
+    expect(d.sections.single.title, 'EXECUTIVE SUMMARY');
+  });
+
+  testWidgets('a v3 dossier draws its header, glance card and evidence chips', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: DossierBody(
+            dossier: parseDossier(File('test/fixtures/dossier_v3.md').readAsStringSync()),
+            name: 'Example Person',
+            person: const {'ROLE': 'Onboarding lead', 'CIRCLE': 'Work'},
+          ),
+        ),
+      ),
+    ));
+    expect(find.byKey(const Key('dossier-header')), findsOneWidget);
+    expect(find.text('Onboarding lead'), findsOneWidget);
+    expect(find.text('no touch yet'), findsOneWidget);
+    expect(find.byKey(const Key('dossier-glance')), findsOneWidget);
+    expect(find.byKey(const Key('evidence-observed')), findsOneWidget);
+    expect(find.textContaining('SDIAIF'), findsNothing);
   });
 
   testWidgets('the dossier draws every part', (tester) async {

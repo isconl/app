@@ -20,8 +20,11 @@ import 'common.dart';
 String dossierPath(String personId) => '/api/circle/dia?id=$personId';
 
 class DossierCard extends StatelessWidget {
-  const DossierCard({super.key, required this.personId, required this.name});
+  const DossierCard({super.key, required this.personId, required this.name, this.person = const {}});
   final String personId, name;
+
+  /// The register's row, for the header (role, circle, last touch).
+  final Map<String, dynamic> person;
 
   @override
   Widget build(BuildContext context) {
@@ -32,34 +35,54 @@ class DossierCard extends StatelessWidget {
       builder: (context, _) {
         final content = fmt.s(fmt.m(snap.value)['content']);
         if (content.isEmpty) {
-          return Panel(
+          // An honest blank: what a dossier will hold, and nothing invented in the meantime.
+          return Column(
             key: const Key('dossier-empty'),
-            child: Row(
-              children: [
-                if (snap.loading) ...[const MiniSpinner(), const SizedBox(width: 10)],
-                Expanded(
-                  child: Text(
-                    snap.loading
-                        ? 'Opening the dossier…'
-                        : 'No dossier on file yet. Once loaded it stays on this phone for offline reading.',
-                    style: T.small,
-                  ),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DossierHeader(name: name, person: person),
+              const SizedBox(height: 10),
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (snap.loading) ...[const MiniSpinner(), const SizedBox(width: 10)],
+                        Expanded(
+                          child: Text(
+                            snap.loading ? 'Opening the dossier…' : 'No dossier written yet',
+                            style: T.body2.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (!snap.loading)
+                          TextButton(onPressed: () => snap.refresh(cold: true), child: const Text('Check again')),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'When it is written it shows what draws them and what presses on them, the read between the '
+                      'lines, the files linked from hold and every change, each claim marked observed or inferred. '
+                      'Once opened it stays on this phone.',
+                      style: T.small.copyWith(color: C.text3),
+                    ),
+                  ],
                 ),
-                if (!snap.loading) TextButton(onPressed: () => snap.refresh(cold: true), child: const Text('Load')),
-              ],
-            ),
+              ),
+            ],
           );
         }
-        return DossierBody(dossier: parseDossier(content), name: name, fetchedAt: snap.fetchedAt);
+        return DossierBody(dossier: parseDossier(content), name: name, person: person, fetchedAt: snap.fetchedAt);
       },
     );
   }
 }
 
 class DossierBody extends StatelessWidget {
-  const DossierBody({super.key, required this.dossier, required this.name, this.fetchedAt});
+  const DossierBody({super.key, required this.dossier, required this.name, this.person = const {}, this.fetchedAt});
   final Dossier dossier;
   final String name;
+  final Map<String, dynamic> person;
   final DateTime? fetchedAt;
 
   static Widget _label(String s, {Color? color}) =>
@@ -72,37 +95,39 @@ class DossierBody extends StatelessWidget {
       key: const Key('dossier'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Panel(
-          child: Row(
-            children: [
-              _Photo(path: d.photo, name: name),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: T.title),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        'Dossier',
-                        if (d.updated.isNotEmpty) 'updated ${d.updated}',
-                        if (d.changes.isNotEmpty) '${d.changes.length} change${d.changes.length == 1 ? '' : 's'}',
-                      ].join(' · '),
-                      style: T.tiny.copyWith(color: C.text3),
-                    ),
-                    if (fetchedAt != null)
-                      Text(
-                        'On this phone since ${fmt.ago(fetchedAt!.toIso8601String())}',
-                        style: T.tiny.copyWith(color: C.text3),
-                      ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.lock_outline_rounded, size: 16, color: C.text3),
-            ],
+        DossierHeader(name: name, person: person, dossier: d, fetchedAt: fetchedAt),
+        if (d.glance.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Panel(
+            key: const Key('dossier-glance'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _label('At a glance'),
+                const SizedBox(height: 8),
+                for (final g in d.glance)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Builder(builder: (context) {
+                      final (line, tags) = splitEvidence(g);
+                      final at = line.indexOf(': ');
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text.rich(TextSpan(children: [
+                          if (at > 0)
+                            TextSpan(
+                              text: '${line.substring(0, at)}  ',
+                              style: T.small.copyWith(color: C.text3, fontWeight: FontWeight.w600),
+                            ),
+                          TextSpan(text: at > 0 ? line.substring(at + 2) : line, style: T.small),
+                        ])),
+                        if (tags.isNotEmpty) EvidenceChips(tags),
+                      ]);
+                    }),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
         if (d.carrot.isNotEmpty || d.stick.isNotEmpty) ...[
           const SizedBox(height: 10),
           IntrinsicHeight(
@@ -110,16 +135,16 @@ class DossierBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _List(
-                    key: const Key('dossier-carrot'),
-                    title: 'Carrot · wants',
-                    color: C.green,
-                    items: d.carrot,
-                  ),
+                  child: _List(key: const Key('dossier-carrot'), title: 'Carrot · wants', color: C.green, items: d.carrot),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: _List(key: const Key('dossier-stick'), title: 'Stick · needs', color: C.amber, items: d.stick),
+                  child: _List(
+                    key: const Key('dossier-stick'),
+                    title: 'Stick · pressures',
+                    color: C.amber,
+                    items: d.stick,
+                  ),
                 ),
               ],
             ),
@@ -144,10 +169,10 @@ class DossierBody extends StatelessWidget {
                 data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
                   key: Key('dossier-section-${s.title}'),
-                  initiallyExpanded: d.sections.indexOf(s) < 2,
+                  initiallyExpanded: d.sections.indexOf(s) < 1 || s.title.toLowerCase().contains('relationship'),
                   title: _label(s.title, color: C.text2),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  children: [Markdown(s.body)],
+                  children: [Markdown(quietEvidence(s.body))],
                 ),
               ),
             ),
@@ -289,7 +314,15 @@ class _List extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(s, style: T.small)),
+                  Expanded(
+                    child: Builder(builder: (context) {
+                      final (line, tags) = splitEvidence(s);
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(line, style: T.small),
+                        if (tags.isNotEmpty) EvidenceChips(tags),
+                      ]);
+                    }),
+                  ),
                 ],
               ),
             ),
@@ -370,4 +403,120 @@ class _Photo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The dossier's header: photo, name, role, circle and last touch, then how fresh the read is.
+class DossierHeader extends StatelessWidget {
+  const DossierHeader({super.key, required this.name, this.person = const {}, this.dossier, this.fetchedAt});
+  final String name;
+  final Map<String, dynamic> person;
+  final Dossier? dossier;
+  final DateTime? fetchedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = dossier;
+    final role = fmt.s(person['ROLE']);
+    final circle = fmt.s(person['CIRCLE']);
+    final last = fmt.s(person['lastTouch']);
+    return Container(
+      key: const Key('dossier-header'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Sz.rCard),
+        border: Border.all(color: C.border),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [C.green.withValues(alpha: 0.10), C.surface],
+        ),
+      ),
+      child: Row(
+        children: [
+          _Photo(path: d?.photo ?? '', name: name),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: T.title),
+                if (role.isNotEmpty && role != '-') ...[
+                  const SizedBox(height: 2),
+                  Text(role, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text2)),
+                ],
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (circle.isNotEmpty && circle != '-') _chip(circle, C.greenBright),
+                    _chip(last.isEmpty ? 'no touch yet' : 'touched ${fmt.ago(last)}', C.text3),
+                    if (d != null && d.revision.isNotEmpty) _chip('rev ${d.revision.split(' (').first}', C.text3),
+                    if (d != null && d.revision.isEmpty && d.updated.isNotEmpty) _chip('updated ${d.updated}', C.text3),
+                  ],
+                ),
+                if (fetchedAt != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'On this phone since ${fmt.ago(fetchedAt!.toIso8601String())}',
+                    style: T.tiny.copyWith(color: C.text3),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Icon(Icons.lock_outline_rounded, size: 16, color: C.text3),
+        ],
+      ),
+    );
+  }
+
+  static Widget _chip(String s, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.30)),
+        ),
+        child: Text(s, style: T.tiny.copyWith(color: color)),
+      );
+}
+
+/// Quiet chips for a claim's evidence: OBSERVED (seen in a message, a call, a record) or INFERRED (a read). A tap
+/// shows where it came from.
+class EvidenceChips extends StatelessWidget {
+  const EvidenceChips(this.tags, {super.key});
+  final List<Evidence> tags;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 3,
+          children: [
+            for (final t in tags)
+              Tooltip(
+                message: t.detail.isEmpty ? t.kind : '${t.kind}: ${t.detail}',
+                triggerMode: TooltipTriggerMode.tap,
+                child: Container(
+                  key: Key('evidence-${t.kind}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: (t.kind == 'observed' ? C.blue : C.violet).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    t.kind.toUpperCase(),
+                    style: T.monoSmall.copyWith(
+                      fontSize: 8.5,
+                      letterSpacing: 0.8,
+                      color: t.kind == 'observed' ? C.blue : C.violet,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }

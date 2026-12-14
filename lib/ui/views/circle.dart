@@ -386,7 +386,7 @@ class _PersonScreenState extends State<PersonScreen> {
             // BI26121218: the dossier: who they are, how he knows them, what is known and researched, kept on the phone.
             // BI26121332: the dossier, his full read of this person, leads; the register's fields follow as On file.
             const SectionLabel('Dossier'),
-            DossierCard(personId: id, name: name),
+            DossierCard(personId: id, name: name, person: person),
             if (dossierFields(person).isNotEmpty) ...[
               const SectionLabel('On file'),
               Panel(

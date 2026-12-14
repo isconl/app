@@ -17,8 +17,34 @@
 ///   ## <anything else>          a prose section, in order
 /// ```
 ///
+/// Both openings read the same: the current `# Dossier: <name>` / `Format: dossier 3.0`, and the older framework
+/// heading still in some files.
+///
 /// Pure, so it is tested.
 library;
+
+/// One evidence tag in a line: `[OBSERVED: source]`, `[INFERRED: reason]` or a bare `[INFERRED]`.
+class Evidence {
+  const Evidence(this.kind, this.detail);
+
+  /// observed or inferred.
+  final String kind;
+  final String detail;
+}
+
+final _evidenceRe = RegExp(r'\s*[\u2014\-]?\s*\[(OBSERVED|INFERRED)(?::\s*([^\]]*))?\]', caseSensitive: false);
+
+/// The line without its evidence tags, and the tags, so the view can draw them as quiet chips.
+(String, List<Evidence>) splitEvidence(String line) {
+  final tags = [
+    for (final m in _evidenceRe.allMatches(line)) Evidence(m.group(1)!.toLowerCase(), (m.group(2) ?? '').trim()),
+  ];
+  return (line.replaceAll(_evidenceRe, '').trim(), tags);
+}
+
+/// Prose with its evidence tags turned into short inline marks the markdown reader draws quietly.
+String quietEvidence(String md) =>
+    md.replaceAllMapped(_evidenceRe, (m) => ' `${m.group(1)!.toLowerCase()}${(m.group(2) ?? '').trim().isEmpty ? '' : ': ${m.group(2)!.trim()}'}`');
 
 class DossierFile {
   const DossierFile(this.title, this.path);
@@ -122,7 +148,7 @@ Dossier parseDossier(String md) {
   final sections = <DossierSection>[];
   final glance = <String>[];
   for (final (rawTitle, rawBody) in parts) {
-    // SDIAIF numbers its sections ("2. AT A GLANCE (CARD)"); the number and a trailing "(...)" are not the name.
+    // The dossier standard numbers its sections ("2. AT A GLANCE (CARD)"); the number and a trailing "(...)" are not the name.
     final t = rawTitle.replaceFirst(RegExp(r'^\d+(\.\d+)*\.?\s+'), '').trim();
     final body = rawBody.split('\n').where((l) => l.trim() != '---').join('\n').trim();
     final k = t.toLowerCase().replaceAll(RegExp(r'\s*\(.*\)\s*$'), '').trim();
