@@ -45,7 +45,8 @@ class HubSmallActionsApi implements SmallActionsApi {
     return m;
   }
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async => _ok(await api.postJson(path, body, cold: true));
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async =>
+      _ok(await api.postJson(path, body, cold: true));
 
   @override
   Future<void> journalUpdate(String id, String body) async => _post('/api/journal/update', {'id': id, 'body': body});
@@ -65,7 +66,10 @@ class HubSmallActionsApi implements SmallActionsApi {
   Future<({String review, String stats})> journalReview() async {
     final d = await _post('/api/journal/review', {});
     final st = _m(d['stats']);
-    return (review: _s(d['review']), stats: '${st['entries'] ?? 0} entries, mood ${st['mood'] ?? 'n/a'}, energy ${st['energy'] ?? 'n/a'}');
+    return (
+      review: _s(d['review']),
+      stats: '${st['entries'] ?? 0} entries, mood ${st['mood'] ?? 'n/a'}, energy ${st['energy'] ?? 'n/a'}',
+    );
   }
 
   @override
@@ -83,7 +87,16 @@ class HubSmallActionsApi implements SmallActionsApi {
   Future<String> ideasReview() async => _s((await _post('/api/ideas/review', {}))['review']);
 
   @override
-  Future<void> mkdir(String parentPath, String name) async => _post('/api/onedrive/mkdir', {'parentPath': parentPath == 'root' ? '' : parentPath, 'folderName': name});
+  // BI26121392: a folder is made now or not at all. Queued offline it sat in the sync sheet as "mkdir" for ever
+  // (OneDrive is a paused archive and the route rarely answers), so offline the change is refused and says so.
+  Future<void> mkdir(String parentPath, String name) async => _ok(
+    await api.postJson(
+      '/api/onedrive/mkdir',
+      {'parentPath': parentPath == 'root' ? '' : parentPath, 'folderName': name},
+      cold: true,
+      queueIfOffline: false,
+    ),
+  );
 
   /// A name that OneDrive refuses; the same rule as the console's.
   static bool badName(String name) => name.trim().isEmpty || RegExp(r'[\\/:*?"<>|]').hasMatch(name);
@@ -104,10 +117,14 @@ class HubSmallActionsApi implements SmallActionsApi {
   Future<void> deleteItem(String itemId) async => _post('/api/onedrive/delete', {'itemId': itemId});
 
   @override
-  Future<void> uploadText(String folderPath, String fileName, String content) async =>
-      _post('/api/onedrive/upload', {'folderPath': folderPath == 'root' ? '' : folderPath, 'fileName': fileName, 'content': content});
+  Future<void> uploadText(String folderPath, String fileName, String content) async => _post('/api/onedrive/upload', {
+    'folderPath': folderPath == 'root' ? '' : folderPath,
+    'fileName': fileName,
+    'content': content,
+  });
 
   @override
-  Future<({String filename, List<int> bytes})> download(String itemId, String name) =>
-      api.getBytes('/api/onedrive/download?id=${Uri.encodeQueryComponent(itemId)}&name=${Uri.encodeQueryComponent(name)}');
+  Future<({String filename, List<int> bytes})> download(String itemId, String name) => api.getBytes(
+    '/api/onedrive/download?id=${Uri.encodeQueryComponent(itemId)}&name=${Uri.encodeQueryComponent(name)}',
+  );
 }

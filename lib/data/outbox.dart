@@ -30,6 +30,7 @@ class OutboxService extends ChangeNotifier {
 
   /// Writes waiting to go. Refused ones are counted in [failed], not here.
   int pending = 0;
+
   /// BI26111402: writes the server answered "no" to; shown in the Outbox, retried only by hand.
   int failed = 0;
   bool draining = false;
@@ -61,8 +62,7 @@ class OutboxService extends ChangeNotifier {
     required String label,
     required String view,
   }) async {
-    await _db.enqueue(
-        method: 'POST', path: path, body: body, label: label, view: view);
+    await _db.enqueue(method: 'POST', path: path, body: body, label: label, view: view);
     await refreshCount();
   }
 
@@ -79,6 +79,22 @@ class OutboxService extends ChangeNotifier {
     lastError = null;
     notifyListeners();
     var delivered = 0;
+    // BI26121392 (Sconl, 13 Dec 2026: "the mkdir offline ... just don't seem to sync"): a write waiting on a part of
+    // iSconl the server does not run is set aside once it is past [keepWaiting], before the drain starts, so an
+    // earlier stop in the pass (no answer from the tunnel) can never keep it on the list for ever.
+    try {
+      for (final item in await _db.pendingOutbox()) {
+        final why = '${item['error'] ?? ''}';
+        if (_tooOld(item) &&
+            (why == notRunningNote || why.startsWith('Not Found') || why.contains('Not implemented'))) {
+          await _db.markOutbox(
+            item['id'] as int,
+            'dropped',
+            'set aside: that part of iSconl is not on the server. Nothing was saved there; send it again from here if it still matters.',
+          );
+        }
+      }
+    } catch (_) {}
     // BI26111590: one write the server cannot take must never hold up the rest. Before this, a 404 (hub's answer for
     // a part of iSconl not running on that server) read as "session expired" and stopped the whole drain at the
     // first item, so 500+ writes sat behind one forever. Now such an item is skipped (it stays pending for the next
@@ -90,8 +106,7 @@ class OutboxService extends ChangeNotifier {
         final id = item['id'] as int;
         Map<String, dynamic> body;
         try {
-          body = (jsonDecode(item['body'] as String) as Map)
-              .cast<String, dynamic>();
+          body = (jsonDecode(item['body'] as String) as Map).cast<String, dynamic>();
         } catch (_) {
           await _db.markOutbox(id, 'failed', 'corrupt payload');
           continue;
@@ -152,8 +167,7 @@ class OutboxService extends ChangeNotifier {
   static const notRunningNote = 'waiting: that part of iSconl is not running on the server';
 
   /// Hub answers 503 {unavailable: true} for a write to an engine it does not run (hub 0.5.145+).
-  static bool isNotRunningHere(ApiException e) =>
-      e.status == 503 && e.message.toLowerCase().contains('not running');
+  static bool isNotRunningHere(ApiException e) => e.status == 503 && e.message.toLowerCase().contains('not running');
 
   bool _tooOld(Map<String, dynamic> item) {
     final at = item['created_at'];
@@ -167,11 +181,11 @@ class OutboxService extends ChangeNotifier {
 
   /// The note a set-aside write carries in the Outbox: what the server said, and that nothing was saved there.
   static String setAsideNote(ApiException e) {
-    final why = e.status == 404
+    final why = e.status == 404 || e.status == 501
         ? 'the server has no place for this'
         : isNotRunningHere(e)
-            ? 'that part of iSconl is not running on the server'
-            : e.message;
+        ? 'that part of iSconl is not running on the server'
+        : e.message;
     return 'set aside: $why. Nothing was saved there; send it again from here if it still matters.';
   }
 

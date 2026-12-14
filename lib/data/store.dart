@@ -25,6 +25,22 @@ class Snapshot extends ChangeNotifier {
 
   bool get hasData => value != null;
 
+  /// BI26121392 (Sconl, 13 Dec 2026: "four items that just don't seem to sync... audit, orientation, reference,
+  /// tags"): the server has no engine for this space yet (hub answers 404 or 501, or 503 / 200 `unavailable`). That
+  /// is not a failed pull: the space is shown once as "not on this server yet", left out of the behind count, never
+  /// reported as an error, and asked again only after [notServedRecheck]. Whatever the phone already holds stays.
+  bool notServed = false;
+  DateTime? notServedAt;
+  static const notServedRecheck = Duration(hours: 6);
+
+  /// Pure, so it is tested: does this refusal mean the server does not serve the space at all?
+  static bool isNotServed(int status, String message) {
+    final m = message.toLowerCase();
+    return status == 404 || status == 501 || (status == 503 && m.contains('not running'));
+  }
+
+  static bool _unavailableBody(dynamic v) => v is Map && v['unavailable'] == true && v.length <= 3;
+
   /// Load the cached copy from SQLite (once). BN26083107: overlays the
   /// mirrored per-collection tables on top of the blob before exposing it
   /// -- a real (offline-capable) upgrade over the blob alone, since the
@@ -55,6 +71,9 @@ class Snapshot extends ChangeNotifier {
   Future<bool> refresh({bool cold = false, bool isFullPull = false}) async {
     await hydrate();
     if (loading) return false;
+    if (notServed && !cold && notServedAt != null && DateTime.now().difference(notServedAt!) < notServedRecheck) {
+      return false;
+    }
     loading = true;
     error = null;
     notifyListeners();
@@ -62,6 +81,16 @@ class Snapshot extends ChangeNotifier {
       // stored: false, because this class keeps its own copy (and its own fetched-at, which must not move
       // when the server is down); the client still records whether the server answered.
       final fresh = await _api().getJson(path, cold: cold, stored: false);
+      if (_unavailableBody(fresh)) {
+        // 200 {unavailable: true}: hub has no engine for this here. Keep what the phone holds; do not overwrite it.
+        notServed = true;
+        notServedAt = DateTime.now();
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+      notServed = false;
+      notServedAt = null;
       fetchedAt = DateTime.now();
       await _db.putSnapshot(key, fresh);
       // BN26083107, BI26092608: real per-collection tables, populated alongside
@@ -71,11 +100,7 @@ class Snapshot extends ChangeNotifier {
       // locally-edited, not server-confirmed, blob -- mirroring speculative
       // edits into the structured tables risks the tables disagreeing with what
       // the server actually has once the edit round-trips.
-      lastPruned = await _db.mirrorSnapshot(
-        key,
-        fresh,
-        isFullPull: isFullPull,
-      );
+      lastPruned = await _db.mirrorSnapshot(key, fresh, isFullPull: isFullPull);
       // Overlay right back on top of the response we just stored -- the
       // mirror can genuinely know MORE than this one fetch did (rows
       // accumulated from earlier fetches this one didn't happen to
@@ -92,7 +117,8 @@ class Snapshot extends ChangeNotifier {
       // as no signal for this copy: keep showing what is stored (hydrate() above already loaded it), under the
       // shell's "server unreachable" strip, not an error over it. Any other answer (a 404, say) is a real error and
       // shows as one, stored copy or not.
-      final isLessonParse = path.contains('/api/learning/lesson') &&
+      final isLessonParse =
+          path.contains('/api/learning/lesson') &&
           (e.status == 400 || e.message.toLowerCase().contains('refused to parse'));
       if (ApiClient.isUnreachable(e) || isLessonParse) {
         error = 'offline';
@@ -101,6 +127,13 @@ class Snapshot extends ChangeNotifier {
         if (!isLessonParse || ApiClient.isUnreachable(e)) api.serverUnreachable = true;
         api.servedFromCacheAt ??= fetchedAt;
         api.onReachabilityChanged?.call();
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+      if (isNotServed(e.status, e.message)) {
+        notServed = true;
+        notServedAt = DateTime.now();
         loading = false;
         notifyListeners();
         return false;
@@ -144,8 +177,7 @@ class Store {
   /// Every endpoint snapshot opened so far, for status pages (last fetch per domain).
   Iterable<Snapshot> get snapshots => List.unmodifiable(_snapshots.values);
 
-  Snapshot of(String key, String path) =>
-      _snapshots.putIfAbsent(key, () => Snapshot(key, path, _db, _api));
+  Snapshot of(String key, String path) => _snapshots.putIfAbsent(key, () => Snapshot(key, path, _db, _api));
 
   // Core
   Snapshot get state => of('state', '/api/state');
@@ -153,8 +185,7 @@ class Store {
   Snapshot get dayBlock => day;
   Snapshot get orientation => of('orientation', '/api/orientation');
   Snapshot get signals => of('signals', '/api/signals');
-  Snapshot get notifications =>
-      of('notifications', '/api/notifications?limit=200');
+  Snapshot get notifications => of('notifications', '/api/notifications?limit=200');
   Snapshot get audit => of('audit', '/api/audit');
   Snapshot get backlog => of('backlog', '/api/backlog');
   // BI26100910: the Changed since you read it cards on Today.
@@ -211,15 +242,12 @@ class Store {
   Snapshot get hostedServices => of('hostedServices', '/services');
 
   /// Per-entity caches (task detail, lessons, DIA profiles...).
-  Snapshot detail(String kind, String id, String path) =>
-      of('$kind:$id', path);
+  Snapshot detail(String kind, String id, String path) => of('$kind:$id', path);
 
   /// A OneDrive folder listing. Cached per path so the file manager still opens
   /// somewhere useful with no connection.
-  Snapshot folder(String folderPath) => of(
-        'folder:$folderPath',
-        '/api/onedrive/list?path=${Uri.encodeQueryComponent(folderPath)}',
-      );
+  Snapshot folder(String folderPath) =>
+      of('folder:$folderPath', '/api/onedrive/list?path=${Uri.encodeQueryComponent(folderPath)}');
 
   /// Everything worth pulling in a full sync, core first.
   ///
@@ -227,35 +255,35 @@ class Store {
   /// third-party calls that cost a rate-limit budget, and neither is worth
   /// spending on a background poll the user may never look at.
   List<Snapshot> get syncSet => [
-        state,
-        signals,
-        dayBlock,
-        notifications,
-        orientation,
-        jira,
-        calendar,
-        dates,
-        finance,
-        journal,
-        circle,
-        learning,
-        spaces,
-        plans,
-        projects,
-        corporate,
-        articles,
-        ventures,
-        github,
-        ideas,
-        rhythm,
-        decisions,
-        audit,
-        refs,
-        tags,
-        hostedServices,
-        dataHealth,
-        wishlist,
-      ];
+    state,
+    signals,
+    dayBlock,
+    notifications,
+    orientation,
+    jira,
+    calendar,
+    dates,
+    finance,
+    journal,
+    circle,
+    learning,
+    spaces,
+    plans,
+    projects,
+    corporate,
+    articles,
+    ventures,
+    github,
+    ideas,
+    rhythm,
+    decisions,
+    audit,
+    refs,
+    tags,
+    hostedServices,
+    dataHealth,
+    wishlist,
+  ];
 
   Future<void> clearAll() async {
     await _db.deleteSnapshots();

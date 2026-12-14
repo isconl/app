@@ -180,6 +180,7 @@ class SpacesSyncList extends StatelessWidget {
                 SpaceSync.stale => Icons.schedule_rounded,
                 SpaceSync.failed => Icons.error_outline_rounded,
                 SpaceSync.never => Icons.radio_button_unchecked_rounded,
+                SpaceSync.unserved => Icons.do_not_disturb_on_outlined,
               },
               size: 15,
               color: switch (sp.state) {
@@ -187,12 +188,15 @@ class SpacesSyncList extends StatelessWidget {
                 SpaceSync.stale => C.amber,
                 SpaceSync.failed => C.red,
                 SpaceSync.never => C.text3,
+                SpaceSync.unserved => C.text3,
               },
             ),
             const SizedBox(width: 10),
             Expanded(child: Text(sp.label, style: T.body2)),
             Text(
-              sp.state == SpaceSync.failed
+              sp.state == SpaceSync.unserved
+                  ? 'not on this server yet'
+                  : sp.state == SpaceSync.failed
                   ? 'failed'
                   : sp.at == null
                       ? 'never pulled'

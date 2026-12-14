@@ -15,11 +15,11 @@ void main() {
 
   test('every space is placed fresh, stale, failed or never, behind first', () {
     final p = syncPicture([
-      (key: 'state', at: now.subtract(const Duration(minutes: 2)), error: null),
-      (key: 'learning', at: now.subtract(const Duration(hours: 3)), error: null),
-      (key: 'rhythm', at: null, error: null),
-      (key: 'finance', at: now.subtract(const Duration(minutes: 1)), error: 'HTTP 500'),
-      (key: 'circle', at: now.subtract(const Duration(minutes: 4)), error: 'offline'),
+      (key: 'state', at: now.subtract(const Duration(minutes: 2)), error: null, notServed: false),
+      (key: 'learning', at: now.subtract(const Duration(hours: 3)), error: null, notServed: false),
+      (key: 'rhythm', at: null, error: null, notServed: false),
+      (key: 'finance', at: now.subtract(const Duration(minutes: 1)), error: 'HTTP 500', notServed: false),
+      (key: 'circle', at: now.subtract(const Duration(minutes: 4)), error: 'offline', notServed: false),
     ], now: now, pending: 2);
     expect(p.total, 5);
     expect(p.fresh, 2);
@@ -34,7 +34,7 @@ void main() {
   });
 
   test('all current reads plainly', () {
-    final p = syncPicture([(key: 'state', at: now, error: null)], now: now);
+    final p = syncPicture([(key: 'state', at: now, error: null, notServed: false)], now: now);
     expect(p.allFresh, isTrue);
     expect(p.line, '1 of 1 spaces current');
   });

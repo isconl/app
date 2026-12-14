@@ -100,7 +100,7 @@ class SyncEngine extends ChangeNotifier {
 
   /// Where every space stands on this phone, for the Sync tile and the sync sheet.
   SyncPicture get picture => syncPicture(
-        [for (final s in _store.syncSet) (key: s.key, at: s.fetchedAt, error: s.error)],
+        [for (final s in _store.syncSet) (key: s.key, at: s.fetchedAt, error: s.error, notServed: s.notServed)],
         now: DateTime.now(),
         pending: _outbox.pending,
       );
