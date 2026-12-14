@@ -6,6 +6,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/space_header.dart';
+import 'codex_books.dart';
 import 'ideas.dart';
 import 'journal.dart';
 
@@ -16,7 +17,7 @@ import 'journal.dart';
 class CodexView extends StatelessWidget {
   const CodexView({super.key});
 
-  static const tabs = ['Overview', 'Journals', 'Ideas', 'Scans'];
+  static const tabs = ['Overview', 'Books', 'Journals', 'Ideas', 'Scans'];
 
   /// BI26101802: the search finds a journal entry or an idea and sends Codex to the tab that holds it.
   static List<SpaceHit> hitsFor(BuildContext context) {
@@ -26,13 +27,13 @@ class CodexView extends StatelessWidget {
         SpaceHit(
           title: fmt.s(e['BODY']).split('\n').first,
           subtitle: [fmt.s(e['DATE']), fmt.s(e['AI_NOTE'])].where((x) => x.isNotEmpty).join(' · '),
-          tab: 1,
+          tab: 2,
         ),
       for (final i in fmt.lm(fmt.m(store.ideas.value)['ideas']))
         SpaceHit(
           title: fmt.s(i['TITLE']),
           subtitle: [fmt.s(i['BODY']), fmt.s(i['NOTE']), fmt.s(i['TAGS'])].where((x) => x.isNotEmpty).join(' · '),
-          tab: 2,
+          tab: 3,
         ),
     ];
   }
@@ -48,6 +49,8 @@ class CodexView extends StatelessWidget {
       tabs: const [
         // BI26112930: Codex lands on its dashboard.
         SpaceTab('Overview', CodexDashboard()),
+        // BI26121330: the autobiography and the memoir, read like modules.
+        SpaceTab('Books', CodexBooksView()),
         SpaceTab('Journals', JournalView()),
         SpaceTab('Ideas', IdeasView()),
         SpaceTab('Scans', CodexScansView()),
