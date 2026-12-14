@@ -35,11 +35,8 @@ class LessonNote {
   final DateTime? syncedAt;
   final String? title;
 
-  NoteSync get sync => (syncedAt != null &&
-          updatedAt != null &&
-          !updatedAt!.isAfter(syncedAt!))
-      ? NoteSync.synced
-      : NoteSync.waiting;
+  NoteSync get sync =>
+      (syncedAt != null && updatedAt != null && !updatedAt!.isAfter(syncedAt!)) ? NoteSync.synced : NoteSync.waiting;
 
   /// A readable name: the module title when known, else the file name tidied.
   String get displayTitle {
@@ -54,8 +51,7 @@ class LessonNote {
   }
 
   static LessonNote fromRow(Map<String, dynamic> r) {
-    DateTime? at(Object? v) =>
-        v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
+    DateTime? at(Object? v) => v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
     return LessonNote(
       course: r['course'] as String,
       file: r['file'] as String,
@@ -83,11 +79,7 @@ class LessonNote {
 /// Storage stays behind this one class, so moving notes to deck later
 /// changes only this file.
 class LessonNotesRepository extends ChangeNotifier {
-  LessonNotesRepository({
-    required this.apiOf,
-    required this.mutations,
-    required this.db,
-  });
+  LessonNotesRepository({required this.apiOf, required this.mutations, required this.db});
 
   final ApiClient Function() apiOf;
   final Mutations mutations;
@@ -100,17 +92,23 @@ class LessonNotesRepository extends ChangeNotifier {
   Future<void> refreshWaiting() async {
     try {
       waiting = (await db.unsyncedLessonNotes())
-          .where((r) => (r['text'] as String? ?? '').trim().isNotEmpty ||
-              r['synced_at'] != null)
+          .where((r) => (r['text'] as String? ?? '').trim().isNotEmpty || r['synced_at'] != null)
           .length;
     } catch (_) {}
     notifyListeners();
   }
 
-  Future<LessonNote?> getNote({
-    required String course,
-    required String file,
-  }) async {
+  /// BI26121405: the phone's copy only, no network, so the note card opens at once; [getNote] follows in the
+  /// background for anything written elsewhere.
+  Future<LessonNote?> getLocalNote({required String course, required String file}) async {
+    final local = await db.lessonNoteLocal(course: course, file: file);
+    if (local == null) return null;
+    final n = LessonNote.fromRow(local);
+    if (n.text.isEmpty && n.anchor == null) return null;
+    return n;
+  }
+
+  Future<LessonNote?> getNote({required String course, required String file}) async {
     final local = await db.lessonNoteLocal(course: course, file: file);
     final localNote = local == null ? null : LessonNote.fromRow(local);
 
@@ -129,8 +127,7 @@ class LessonNotesRepository extends ChangeNotifier {
       final serverText = fmt.s(fmt.m(res)['text']);
       if (serverText != (localNote?.text ?? '') && serverText.isNotEmpty) {
         // Written somewhere else (the web console): take it in.
-        await db.adoptLessonNoteFromServer(
-            course: course, file: file, text: serverText);
+        await db.adoptLessonNoteFromServer(course: course, file: file, text: serverText);
         final again = await db.lessonNoteLocal(course: course, file: file);
         return again == null ? null : LessonNote.fromRow(again);
       }
@@ -150,8 +147,7 @@ class LessonNotesRepository extends ChangeNotifier {
     int? anchor,
     String? title,
   }) async {
-    await db.saveLessonNoteLocal(
-        course: course, file: file, text: text, anchor: anchor, title: title);
+    await db.saveLessonNoteLocal(course: course, file: file, text: text, anchor: anchor, title: title);
     await refreshWaiting();
   }
 
@@ -166,18 +162,14 @@ class LessonNotesRepository extends ChangeNotifier {
     int? anchor,
     String? title,
   }) async {
-    await saveDraft(
-        course: course, file: file, text: text, anchor: anchor, title: title);
+    await saveDraft(course: course, file: file, text: text, anchor: anchor, title: title);
     final r = await pushOne(course: course, file: file);
     // BI26112302: not sent now, so Android sends it the moment there is a network, even with the app closed.
     if (r.queued) await requestNotesSyncSoon();
     return r;
   }
 
-  Future<MutationResult> pushOne({
-    required String course,
-    required String file,
-  }) async {
+  Future<MutationResult> pushOne({required String course, required String file}) async {
     final row = await db.lessonNoteLocal(course: course, file: file);
     if (row == null) return MutationResult.sent();
     final r = await _send(row);
@@ -197,8 +189,7 @@ class LessonNotesRepository extends ChangeNotifier {
         'file': file,
         'text': row['text'] ?? '',
       });
-      await db.markLessonNoteSynced(
-          course: course, file: file, version: version);
+      await db.markLessonNoteSynced(course: course, file: file, version: version);
       lastError = null;
       return MutationResult.sent(res);
     } on OfflineException {
@@ -242,10 +233,7 @@ class LessonNotesRepository extends ChangeNotifier {
   /// Every note on the phone that has any text, newest first.
   Future<List<LessonNote>> allNotes() async {
     final rows = await db.allLessonNotes();
-    return rows
-        .map(LessonNote.fromRow)
-        .where((n) => n.text.trim().isNotEmpty)
-        .toList();
+    return rows.map(LessonNote.fromRow).where((n) => n.text.trim().isNotEmpty).toList();
   }
 
   /// One markdown document of every note, grouped by course, for sharing or

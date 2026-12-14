@@ -128,4 +128,42 @@ void main() {
     expect(field.controller!.text, '- **key point**');
     await t.pumpWidget(const SizedBox());
   });
+
+  // BI26121405 (Sconl, 14 Dec 2026): the card opens on the phone's copy at once, and Save and close never waits.
+  testWidgets('BI26121405: opens on the phone copy without waiting on the server; save and close does not wait for the send', (t) async {
+    final repo = _SlowNotes()..text = serializeNoteEntries([NoteEntry(id: 'a', text: 'kept on the phone', anchor: 1, created: clock)]);
+    await t.pumpWidget(_host(NoteCard(course: 'c', file: 'm.md', anchor: 1, repository: repo, now: () => clock)));
+    await t.pump();
+    await t.pump();
+    expect(find.text('kept on the phone'), findsOneWidget, reason: 'shown before the slow server answer');
+    final field = t.widget<TextField>(find.byKey(const Key('note-field')));
+    expect(field.focusNode!.hasFocus, isTrue);
+    await t.enterText(find.byKey(const Key('note-field')), 'kept on the phone, and more');
+    await t.tap(find.byKey(const Key('note-save')));
+    await t.pump();
+    expect(repo.saves, 1, reason: 'the save started on the tap');
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(const SizedBox());
+  });
+}
+
+class _SlowNotes extends _FakeNotes {
+  int saves = 0;
+
+  @override
+  Future<LessonNote?> getLocalNote({required String course, required String file}) async =>
+      text.isEmpty ? null : LessonNote(course: course, file: file, text: text);
+
+  @override
+  Future<LessonNote?> getNote({required String course, required String file}) async {
+    await Future<void>.delayed(const Duration(seconds: 3));
+    return super.getNote(course: course, file: file);
+  }
+
+  @override
+  Future<MutationResult> saveNote({required String course, required String file, required String text, int? anchor, String? title}) {
+    saves++;
+    this.text = text;
+    return Future<MutationResult>.delayed(const Duration(seconds: 2), MutationResult.sent);
+  }
 }

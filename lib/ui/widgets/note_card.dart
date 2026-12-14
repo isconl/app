@@ -33,8 +33,8 @@ Future<void> showNoteCard(
   LessonNotesRepository? repository,
 }) {
   HapticFeedback.selectionClick();
-  final s = spot ??
-      NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file, anchor: anchor, quote: quote);
+  final s =
+      spot ?? NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file, anchor: anchor, quote: quote);
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -45,7 +45,10 @@ Future<void> showNoteCard(
     transitionBuilder: (ctx, a, _, child) => FadeTransition(
       opacity: a,
       child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+        position: Tween(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
         child: child,
       ),
     ),
@@ -66,7 +69,9 @@ class NoteCard extends StatefulWidget {
     this.repository,
     this.now,
     this.entryId,
-  }) : spot = spot ?? NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file, anchor: anchor, quote: quote);
+  }) : spot =
+           spot ??
+           NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file, anchor: anchor, quote: quote);
 
   final NoteSpot spot;
   final LessonNotesRepository? repository;
@@ -153,11 +158,36 @@ class _NoteCardState extends State<NoteCard> {
     super.dispose();
   }
 
+  /// BI26121405 (Sconl, 14 Dec 2026: opening the note card "takes about a second"): the card opens on the phone's
+  /// copy, with the field focused and the keyboard up at once; the server's copy is read after, in the background, and
+  /// taken in only if nothing has been typed yet.
   Future<void> _load() async {
+    LessonNote? note;
+    try {
+      note = await _repo().getLocalNote(course: _course, file: _file);
+    } catch (_) {
+      note = null; // no phone copy to read: the server's follows below
+    }
+    if (!mounted) return;
+    _show(note?.text ?? '');
+    unawaited(_refreshFromServer());
+  }
+
+  Future<void> _refreshFromServer() async {
     try {
       final note = await _repo().getNote(course: _course, file: _file);
       if (!mounted) return;
-      _savedText = note?.text ?? '';
+      final text = note?.text ?? '';
+      // Typing has started, or nothing changed: the phone's copy stands, the next save carries it.
+      if (text == _savedText || _state == NoteCardState.typing || _state == NoteCardState.savedLocal) return;
+      if (_controller.text != (_current?.text ?? '')) return;
+      _show(text, focus: false);
+    } catch (_) {}
+  }
+
+  void _show(String saved, {bool focus = true}) {
+    {
+      _savedText = saved;
       _entries = parseNoteEntries(_savedText);
       _savedBefore.addAll(_entries.map((e) => e.id));
       final asked = _entries.where((e) => e.id == widget.entryId).toList();
@@ -171,20 +201,16 @@ class _NoteCardState extends State<NoteCard> {
       _currentId = pick?.id;
       _setField(pick?.text ?? '');
       setState(() => _state = _savedText.isEmpty ? NoteCardState.idle : NoteCardState.synced);
-      _focusField();
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _state = NoteCardState.idle;
-          _error = 'Could not load this note: $e';
-        });
-      }
+      if (focus) _focusField();
     }
   }
 
   void _setField(String text) {
     _lastText = text;
-    _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 
   bool _sameWhere(NoteEntry e) => _spot.isModule ? e.anchor == _spot.anchor : e.where == _spot.place;
@@ -205,11 +231,11 @@ class _NoteCardState extends State<NoteCard> {
   /// instance"): earlier days stay in All notes, one tap away. BI26120910: a page a session has distilled (its marker
   /// carries distilled=, stamped by the notes tooling) leaves the card everywhere, a module included; All notes keeps it.
   List<NoteEntry> _entriesHere() => _entries.where((e) {
-        if (e.id == _pinnedId || e.id == _currentId) return true;
-        if (e.isDistilled) return false;
-        if (_spot.isModule) return _sameWhere(e) || e.id == 'legacy';
-        return _sameWhere(e) && _writtenToday(e);
-      }).toList();
+    if (e.id == _pinnedId || e.id == _currentId) return true;
+    if (e.isDistilled) return false;
+    if (_spot.isModule) return _sameWhere(e) || e.id == 'legacy';
+    return _sameWhere(e) && _writtenToday(e);
+  }).toList();
 
   /// Puts what is in the field into the page being edited, starting one if there is none yet.
   void _applyField() {
@@ -253,12 +279,18 @@ class _NoteCardState extends State<NoteCard> {
     if (line.trim() == '-' || line.trim() == '•') {
       final next = t.substring(0, lineStart) + t.substring(p + 1);
       _lastText = next;
-      _controller.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: lineStart));
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: lineStart),
+      );
       return;
     }
     final next = t.substring(0, p + 1) + m.group(1)! + t.substring(p + 1);
     _lastText = next;
-    _controller.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: p + 1 + m.group(1)!.length));
+    _controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: p + 1 + m.group(1)!.length),
+    );
   }
 
   void _onChanged() {
@@ -381,13 +413,22 @@ class _NoteCardState extends State<NoteCard> {
   }
 
   ({IconData icon, String tip, Color color}) get _syncLook => switch (_state) {
-        NoteCardState.synced => (icon: Icons.cloud_done_outlined, tip: 'Synced', color: C.greenBright),
-        NoteCardState.sending => (icon: Icons.cloud_upload_outlined, tip: 'Sending', color: C.text2),
-        NoteCardState.waiting => (icon: Icons.cloud_off_outlined, tip: 'On this phone, sends by itself when online', color: C.text2),
-        NoteCardState.refused => (icon: Icons.error_outline, tip: 'The server refused it; tap to try again', color: Colors.orangeAccent),
-        NoteCardState.savedLocal || NoteCardState.typing => (icon: Icons.sync, tip: 'Saved on this phone; sending shortly', color: C.text2),
-        _ => (icon: Icons.sync, tip: 'Sync', color: C.text3),
-      };
+    NoteCardState.synced => (icon: Icons.cloud_done_outlined, tip: 'Synced', color: C.greenBright),
+    NoteCardState.sending => (icon: Icons.cloud_upload_outlined, tip: 'Sending', color: C.text2),
+    NoteCardState.waiting => (
+      icon: Icons.cloud_off_outlined,
+      tip: 'On this phone, sends by itself when online',
+      color: C.text2,
+    ),
+    NoteCardState.refused => (
+      icon: Icons.error_outline,
+      tip: 'The server refused it; tap to try again',
+      color: Colors.orangeAccent,
+    ),
+    NoteCardState.savedLocal ||
+    NoteCardState.typing => (icon: Icons.sync, tip: 'Saved on this phone; sending shortly', color: C.text2),
+    _ => (icon: Icons.sync, tip: 'Sync', color: C.text3),
+  };
 
   NoteEntry? get _current {
     for (final e in _entries) {
@@ -424,12 +465,22 @@ class _NoteCardState extends State<NoteCard> {
                   key: const Key('note-stamp'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: T.tiny.copyWith(color: C.text3, letterSpacing: 0.4, fontFeatures: const [FontFeature.tabularFigures()]),
+                  style: T.tiny.copyWith(
+                    color: C.text3,
+                    letterSpacing: 0.4,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
           ),
-          IconButton(key: const Key('note-sync'), tooltip: sync.tip, icon: Icon(sync.icon), color: sync.color, onPressed: _send),
+          IconButton(
+            key: const Key('note-sync'),
+            tooltip: sync.tip,
+            icon: Icon(sync.icon),
+            color: sync.color,
+            onPressed: _send,
+          ),
         ],
       ),
     );
@@ -438,18 +489,18 @@ class _NoteCardState extends State<NoteCard> {
   /// The formatting row, where the date line used to sit, with the word count at its end.
   Widget _tools() {
     Widget tool(String key, String tip, Widget glyph, VoidCallback on) => Tooltip(
-          message: tip,
-          child: InkWell(
-            key: Key('note-tool-$key'),
-            borderRadius: BorderRadius.circular(Sz.rButton - 4),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              on();
-              _focus.requestFocus();
-            },
-            child: SizedBox(width: 38, height: 34, child: Center(child: glyph)),
-          ),
-        );
+      message: tip,
+      child: InkWell(
+        key: Key('note-tool-$key'),
+        borderRadius: BorderRadius.circular(Sz.rButton - 4),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          on();
+          _focus.requestFocus();
+        },
+        child: SizedBox(width: 38, height: 34, child: Center(child: glyph)),
+      ),
+    );
     TextStyle g([FontWeight w = FontWeight.w600]) => T.body.copyWith(color: C.text2, fontSize: 15, fontWeight: w);
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 2, 12, 8),
@@ -464,17 +515,41 @@ class _NoteCardState extends State<NoteCard> {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                tool('bold', 'Bold', Text('B', style: g(FontWeight.w800)), () => _controller.toggleInline('**')),
-                tool('italic', 'Italic', Text('I', style: g(FontWeight.w500).copyWith(fontStyle: FontStyle.italic)),
-                    () => _controller.toggleInline('*')),
-                tool('h1', 'Heading', Text('H1', style: g(FontWeight.w700).copyWith(fontSize: 13)), () => _controller.toggleLine('# ')),
-                tool('h2', 'Subheading', Text('H2', style: g().copyWith(fontSize: 12)), () => _controller.toggleLine('## ')),
-                tool('bullets', 'Bullet points', const Icon(Icons.format_list_bulleted_rounded, size: 18, color: C.text2),
-                    () => _controller.toggleLine('- ')),
-                tool('highlight', 'Highlight', const Icon(Icons.border_color_rounded, size: 16, color: C.amber),
-                    () => _controller.toggleInline('==')),
-              ]),
+              child: Row(
+                children: [
+                  tool('bold', 'Bold', Text('B', style: g(FontWeight.w800)), () => _controller.toggleInline('**')),
+                  tool(
+                    'italic',
+                    'Italic',
+                    Text('I', style: g(FontWeight.w500).copyWith(fontStyle: FontStyle.italic)),
+                    () => _controller.toggleInline('*'),
+                  ),
+                  tool(
+                    'h1',
+                    'Heading',
+                    Text('H1', style: g(FontWeight.w700).copyWith(fontSize: 13)),
+                    () => _controller.toggleLine('# '),
+                  ),
+                  tool(
+                    'h2',
+                    'Subheading',
+                    Text('H2', style: g().copyWith(fontSize: 12)),
+                    () => _controller.toggleLine('## '),
+                  ),
+                  tool(
+                    'bullets',
+                    'Bullet points',
+                    const Icon(Icons.format_list_bulleted_rounded, size: 18, color: C.text2),
+                    () => _controller.toggleLine('- '),
+                  ),
+                  tool(
+                    'highlight',
+                    'Highlight',
+                    const Icon(Icons.border_color_rounded, size: 16, color: C.amber),
+                    () => _controller.toggleInline('=='),
+                  ),
+                ],
+              ),
             ),
           ),
           Container(width: 1, height: 18, color: C.border),
@@ -497,10 +572,24 @@ class _NoteCardState extends State<NoteCard> {
     );
   }
 
-  /// Save, then close the card, unless the server refused it (then the card stays open with the reason).
+  /// BI26121405 (Sconl, 14 Dec 2026: save and close "lags or hangs for a moment"): the card closes at once. The note
+  /// is written on the phone and sent in the background as the card goes (see dispose); a refusal shows in the sync
+  /// sheet and on the note's own sync mark, never by holding the card open.
   Future<void> _saveAndClose() async {
-    await _send();
-    if (!mounted || _state == NoteCardState.refused) return;
+    HapticFeedback.lightImpact();
+    _localTimer?.cancel();
+    _sendTimer?.cancel();
+    _applyField();
+    final text = serializeNoteEntries(_entries);
+    if (text != _savedText) {
+      _savedText = text;
+      // Written on the phone first inside saveNote, then sent; nothing here waits for either.
+      unawaited(
+        _repo()
+            .saveNote(course: _course, file: _file, text: text, anchor: _spot.anchor, title: _title)
+            .catchError((_) => MutationResult.queued()),
+      );
+    }
     await Navigator.of(context).maybePop();
   }
 
@@ -514,51 +603,61 @@ class _NoteCardState extends State<NoteCard> {
     final at = i < 0 ? total : i + 1;
     if (total <= 1) return const SizedBox.shrink();
     Widget turn(String key, String tip, IconData icon, VoidCallback? on) => IconButton(
-          key: Key(key),
-          tooltip: tip,
-          iconSize: 22,
-          constraints: const BoxConstraints.tightFor(width: 34, height: 36),
-          padding: EdgeInsets.zero,
-          icon: Icon(icon),
-          color: C.text2,
-          onPressed: on,
-        );
+      key: Key(key),
+      tooltip: tip,
+      iconSize: 22,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 36),
+      padding: EdgeInsets.zero,
+      icon: Icon(icon),
+      color: C.text2,
+      onPressed: on,
+    );
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        turn('note-prev', 'Earlier page', Icons.chevron_left_rounded, at > 1 ? () => _turn(-1) : null),
-        SizedBox(
-          width: 52,
-          child: Text('$at of $total',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          turn('note-prev', 'Earlier page', Icons.chevron_left_rounded, at > 1 ? () => _turn(-1) : null),
+          SizedBox(
+            width: 52,
+            child: Text(
+              '$at of $total',
               key: const Key('note-page'),
               textAlign: TextAlign.center,
-              style: T.small.copyWith(color: C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
-        ),
-        turn('note-next', 'Later page', Icons.chevron_right_rounded, at < total && i >= 0 ? () => _turn(1) : null),
-      ]),
+              style: T.small.copyWith(color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ),
+          turn('note-next', 'Later page', Icons.chevron_right_rounded, at < total && i >= 0 ? () => _turn(1) : null),
+        ],
+      ),
     );
   }
 
   /// The bottom of the card, within thumb reach, in one row (BI26121215): Add (a plus) and All notes on the left, the
   /// "‹ 2 of 3 ›" pager in the middle when there are several pages, and Save & close as a squircle check on the right.
   Widget _actions() {
-    Widget squircle({required Key key, required String tip, required IconData icon, required VoidCallback onTap, bool primary = false}) =>
-        Tooltip(
-          message: tip,
-          child: Material(
-            color: primary ? C.greenBright : C.surface,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: primary ? BorderSide.none : const BorderSide(color: C.border),
-            ),
-            child: InkWell(
-              key: key,
-              customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
-              onTap: onTap,
-              child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: primary ? Colors.black : C.text2)),
-            ),
-          ),
-        );
+    Widget squircle({
+      required Key key,
+      required String tip,
+      required IconData icon,
+      required VoidCallback onTap,
+      bool primary = false,
+    }) => Tooltip(
+      message: tip,
+      child: Material(
+        color: primary ? C.greenBright : C.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: primary ? BorderSide.none : const BorderSide(color: C.border),
+        ),
+        child: InkWell(
+          key: key,
+          customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+          onTap: onTap,
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: primary ? Colors.black : C.text2)),
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Row(
@@ -595,7 +694,10 @@ class _NoteCardState extends State<NoteCard> {
                     ),
                   ),
                 if (kept.isNotEmpty) const PopupMenuDivider(),
-                PopupMenuItem<Object>(value: 'all', child: Text('All my notes', style: T.small)),
+                PopupMenuItem<Object>(
+                  value: 'all',
+                  child: Text('All my notes', style: T.small),
+                ),
               ];
             },
             child: Container(
@@ -603,13 +705,22 @@ class _NoteCardState extends State<NoteCard> {
               height: 44,
               decoration: ShapeDecoration(
                 color: C.surface,
-                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: C.border),
+                ),
               ),
               child: const Icon(Icons.notes_rounded, size: 21, color: C.text2),
             ),
           ),
           Expanded(child: Center(child: _pager())),
-          squircle(key: const Key('note-save'), tip: 'Save and close', icon: Icons.check_rounded, onTap: _saveAndClose, primary: true),
+          squircle(
+            key: const Key('note-save'),
+            tip: 'Save and close',
+            icon: Icons.check_rounded,
+            onTap: _saveAndClose,
+            primary: true,
+          ),
         ],
       ),
     );
@@ -627,26 +738,26 @@ class _NoteCardState extends State<NoteCard> {
               child: Text('edited ${noteTime(cur!.edited!)}', style: T.tiny.copyWith(color: C.text3)),
             ),
           KeyedSubtree(
-           key: _fieldKey,
-           child: TextField(
-            key: const Key('note-field'),
-            controller: _controller,
-            focusNode: _focus,
-            autofocus: true,
-            minLines: 6,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-            style: T.body.copyWith(fontSize: 15, height: 1.6, color: C.text),
-            decoration: InputDecoration(
-              hintText: _currentId == null ? 'A fresh page. What is on your mind?' : null,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              isDense: true,
+            key: _fieldKey,
+            child: TextField(
+              key: const Key('note-field'),
+              controller: _controller,
+              focusNode: _focus,
+              autofocus: true,
+              minLines: 6,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              style: T.body.copyWith(fontSize: 15, height: 1.6, color: C.text),
+              decoration: InputDecoration(
+                hintText: _currentId == null ? 'A fresh page. What is on your mind?' : null,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+              ),
             ),
-          ),
           ),
           if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
         ],
@@ -697,7 +808,10 @@ class _NoteCardState extends State<NoteCard> {
                               curve: Curves.easeOutCubic,
                               builder: (context, v, child) => Opacity(
                                 opacity: v,
-                                child: FractionalTranslation(translation: Offset((1 - v) * (_forward ? 0.14 : -0.14), 0), child: child),
+                                child: FractionalTranslation(
+                                  translation: Offset((1 - v) * (_forward ? 0.14 : -0.14), 0),
+                                  child: child,
+                                ),
                               ),
                               child: _page(),
                             ),
