@@ -4,17 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
-import '../../util/markdown.dart';
 import '../shell.dart' show ShellAppBar;
 import '../widgets/circle_depth_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/dossier_card.dart';
 import 'social.dart' show SocialView;
 
 /// The ring name that lists people in no circle.
 const circleUnsorted = 'Unsorted';
 
 /// People, by ring or full flat roster. Cards show cadence state; detail
-/// view has the DIA profile, interactions, reachout suggestion, and native
+/// view has the dossier, interactions, reachout suggestion, and native
 /// contact actions.
 class CircleView extends StatelessWidget {
   const CircleView({super.key, this.ring});
@@ -276,7 +276,7 @@ class _PersonScreenState extends State<PersonScreen> {
       if (id.isEmpty || !fmt.b(widget.person['hasDia'])) return;
       final services = AppScope.of(context);
       final snap = services.store
-          .detail('dia', id, '/api/circle/dia?id=$id');
+          .detail('dia', id, dossierPath(id));
       snap.hydrate().then((_) {
         if (mounted && snap.value == null && services.sync.online) {
           snap.refresh();
@@ -384,8 +384,11 @@ class _PersonScreenState extends State<PersonScreen> {
               ),
             ),
             // BI26121218: the dossier: who they are, how he knows them, what is known and researched, kept on the phone.
+            // BI26121332: the dossier, his full read of this person, leads; the register's fields follow as On file.
+            const SectionLabel('Dossier'),
+            DossierCard(personId: id, name: name),
             if (dossierFields(person).isNotEmpty) ...[
-              const SectionLabel('Dossier'),
+              const SectionLabel('On file'),
               Panel(
                 key: const Key('person-dossier'),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -436,10 +439,6 @@ class _PersonScreenState extends State<PersonScreen> {
                   ],
                 ),
               ),
-            ],
-            if (fmt.b(person['hasDia'])) ...[
-              const SectionLabel('DIA profile'),
-              _DiaCard(personId: id),
             ],
           ],
         ),
@@ -527,48 +526,6 @@ class _PersonScreenState extends State<PersonScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DiaCard extends StatelessWidget {
-  const _DiaCard({required this.personId});
-  final String personId;
-
-  @override
-  Widget build(BuildContext context) {
-    final services = AppScope.of(context);
-    final snap = services.store
-        .detail('dia', personId, '/api/circle/dia?id=$personId');
-    return ListenableBuilder(
-      listenable: snap,
-      builder: (context, _) {
-        final content = fmt.s(fmt.m(snap.value)['content']);
-        if (content.isEmpty) {
-          return Panel(
-            child: Row(
-              children: [
-                if (snap.loading) const MiniSpinner(),
-                if (snap.loading) const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    snap.loading
-                        ? 'Loading profile…'
-                        : 'Profile loads when online, then stays cached '
-                            'for offline reading.',
-                    style: T.small,
-                  ),
-                ),
-                if (!snap.loading)
-                  TextButton(
-                      onPressed: () => snap.refresh(),
-                      child: const Text('Load')),
-              ],
-            ),
-          );
-        }
-        return Panel(child: Markdown(content));
-      },
     );
   }
 }

@@ -15,6 +15,7 @@ import 'data/outbox.dart';
 import 'data/response_cache.dart';
 import 'data/store.dart';
 import 'data/sync.dart';
+import 'util/fmt.dart' as fmt;
 import 'services/audio_downloads.dart';
 import 'services/narration.dart';
 import 'services/narration_store.dart';
@@ -132,6 +133,17 @@ class AppServices {
     // BI26121220: after every full pull, refresh the course library (new modules from any phone) and bring the
     // other phones' activity over, so a second phone matches the first without a fresh install.
     sync.afterPull.add(() => modules.check());
+    // BI26121332: every dossier on file comes down with the pull, so each one reads offline.
+    sync.afterPull.add(() async {
+      for (final p in fmt.lm(fmt.m(store.circle.value)['people'])) {
+        if (!fmt.b(p['hasDia'])) continue;
+        final id = fmt.s(p['ID']);
+        if (id.isEmpty) continue;
+        try {
+          await store.detail('dia', id, '/api/circle/dia?id=$id').refresh();
+        } catch (_) {}
+      }
+    });
     sync.afterPull.add(() async {
       await Analytics.instance.sync(
         get: (p) => session.api.getJson(p, stored: false),
