@@ -4,6 +4,7 @@ import '../../api/client.dart';
 import '../../data/ledger_data.dart';
 import '../../services/ledger_tools.dart';
 import '../../services/sms_ingest.dart';
+import '../../services/to_sort.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/activity_timeline.dart';
@@ -432,6 +433,100 @@ class _QFloatActivityState extends State<QFloatActivity> {
         },
       );
 
+  /// BI26121326: unclear movements, grouped by who they were with, each with the envelope his past choices point to.
+  /// A sure guess sorts in one tap; any group can be sorted by hand. The change goes through the review resolve, so
+  /// offline it waits in the outbox and the group leaves the list at once.
+  final Set<String> _sorted = {};
+
+  Widget _toSort() {
+    final txs = <SortTx>[
+      for (final t in fmt.lm(widget.fin['recent']).map(Tx.from))
+        (vendor: t.vendor, description: t.description, type: t.type, category: t.category, amount: t.amount),
+    ];
+    final groups = toSortGroups(txs).where((g) => !_sorted.contains('${g.type}|${g.who}')).toList();
+    if (groups.isEmpty) return const SizedBox.shrink();
+    final sure = groups.where((g) => g.sure).toList();
+    return _Card(
+      title: 'To sort · ${groups.length}',
+      trailing: sure.length > 1
+          ? TextButton(
+              key: const Key('to-sort-apply-sure'),
+              onPressed: () async {
+                for (final g in sure) {
+                  await _apply(g, g.guess!.category, quiet: true);
+                }
+                if (mounted) toast(context, '${sure.length} groups sorted from your past choices');
+              },
+              child: Text('Sort ${sure.length} sure'),
+            )
+          : null,
+      child: Column(key: const Key('to-sort'), children: [
+        for (final g in groups.take(8))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Icon(g.type == 'income' ? Icons.south_west_rounded : Icons.north_east_rounded, size: 15, color: C.text3),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(g.who.isEmpty ? 'Unnamed' : g.who, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small),
+                  Text('${g.count} · ${fmt.money(g.total, currency: _cur)}', style: T.tiny.copyWith(color: C.text3)),
+                ]),
+              ),
+              if (g.guess != null)
+                ActionChip(
+                  key: Key('to-sort-guess-${g.who}'),
+                  label: Text('${g.guess!.category} ${(g.guess!.confidence * 100).round()}%', style: T.tiny),
+                  onPressed: () => _apply(g, g.guess!.category),
+                ),
+              IconButton(
+                key: Key('to-sort-pick-${g.who}'),
+                tooltip: 'Choose the envelope',
+                icon: const Icon(Icons.label_outline_rounded, size: 18),
+                onPressed: () => _pick(g),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Future<void> _pick(ToSortGroup g) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: C.bgRaised,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+            child: Text(g.who.isEmpty ? 'Choose the envelope' : 'Where does ${g.who} go?', style: T.title),
+          ),
+          for (final c in reviewCategories)
+            ListTile(dense: true, title: Text(c, style: T.body2), onTap: () => Navigator.of(ctx).pop(c)),
+        ]),
+      ),
+    );
+    if (chosen != null) await _apply(g, chosen);
+  }
+
+  Future<void> _apply(ToSortGroup g, String category, {bool quiet = false}) async {
+    setState(() => _sorted.add('${g.type}|${g.who}'));
+    try {
+      for (final from in g.categories.isEmpty ? [g.category] : g.categories) {
+        await widget.api.postJson('/api/finance/review/resolve', {'vendor': g.vendor, 'category': from, 'newCategory': category});
+      }
+      if (!quiet && mounted) toast(context, '${g.who} sorted to $category');
+    } on OfflineException {
+      if (!quiet && mounted) toast(context, 'Sorted here; it goes to the ledger when the network is back');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sorted.remove('${g.type}|${g.who}'));
+        toast(context, 'Could not sort ${g.who}: $e', error: true);
+      }
+    }
+  }
+
   Widget _recent() {
     final txs = [for (final t in fmt.lm(widget.fin['recent'])) Tx.from(t)];
     if (txs.isEmpty) return const SizedBox.shrink();
@@ -485,6 +580,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
       _sms(),
       _dues(),
       _income(),
+      _toSort(),
       _findings(),
       _recent(),
       const SizedBox(height: 96),
