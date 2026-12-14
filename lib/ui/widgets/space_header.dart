@@ -91,7 +91,7 @@ const Map<String, IconData> spaceTabIcons = {
   'Map': Icons.map_rounded,
   // BI26112914, BI26112922: Study's Notes and iSignal's Compass.
   'Notes': Icons.sticky_note_2_rounded,
-  'Compass': Icons.explore_rounded,
+  'Compass': Icons.stars_outlined, // BI26121329: a rose, not a needle
   'Campus': Icons.school_rounded,
   'Tracks': Icons.route_rounded,
   'Ideas': Icons.lightbulb_rounded,

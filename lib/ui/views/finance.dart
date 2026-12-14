@@ -1027,22 +1027,47 @@ class _WishlistState extends State<_Wishlist> {
     );
   }
 
+  /// BI26121326 (Sconl, 13 Dec 2026: "Improve the aesthetic of the popup card for adding the wishlist"): each score is
+  /// a row of ten round pills with a plain line under it, instead of a bare slider, so the choice reads at a glance.
   Widget _score(String label, double value, void Function(double) onChanged) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(label.toUpperCase(),
-                style: T.label.copyWith(letterSpacing: 0.6)),
+    final v = value.round();
+    final hint = label == 'Necessity' ? 'How much you need it' : 'How much joy it brings';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Text(label.toUpperCase(), style: T.label.copyWith(letterSpacing: 0.6)),
             const Spacer(),
-            Text('${value.round()}/10',
-                style: T.mono.copyWith(color: C.greenBright)),
-          ],
-        ),
-        Slider(
-            value: value, min: 1, max: 10, divisions: 9, onChanged: onChanged),
-      ],
+            Text('$v/10', style: T.mono.copyWith(color: C.greenBright)),
+          ]),
+          const SizedBox(height: 2),
+          Text(hint, style: T.tiny.copyWith(color: C.text3)),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (var i = 1; i <= 10; i++)
+              Expanded(
+                child: GestureDetector(
+                  key: Key('wish-${label.toLowerCase()}-$i'),
+                  onTap: () => onChanged(i.toDouble()),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    height: 30,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= v ? C.green.withValues(alpha: 0.12 + 0.07 * i) : C.panel,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: i == v ? C.greenBright : C.border),
+                    ),
+                    child: Text('$i', style: T.monoSmall.copyWith(color: i <= v ? C.text : C.text3)),
+                  ),
+                ),
+              ),
+          ]),
+        ],
+      ),
     );
   }
 }

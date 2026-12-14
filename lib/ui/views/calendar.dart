@@ -241,7 +241,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                   SpaceTab('Equicycle', _calendarBody(context, _eqPlanner ? _CalMode.planner : (_eqGregorian ? _CalMode.gregorian : _CalMode.equicycle)),
                       icon: Icons.calendar_month_rounded),
                   // BI26112922: Compass folds into iSignal, in the slot Gregorian left.
-                  const SpaceTab('Compass', PlanningView(embedded: true), icon: Icons.explore_rounded),
+                  const SpaceTab('Compass', PlanningView(embedded: true), icon: Icons.stars_outlined),
                   // 5 Dec 2026 (Sconl): the rail's last slot is a dedicated Agenda; the planner folds into the grid's toggle.
                   SpaceTab('Agenda', _agendaBody(context), icon: Icons.view_agenda_rounded),
                 ],

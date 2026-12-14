@@ -8,6 +8,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/compass_home.dart';
 import '../widgets/compass_reviews.dart';
+import '../widgets/compass_shape.dart';
 import '../widgets/compass_week.dart';
 import '../widgets/cycle_gauge.dart';
 import '../widgets/parity3b_widgets.dart';
@@ -126,6 +127,10 @@ class _PlanningViewState extends State<PlanningView> {
         _tab(
           context,
           (plans) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // BI26121329: the compass opens on the shape of his days (blocks, now, what is ahead), the source of truth
+            // for blocks, then its dashboard and the Now / Next / Later switch.
+            const CompassShape(),
+            const SizedBox(height: 18),
             // BI26112936: Compass opens on its dashboard, then the Now / Next / Later switch.
             CompassDashboard(goalsByTab: [
               for (var t = 0; t < 3; t++) plans.where((p) => compassTabOf(fmt.s(p['HORIZON'])) == t).length,
