@@ -348,10 +348,13 @@ class LearningActivity extends ChangeNotifier {
 
 /// What the library says about a module, for the progress side of the dashboard.
 class ModuleFact {
-  const ModuleFact({required this.course, required this.file, required this.track, required this.status, this.minutes = 0, this.updated});
+  const ModuleFact({required this.course, required this.file, required this.track, required this.status, this.minutes = 0, this.updated, this.touched});
   final String course, file, track, status;
   final int minutes;
   final DateTime? updated;
+
+  /// BI26121402: when his progress on the module last changed, from the server's progress record (`touchedAt`).
+  final DateTime? touched;
 }
 
 class TrackInfo {
@@ -374,6 +377,9 @@ class LearningStats {
 
   /// The server's events per day over the same 365 days (history from before this phone recorded sessions).
   late final List<int> serverByDay;
+
+  /// BI26121402: days on which the server's library shows a module moved, the same on every device.
+  late final List<bool> libraryByDay;
 
   /// [weekday 0 = Monday][hour] active minutes over the last 90 days.
   late final List<List<double>> hourByWeekday;
@@ -486,7 +492,18 @@ class LearningStats {
     s.prevMonth = sumDays(305, 334);
     s.total = read + listen;
 
-    bool active(int i) => s.minutesByDay[i] >= 1 || s.serverByDay[i] > 0;
+    // BI26121402 (note nhp26zhxh13, 14 Dec 2026: a 0-day streak on one phone despite lots of learning): a day also
+    // counts when the server's library shows a module moved that day (opened, learning, done). The library comes from
+    // the server on every phone, so a second phone or a fresh install counts the same days as the first.
+    final libraryDays = List<bool>.filled(365, false);
+    for (final m in modules) {
+      final u = m.touched;
+      if (u == null || m.status == 'new') continue;
+      final i = idx(u.toLocal());
+      if (i >= 0 && i < 365) libraryDays[i] = true;
+    }
+    s.libraryByDay = libraryDays;
+    bool active(int i) => s.minutesByDay[i] >= 1 || s.serverByDay[i] > 0 || libraryDays[i];
     var run = 0, best = 0, days = 0;
     for (var i = 0; i < 365; i++) {
       if (active(i)) {

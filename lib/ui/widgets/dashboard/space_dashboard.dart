@@ -242,7 +242,7 @@ class _Rise extends StatelessWidget {
 }
 
 BoxDecoration _tint(Color accent, {double a = 0.07}) => BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Sz.rCard),
       border: Border.all(color: accent.withValues(alpha: 0.22)),
       gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.withValues(alpha: a), C.panel]),
     );
@@ -258,7 +258,7 @@ class _HeroCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         key: const ValueKey('dash-hero'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Sz.rCard),
         onTap: _tapOf(context, m.label, m.onTap, m.detail),
         child: Ink(
           decoration: _tint(m.color, a: 0.11),
@@ -412,12 +412,12 @@ class DashLargeCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Sz.rCard),
           onTap: tap,
           child: Ink(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Sz.rCard),
               border: Border.all(color: C.border),
               gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [b.accent.withValues(alpha: 0.045), C.panel]),
             ),

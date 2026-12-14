@@ -122,6 +122,7 @@ class Sz {
   static const rSm = TokenSize.rSm;
   static const rMd = TokenSize.rMd;
   static const rLg = TokenSize.rLg;
+  static const rCard = TokenSize.rCard;
   static const rXl = TokenSize.rXl;
 
   /// 5 Dec 2026, per Sconl: one button shape across the whole app, rounded like iSpark's Learning, Done and Opened

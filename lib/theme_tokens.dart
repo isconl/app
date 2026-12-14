@@ -65,6 +65,9 @@ class TokenSize {
   static const rSm = 5.0;
   static const rMd = 10.0;
   static const rLg = 12.0;
+
+  /// BI26121401: the one card shape every dashboard card shares (Sconl, 14 Dec 2026: the reminders card was square).
+  static const rCard = 16.0;
   static const rXl = 16.0;
   static const pad = 14.0;
   static const gap = 10.0;

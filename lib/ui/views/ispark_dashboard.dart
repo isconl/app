@@ -148,6 +148,7 @@ class _LearningStatsBuilderState extends State<LearningStatsBuilder> {
           track: track,
           status: fmt.s(l['status']).toLowerCase().isEmpty ? 'new' : fmt.s(l['status']).toLowerCase(),
           updated: upd.isEmpty ? null : DateTime.tryParse(upd),
+          touched: DateTime.tryParse(fmt.s(l['touchedAt'])),
         ));
       }
     }

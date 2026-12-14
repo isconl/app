@@ -207,14 +207,14 @@ class _WorldClockStripState extends State<WorldClockStrip> {
   Widget _strip(BuildContext context, DateTime now, CityTime home, List<WorldCity> main) {
     return Material(
       color: C.panel,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Sz.rCard),
       child: InkWell(
         key: const Key('world-clock-strip'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Sz.rCard),
         onTap: () => showAllWorldClocks(context, now: widget.now),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(Sz.rCard), border: Border.all(color: C.border)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Icon(Icons.public_rounded, size: 14, color: C.text3),
@@ -512,7 +512,7 @@ class WorldClockCard extends StatelessWidget {
 
     return InkWell(
       key: Key('world-clock-card-${city.id}'),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Sz.rCard),
       onTap: () => _detail(context),
       child: Container(
         padding: EdgeInsets.fromLTRB(14, wide ? 15 : 10, 10, wide ? 17 : 12),
@@ -520,7 +520,7 @@ class WorldClockCard extends StatelessWidget {
           // BI26121329: no gradient inside the country cards.
           color: C.surface,
           border: Border.all(color: c.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Sz.rCard),
         ),
         child: wide
             ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

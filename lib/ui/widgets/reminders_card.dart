@@ -21,10 +21,10 @@ class RemindersCard extends StatelessWidget {
         final list = store.today(t);
         return Container(
           key: const Key('reminders-card'),
-          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+          padding: const EdgeInsets.fromLTRB(14, 8, 6, 10),
           decoration: BoxDecoration(
             color: C.surface,
-            borderRadius: BorderRadius.circular(Sz.rSm),
+            borderRadius: BorderRadius.circular(Sz.rCard),
             border: Border.all(color: C.border),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
