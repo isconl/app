@@ -1,5 +1,7 @@
 // BI26121332: the DIA profile is now the dossier, read in parts and drawn as carrot and stick, inferences, sections,
 // linked hold files, the stylus card and a change log.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/services/dossier.dart';
@@ -56,6 +58,19 @@ void main() {
     expect(d.sections, hasLength(2));
     expect(d.carrot, isEmpty);
     expect(d.isEmpty, isFalse);
+  });
+
+  test('an SDIAIF v3 dossier: numbered sections, the card with carrot and stick, the change log', () {
+    final d = parseDossier(File('test/fixtures/dossier_sdiaif_v3.md').readAsStringSync());
+    expect(d.revision, '2, 14 Dec 2026 (session x)');
+    expect(d.carrot, ['to succeed visibly', 'recognition of wins']);
+    expect(d.stick, ['facing hard questions without answers', 'organising badly']);
+    expect(d.glance, ['Seat: runs onboarding.', 'Register that lands: thanks first, short and warm.']);
+    expect(d.sections.map((s) => s.title),
+        ['EXECUTIVE SUMMARY & COGNITIVE CONTEXT', 'INDIVIDUAL PROFILE & BEHAVIORAL ARCHETYPE', 'RELATIONSHIP READ (THE NON-OBVIOUS LAYER)']);
+    expect(d.sections.first.body, isNot(contains('---')));
+    expect(d.changes.map((c) => c.date), ['2026-12-14', '2026-12-12']);
+    expect(d.changes.first.text, 'rev 2: full rewrite.');
   });
 
   testWidgets('the dossier draws every part', (tester) async {

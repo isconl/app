@@ -49,7 +49,15 @@ class Dossier {
     this.files = const [],
     this.changes = const [],
     this.sections = const [],
+    this.glance = const [],
+    this.revision = '',
   });
+
+  /// "2, 14 Dec 2026" from a `Dossier revision:` header line, or empty.
+  final String revision;
+
+  /// The rest of an "At a glance" card (seat, channel, register), one line each.
+  final List<String> glance;
 
   /// hold path of the profile photo, or empty.
   final String photo;
@@ -62,6 +70,7 @@ class Dossier {
   final List<DossierSection> sections;
 
   bool get isEmpty =>
+      glance.isEmpty &&
       carrot.isEmpty && stick.isEmpty && inferences.isEmpty && files.isEmpty && changes.isEmpty && sections.isEmpty;
 }
 
@@ -111,8 +120,27 @@ Dossier parseDossier(String md) {
   final files = <DossierFile>[];
   final changes = <DossierChange>[];
   final sections = <DossierSection>[];
-  for (final (t, body) in parts) {
-    final k = t.toLowerCase();
+  final glance = <String>[];
+  for (final (rawTitle, rawBody) in parts) {
+    // SDIAIF numbers its sections ("2. AT A GLANCE (CARD)"); the number and a trailing "(...)" are not the name.
+    final t = rawTitle.replaceFirst(RegExp(r'^\d+(\.\d+)*\.?\s+'), '').trim();
+    final body = rawBody.split('\n').where((l) => l.trim() != '---').join('\n').trim();
+    final k = t.toLowerCase().replaceAll(RegExp(r'\s*\(.*\)\s*$'), '').trim();
+    if (k.startsWith('at a glance') || k == 'card') {
+      for (final b in _bullets(body)) {
+        final m = RegExp(r'^\*\*(.+?):?\*\*:?\s*(.*)$').firstMatch(b);
+        final label = (m?.group(1) ?? '').toLowerCase();
+        final rest = (m?.group(2) ?? b).trim();
+        if (label.contains('carrot') || label.startsWith('wants')) {
+          carrot.addAll(rest.split(RegExp(r';\s+')).map((x) => x.trim()).where((x) => x.isNotEmpty));
+        } else if (label.contains('stick') || label.contains('pressure') || label.startsWith('fears') || label.startsWith('needs')) {
+          stick.addAll(rest.split(RegExp(r';\s+')).map((x) => x.trim()).where((x) => x.isNotEmpty));
+        } else {
+          glance.add(m == null ? b : '${m.group(1)!.replaceAll(RegExp(r':$'), '')}: $rest');
+        }
+      }
+      continue;
+    }
     if (k.startsWith('carrot') || k == 'wants') {
       carrot.addAll(_bullets(body));
     } else if (k.startsWith('stick') || k == 'needs') {
@@ -129,7 +157,7 @@ Dossier parseDossier(String md) {
       }
     } else if (k.startsWith('change log') || k == 'changelog' || k == 'changes') {
       for (final b in _bullets(body)) {
-        final m = RegExp(r'^(\d{4}-\d{2}-\d{2})\s*[:\-]?\s*(.*)$').firstMatch(b);
+        final m = RegExp(r'^(\d{4}-\d{2}-\d{2})\s*[:,\-]?\s*(.*)$').firstMatch(b);
         changes.add(m == null ? DossierChange('', b) : DossierChange(m.group(1)!, m.group(2)!.trim()));
       }
     } else if (body.isNotEmpty) {
@@ -147,5 +175,7 @@ Dossier parseDossier(String md) {
     files: files,
     changes: changes,
     sections: sections,
+    glance: glance,
+    revision: (header['dossier revision'] ?? header['revision'] ?? '').split('.').first.trim(),
   );
 }
