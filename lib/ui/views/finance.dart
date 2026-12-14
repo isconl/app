@@ -14,6 +14,7 @@ import '../../theme.dart';
 import '../../util/current_block.dart' show nairobiClock;
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../widgets/net_worth_chart.dart';
 import '../../services/ledger_tools.dart' show realAccounts;
 import 'ledger_tools.dart';
 import 'qfloat_tabs.dart';
@@ -163,6 +164,8 @@ class _FinanceViewState extends State<FinanceView> {
         // BI26112930: QFloat's dashboard. The square is net worth, the number everything here moves, with runway
         // beneath; beside it this month's money in and out; the strip is net flow, savings rate and the accounts held.
         _dashboard(fin, currency, net, month, accounts),
+        // BI26121333: net worth over time, rebuilt from the ledger's movements, with in, out, fees and the share kept.
+        NetWorthChart(netNow: fmt.d(net['net']), currency: currency, api: AppScope.of(context).api),
         _safeToSpendCard(fin, currency),
         _freshnessNote(),
         _envelopesCard(fin, currency),
