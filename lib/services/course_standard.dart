@@ -39,6 +39,55 @@ class StandardArchetype {
       };
 }
 
+/// BI26121521: a section's earlier text, kept when a newer copy changed it.
+class SectionChange {
+  const SectionChange({required this.at, required this.version, required this.newVersion, required this.markdown});
+  factory SectionChange.fromJson(Map<String, dynamic> j) => SectionChange(
+      at: DateTime.tryParse(fmt.s(j['at'])) ?? DateTime.fromMillisecondsSinceEpoch(0),
+      version: fmt.s(j['version']),
+      newVersion: fmt.s(j['newVersion']),
+      markdown: fmt.s(j['markdown']));
+  final DateTime at;
+  final String version, newVersion, markdown;
+  Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'version': version, 'newVersion': newVersion, 'markdown': markdown};
+}
+
+/// A line diff: each line of [after] and [before] marked kept (0), added (1) or removed (-1), in reading order. Pure,
+/// so it is tested; a longest-common-subsequence over lines, capped so a huge section cannot stall the phone.
+List<(int, String)> lineDiff(String before, String after) {
+  final a = before.split('\n'), b = after.split('\n');
+  if (a.length * b.length > 400000) {
+    return [for (final l in a) (-1, l), for (final l in b) (1, l)];
+  }
+  final n = a.length, m = b.length;
+  final dp = List.generate(n + 1, (_) => List<int>.filled(m + 1, 0));
+  for (var i = n - 1; i >= 0; i--) {
+    for (var j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] == b[j] ? dp[i + 1][j + 1] + 1 : (dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1]);
+    }
+  }
+  final out = <(int, String)>[];
+  var i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] == b[j]) {
+      out.add((0, a[i]));
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      out.add((-1, a[i++]));
+    } else {
+      out.add((1, b[j++]));
+    }
+  }
+  while (i < n) {
+    out.add((-1, a[i++]));
+  }
+  while (j < m) {
+    out.add((1, b[j++]));
+  }
+  return out;
+}
+
 /// BI26120501: one section of the standard as the document has it: `## 11 · Archetypes ...` is number `11`, title
 /// `Archetypes ...`, and its markdown down to the next section.
 class StandardSection {
@@ -109,7 +158,13 @@ class CourseStandard extends ChangeNotifier {
       }
       final j = jsonDecode(r.body);
       if (j is! Map || fmt.lm(j['sections']).isEmpty) return 'The server sent the standard without its sections.';
+      // BI26121521: before the new copy replaces the old one, keep every section whose words changed.
+      final before = {for (final x in sections) x.id: x};
+      final beforeVersion = current ?? '';
       _applyFull(j, etag: r.etag, at: at);
+      if (before.isNotEmpty) {
+        await _recordChanges(db, before, beforeVersion, at);
+      }
       notifyListeners();
       await db.putSnapshot(_fullKey, {
         'version': current,
@@ -123,6 +178,48 @@ class CourseStandard extends ChangeNotifier {
     } catch (e) {
       return refreshProblem(e, hasCopy: sections.isNotEmpty);
     }
+  }
+
+  // ── BI26121521: section history ────────────────────────────────────────────────────────────────────────────────
+  // Sconl, 15 Dec 2026: "have a button that shows the previous course standards or an indicator that shows what
+  // changes in a particular section, when I tap the indicator, I get a popup or preview of how or what changed across
+  // the versions". Hub serves only the live copy, so the phone keeps the earlier text of every section that changes
+  // (newest first, up to five per section) as each new copy arrives.
+
+  static const _historyKey = 'standard.history.v1';
+  Map<String, List<SectionChange>> history = {};
+  bool _historyLoaded = false;
+
+  Future<void> loadHistory(AppDb db) async {
+    if (_historyLoaded) return;
+    _historyLoaded = true;
+    try {
+      final v = (await db.getSnapshot(_historyKey))?.$1;
+      if (v is Map) {
+        history = {
+          for (final e in v.entries)
+            '${e.key}': [for (final c in (e.value is List ? e.value as List : const [])) SectionChange.fromJson(fmt.m(c))],
+        };
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _recordChanges(AppDb db, Map<String, StandardSection> before, String beforeVersion, DateTime at) async {
+    await loadHistory(db);
+    var changed = false;
+    for (final x in sections) {
+      final old = before[x.id];
+      if (old == null || old.markdown == x.markdown) continue;
+      final list = history[x.id] ?? [];
+      list.insert(0, SectionChange(at: at, version: beforeVersion, newVersion: current ?? '', markdown: old.markdown));
+      history[x.id] = list.take(5).toList();
+      changed = true;
+    }
+    if (!changed) return;
+    notifyListeners();
+    try {
+      await db.putSnapshot(_historyKey, {for (final e in history.entries) e.key: [for (final c in e.value) c.toJson()]});
+    } catch (_) {}
   }
 
   void _applyFull(Map v, {String? etag, DateTime? at}) {

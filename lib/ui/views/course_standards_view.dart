@@ -47,6 +47,10 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
     if (services == null) return;
     setState(() => _loading = true);
     await _standard.ensureLoaded(services.api, services.db);
+    // BI26121521: the kept section history, read alongside (never holding the page up).
+    _standard.loadHistory(services.db).then((_) {
+      if (mounted) setState(() {});
+    });
     final problem = await _standard.refresh(services.api, services.db);
     // BI26120501: the whole standard, section by section (304 keeps the phone's copy).
     final fullProblem = await _standard.refreshFull(services.api, services.db);
@@ -288,6 +292,8 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
           section: x,
           snippet: q.isEmpty ? null : _snippet(x.markdown, q),
           onTap: () => _openSection(context, all.indexOf(x), q),
+          changes: _standard.history[x.id] ?? const [],
+          onChanges: () => _openChanges(context, x, _standard.history[x.id] ?? const []),
         ),
     ];
   }
@@ -297,6 +303,76 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
     if (i < 0) return null;
     final a = (i - 50).clamp(0, md.length), b = (i + q.length + 70).clamp(0, md.length);
     return '${a > 0 ? '…' : ''}${md.substring(a, b).replaceAll(RegExp(r'[\n*`#>|]+'), ' ').trim()}${b < md.length ? '…' : ''}';
+  }
+
+  /// BI26121521: what changed in a section, newest change first, as a pop-up: removed lines struck in red, added lines
+  /// in green, the rest quiet.
+  void _openChanges(BuildContext context, StandardSection x, List<SectionChange> changes) {
+    if (changes.isEmpty) return;
+    var idx = 0;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final c = changes[idx];
+        final after = idx == 0 ? x.markdown : changes[idx - 1].markdown;
+        final diff = lineDiff(c.markdown, after).where((d) => d.$2.trim().isNotEmpty).toList();
+        final shown = diff.where((d) => d.$1 != 0).length > 60 ? diff.where((d) => d.$1 != 0).toList() : diff;
+        return Dialog(
+          backgroundColor: C.panel,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: C.border)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 640, maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+            child: Column(key: const Key('standards-changes'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
+                child: Row(children: [
+                  Expanded(child: Text('What changed in ${x.shortTitle}', style: T.title.copyWith(fontWeight: FontWeight.w700))),
+                  IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => Navigator.pop(ctx)),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (var i = 0; i < changes.length; i++)
+                    ChoiceChip(
+                      label: Text('${changes[i].version.isEmpty ? '' : '${changes[i].version} → '}${changes[i].newVersion} · ${changes[i].at.day}/${changes[i].at.month}',
+                          style: T.tiny),
+                      selected: idx == i,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => set(() => idx = i),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), shrinkWrap: true, children: [
+                  for (final (kind, line) in shown)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: kind == 1 ? C.greenBg : (kind == -1 ? C.redBg : Colors.transparent),
+                        borderRadius: BorderRadius.circular(6),
+                        border: kind == 0 ? null : Border(left: BorderSide(color: kind == 1 ? C.green : C.red, width: 2)),
+                      ),
+                      child: Text(
+                        line,
+                        style: T.small.copyWith(
+                          color: kind == 0 ? C.text3 : C.text,
+                          decoration: kind == -1 ? TextDecoration.lineThrough : null,
+                          decorationColor: C.red,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
   }
 
   void _openSection(BuildContext context, int index, String query) {
@@ -331,6 +407,25 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
                 Text(a.usedFor.isEmpty ? 'The standard does not say yet.' : a.usedFor, style: T.body),
                 const SectionLabel('What it changes'),
                 Text(a.explanation.isEmpty ? 'The standard does not explain this one yet.' : a.explanation, style: T.body),
+                // BI26121521 (Sconl, 15 Dec 2026: "show the modules using the archetypes, or the courses because we
+                // have a lot of modules"): the courses with a module written to it, and how many.
+                ...() {
+                  final used = coursesUsingArchetype(AppScope.maybeOf(context)?.store.learning.value, a.name);
+                  return [
+                    SectionLabel(used.isEmpty ? 'Courses using it' : 'Courses using it · ${used.length}'),
+                    if (used.isEmpty)
+                      Text('No course on this phone uses it yet.', style: T.small.copyWith(color: C.text3))
+                    else
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final (title, n) in used.take(24))
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: lookOf(a.name).$2.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+                            child: Text('$title · $n', style: T.tiny.copyWith(color: C.text)),
+                          ),
+                      ]),
+                  ];
+                }(),
                 const SectionLabel('Example'),
                 if (a.hasExample)
                   Panel(
@@ -355,6 +450,21 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
       ),
     );
   }
+}
+
+/// BI26121521: (course title, modules) for every course with a module of [archetype], most modules first. Pure.
+List<(String, int)> coursesUsingArchetype(dynamic learning, String archetype) {
+  final want = archetype.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+  final out = <(String, int)>[];
+  for (final c in fmt.lm(fmt.m(learning)['courses'])) {
+    var n = 0;
+    for (final l in fmt.lm(c['lessons'])) {
+      if (fmt.s(l['archetype']).toLowerCase().replaceAll(RegExp(r'[^a-z]'), '') == want) n++;
+    }
+    if (n > 0) out.add((fmt.s(c['TITLE'] ?? c['title']).isEmpty ? fmt.s(c['ID'] ?? c['id']) : fmt.s(c['TITLE'] ?? c['title']), n));
+  }
+  out.sort((a, b) => b.$2.compareTo(a.$2));
+  return out;
 }
 
 /// Opens the example module of an archetype from the phone's library, or says plainly why it cannot.
@@ -384,10 +494,12 @@ void openStandardExample(BuildContext context, StandardArchetype a) {
 
 
 class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.section, required this.onTap, this.snippet});
+  const _SectionRow({required this.section, required this.onTap, this.snippet, this.changes = const [], this.onChanges});
   final StandardSection section;
   final VoidCallback onTap;
   final String? snippet;
+  final List<SectionChange> changes;
+  final VoidCallback? onChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -416,6 +528,28 @@ class _SectionRow extends StatelessWidget {
               Text(snippet ?? '${(words / 230).ceil()} min read', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3, height: 1.4)),
             ]),
           ),
+          // BI26121521: a section that changed shows a small amber dot with the date; tap it for what changed.
+          if (changes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Material(
+                color: C.amberBg,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  key: Key('standards-changed-${section.id}'),
+                  customBorder: const StadiumBorder(),
+                  onTap: onChanges,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 6, height: 6, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle)),
+                      const SizedBox(width: 5),
+                      Text('changed ${changes.first.at.day}/${changes.first.at.month}', style: T.tiny.copyWith(color: C.amber, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
           Icon(Icons.chevron_right_rounded, color: C.text3, size: 18),
         ]),
       ),
