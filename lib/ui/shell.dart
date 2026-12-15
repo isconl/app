@@ -587,7 +587,8 @@ class SubTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (subs.length <= 1) return const SizedBox.shrink();
     return Container(
-      height: 36,
+      // BI26121517 (Sconl, 15 Dec 2026): a little taller, so the touch area never feels small.
+      height: 42,
       decoration: const BoxDecoration(
         color: C.bg,
       ),

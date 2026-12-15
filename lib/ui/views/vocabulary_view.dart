@@ -7,6 +7,7 @@ import '../../console/console_mode.dart' show ConsoleKeyValue;
 import '../../console/console_services.dart' show SnapshotKeyValue;
 import '../../theme.dart';
 import '../../util/study_search.dart';
+import 'learning.dart' show LearningGroup, LessonScreen;
 
 /// BI26121331 (Sconl, 13 Dec 2026: "a dedicated view for vocabulary improvement, breaking down each such vocabulary,
 /// what it means, how it is used..."), architecture 13 Dec section 11.
@@ -16,13 +17,16 @@ import '../../util/study_search.dart';
 /// yet). The Swahili, French, German, Spanish and Italian forms are generated on the server once and cached
 /// (a server row of its own); until that answers, the word shows without them.
 class VocabWord {
-  VocabWord(this.term, this.meaning, {this.usage = '', this.course = '', this.module = '', this.translations = const {}});
+  VocabWord(this.term, this.meaning, {this.usage = '', this.course = '', this.module = '', this.file = '', this.translations = const {}});
   final String term;
   final String meaning;
 
   /// The sentence from the module that uses it.
   final String usage;
   final String course, module;
+
+  /// BI26121517: the module's file, so the word links straight back to it.
+  final String file;
   final Map<String, String> translations;
 }
 
@@ -33,7 +37,7 @@ List<VocabWord> vocabularyFrom(List<ModuleDoc> docs) {
     for (final t in d.terms) {
       final k = t.term.trim().toLowerCase();
       if (k.isEmpty || by.containsKey(k)) continue;
-      by[k] = VocabWord(t.term.trim(), t.definition, usage: usageOf(d, t.term), course: d.course, module: d.title);
+      by[k] = VocabWord(t.term.trim(), t.definition, usage: usageOf(d, t.term), course: d.course, module: d.title, file: d.file);
     }
   }
   final out = by.values.toList()..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
@@ -96,6 +100,26 @@ class VocabProgress extends ChangeNotifier {
 
 const vocabLanguages = ['Swahili', 'French', 'German', 'Spanish', 'Italian'];
 
+/// BI26121517 (Sconl, 15 Dec 2026: "an indicator of which track or course this word came from... the words are to be
+/// colored by the track"): course id -> (track label, course title, track colour), from the learning payload.
+Map<String, (String, String, Color)> vocabTracks(dynamic learning) {
+  final data = learning is Map ? Map<String, dynamic>.from(learning) : const <String, dynamic>{};
+  final groups = <String, (String, Color)>{};
+  for (final g in (data['groups'] is List ? data['groups'] as List : const [])) {
+    if (g is! Map) continue;
+    final lg = LearningGroup.fromApi(Map<String, dynamic>.from(g));
+    groups[lg.id] = (lg.label, lg.color);
+  }
+  final out = <String, (String, String, Color)>{};
+  for (final c in (data['courses'] is List ? data['courses'] as List : const [])) {
+    if (c is! Map) continue;
+    final id = '${c['ID'] ?? c['id'] ?? ''}';
+    final g = groups['${c['GROUP_ID'] ?? ''}'];
+    out[id] = (g?.$1 ?? '', '${c['TITLE'] ?? c['title'] ?? id}', g?.$2 ?? C.text3);
+  }
+  return out;
+}
+
 class VocabularyView extends StatefulWidget {
   const VocabularyView({super.key, this.docs, this.now});
 
@@ -106,6 +130,8 @@ class VocabularyView extends StatefulWidget {
   @override
   State<VocabularyView> createState() => _VocabularyViewState();
 }
+
+Map<String, (String, String, Color)> _tracks = const {};
 
 class _VocabularyViewState extends State<VocabularyView> {
   VocabState? _filter;
@@ -129,6 +155,11 @@ class _VocabularyViewState extends State<VocabularyView> {
       listenable: Listenable.merge([StudyIndex.instance, VocabProgress.instance]),
       builder: (context, _) {
         final words = vocabularyFrom(widget.docs ?? StudyIndex.instance.docs);
+        Map<String, (String, String, Color)> tracks = const {};
+        try {
+          tracks = vocabTracks(AppScope.of(context).store.learning.value);
+        } catch (_) {}
+        _tracks = tracks;
         final p = VocabProgress.instance;
         final counts = {for (final s in VocabState.values) s: words.where((w) => p.of(w.term) == s).length};
         final shown = _filter == null ? words : [for (final w in words) if (p.of(w.term) == _filter) w];
@@ -230,12 +261,22 @@ class _WordTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(children: [
+                // BI26121517: the track's colour as a bar; the learning state stays as the dot.
+                Container(width: 3, height: 34, decoration: BoxDecoration(color: (_tracks[word.course]?.$3 ?? C.border), borderRadius: BorderRadius.circular(2))),
+                const SizedBox(width: 10),
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: _stateColor(state), shape: BoxShape.circle)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(word.term, style: T.w600(T.body2)),
                     Text(word.meaning, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
+                    if (_tracks[word.course] != null)
+                      Text(
+                        [_tracks[word.course]!.$1, _tracks[word.course]!.$2].where((x) => x.isNotEmpty).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: T.tiny.copyWith(color: _tracks[word.course]!.$3, fontSize: 10.5),
+                      ),
                   ]),
                 ),
                 const Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
@@ -265,8 +306,39 @@ Future<void> _showWord(BuildContext context, VocabWord w) => showModalBottomShee
             Text('“${w.usage}”', style: T.body2.copyWith(fontStyle: FontStyle.italic, color: C.text2, height: 1.5)),
           ],
           if (w.module.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('From ${w.module}', style: T.tiny.copyWith(color: C.text3)),
+            const SizedBox(height: 10),
+            // BI26121517: the module it came from, in its track's colour, one tap away.
+            InkWell(
+              key: const Key('vocab-open-module'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: w.file.isEmpty
+                  ? null
+                  : () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => LessonScreen(course: w.course, file: w.file, title: w.module, status: '')));
+                    },
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                decoration: BoxDecoration(
+                  color: (_tracks[w.course]?.$3 ?? C.text3).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: (_tracks[w.course]?.$3 ?? C.border).withValues(alpha: 0.35)),
+                ),
+                child: Row(children: [
+                  Icon(Icons.menu_book_rounded, size: 15, color: _tracks[w.course]?.$3 ?? C.text3),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(TextSpan(children: [
+                      if (_tracks[w.course] != null)
+                        TextSpan(text: '${[_tracks[w.course]!.$1, _tracks[w.course]!.$2].where((x) => x.isNotEmpty).join(' · ')}\n',
+                            style: T.tiny.copyWith(color: _tracks[w.course]!.$3)),
+                      TextSpan(text: w.module, style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
+                    ])),
+                  ),
+                  if (w.file.isNotEmpty) const Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
+                ]),
+              ),
+            ),
           ],
           const SizedBox(height: 14),
           Text('IN OTHER LANGUAGES', style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),

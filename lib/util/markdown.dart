@@ -1559,6 +1559,9 @@ final _callouts = <_Callout>[
   // BI26101804: section 0's objective, the most prominent callout of the module, and the answer to a probe.
   _Callout('objective', 'Objective', C.callLearn, C.callLearnBg, RegExp(r'(?!)')),
   _Callout('answer', 'Answer', C.callQuiz, C.callQuizBg, RegExp(r'^\*\*Answer:?\*\*\s*', caseSensitive: false)),
+  // BI26121517 (Sconl, 15 Dec 2026): answers to his own module notes, written into the module as tutor callouts and
+  // shown open by default, so he never hunts for them in session transcripts. `{tutor}` or a bold "Tutor:" lead.
+  _Callout('tutor', 'Tutor', C.cyan, C.cyanBg, RegExp(r'^\*\*(?:Tutor|Tutor note|You asked):?\*\*\s*', caseSensitive: false)),
 ];
 
 _Callout? _matchCallout(String line) {
@@ -1594,6 +1597,8 @@ const _elementKinds = <String, String>{
   'source': 'source',
   // BI26101804 / CI26101803: the tags the content retag uses for section 0 and for probe answers.
   'answer': 'answer',
+  'tutor': 'tutor',
+  'response': 'tutor',
   'objective': 'objective',
   'prerequisite': 'note',
   'aside': 'note',

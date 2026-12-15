@@ -79,9 +79,9 @@ class GlobalFab extends ChangeNotifier {
   }
 
   List<GlobalFabExtra> get extras {
-    if (_viewButtons.isEmpty) return _extras;
+    final ends = ScrollEnds.instance.button();
     final view = _viewButtons.values.toList()..sort((a, b) => a.$1.compareTo(b.$1));
-    return [..._extras, for (final v in view) v.$2];
+    return [if (ends != null) ends, ..._extras, for (final v in view) v.$2];
   }
 
   /// True while the fan is open; the space rail steps aside then (BI26121212).
@@ -118,6 +118,9 @@ class GlobalFab extends ChangeNotifier {
     _later();
   }
 
+  /// Redraws the fan after this frame (ScrollEnds calls it when the list or its direction changes).
+  void refresh() => _later();
+
   bool _scheduled = false;
   void _later() {
     if (_scheduled) return;
@@ -146,7 +149,17 @@ class GlobalFab extends ChangeNotifier {
           // Picture in picture: the floating window shows the video alone, not the whole app shrunk.
           final pip = v.inPip && c != null && c.value.isInitialized;
           return Stack(children: [
-            if (child != null) Positioned.fill(child: Offstage(offstage: pip, child: child)),
+            // BI26121517: the list he last scrolled, anywhere in the app, so the fan's top and bottom button works on it.
+            if (child != null)
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    ScrollEnds.instance.track(n);
+                    return false;
+                  },
+                  child: Offstage(offstage: pip, child: child),
+                ),
+              ),
             if (pip)
               Positioned.fill(
                 child: ColoredBox(
@@ -391,4 +404,59 @@ class _ReportHeightBox extends RenderProxyBox {
       onHeight(h);
     }
   }
+}
+
+/// BI26121517 (Sconl, 15 Dec 2026: "wherever we have a long scroll list, let us have the button enabling for scroll to
+/// top and scroll to bottom"). Tracks the vertical list he scrolled last, anywhere in the app, and offers one button in
+/// the fan: up when he is past the middle, down before it. Only for lists at least two screens long.
+class ScrollEnds extends ChangeNotifier {
+  ScrollEnds._();
+  static final instance = ScrollEnds._();
+
+  ScrollPosition? _pos;
+  bool _down = true;
+
+  void track(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth > 3) return;
+    final ctx = n.context;
+    if (ctx == null) return;
+    final state = Scrollable.maybeOf(ctx);
+    final pos = state?.position;
+    if (pos == null || !pos.hasContentDimensions) return;
+    final down = pos.pixels < (pos.maxScrollExtent / 2);
+    final changed = !identical(pos, _pos) || down != _down;
+    _pos = pos;
+    _down = down;
+    if (changed) GlobalFab.instance.refresh();
+  }
+
+  bool get _long {
+    final p = _pos;
+    if (p == null || !p.hasContentDimensions || !p.hasViewportDimension) return false;
+    try {
+      return p.maxScrollExtent > p.viewportDimension * 1.5;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  GlobalFabExtra? button() {
+    if (!_long) return null;
+    return GlobalFabExtra(
+      icon: _down ? Icons.keyboard_double_arrow_down_rounded : Icons.keyboard_double_arrow_up_rounded,
+      tip: _down ? 'Scroll to the bottom' : 'Scroll to the top',
+      key: const Key('gfab-ends'),
+      onTap: () {
+        final p = _pos;
+        if (p == null || !_long) return;
+        final to = _down ? p.maxScrollExtent : p.minScrollExtent;
+        final ms = (300 + (to - p.pixels).abs() / 20).clamp(300, 900).round();
+        p.animateTo(to, duration: Duration(milliseconds: ms), curve: Curves.easeOutCubic);
+        _down = !_down;
+      },
+    );
+  }
+
+  @visibleForTesting
+  void reset() => _pos = null;
 }

@@ -183,9 +183,13 @@ class SpaceTabController extends ChangeNotifier {
 }
 
 class SpaceTab {
-  const SpaceTab(this.label, this.body, {this.icon});
+  const SpaceTab(this.label, this.body, {this.icon, this.actions});
   final String label;
   final Widget body;
+
+  /// BI26121517: small squircle buttons this destination shows in the label row, between the label and the search
+  /// (at most two, so the row never holds more than three icons).
+  final Widget? actions;
 
   /// The rail's icon for this destination when [spaceTabIcons] should not decide it.
   final IconData? icon;
@@ -404,11 +408,15 @@ class _SpaceViewState extends State<SpaceView> {
                         SpaceViewLabel(
                           space: spaceTitles[widget.space] ?? _titleCase(widget.space),
                           destination: _tabs[_railIndex].label,
-                          search: searchInLabel
-                              ? KeyedSubtree(
-                                  key: widget.searchKey ?? Key('${widget.space}-search-entry'),
-                                  child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search),
-                                )
+                          search: searchInLabel || _tabs[_railIndex].actions != null
+                              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (_tabs[_railIndex].actions != null) ...[_tabs[_railIndex].actions!, const SizedBox(width: 8)],
+                                  if (searchInLabel)
+                                    KeyedSubtree(
+                                      key: widget.searchKey ?? Key('${widget.space}-search-entry'),
+                                      child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search),
+                                    ),
+                                ])
                               : null,
                         ),
                       Expanded(
@@ -524,16 +532,17 @@ class SpaceSearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border));
+    // BI26121517 (Sconl, 15 Dec 2026): the search squircle is always green; any others beside it are grey.
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.greenDim));
     return Tooltip(
       message: hint,
       child: Material(
-        color: C.panel,
+        color: C.greenBg2,
         shape: shape,
         child: InkWell(
           customBorder: shape,
           onTap: onTap,
-          child: const SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: C.text2)),
+          child: const SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: C.greenBright)),
         ),
       ),
     );
@@ -800,6 +809,32 @@ class _SpaceSearchScreenState extends State<SpaceSearchScreen> {
                     },
                   ),
                 ),
+    );
+  }
+}
+
+/// BI26121517: a grey squircle for the label row ([SpaceTab.actions]); [on] tints it to show which view is open.
+class SpaceSquircle extends StatelessWidget {
+  const SpaceSquircle({super.key, required this.icon, required this.tip, required this.onTap, this.on = false});
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? C.borderMid : C.border));
+    return Tooltip(
+      message: tip,
+      child: Material(
+        color: on ? C.panelHover : C.panel,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: on ? C.text : C.text3)),
+        ),
+      ),
     );
   }
 }

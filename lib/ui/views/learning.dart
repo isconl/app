@@ -107,7 +107,7 @@ class _LearningViewState extends State<LearningView> {
       onSearch: (ctx) => Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const StudySearchScreen())),
       tabs: [
         for (var i = 0; i < _tabLabels.length; i++)
-          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i)),
+          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i), actions: i == 3 ? const NotesWordsButtons() : null),
       ],
     );
   }
@@ -1071,6 +1071,12 @@ class CourseDetailScreen extends StatelessWidget {
   }
 }
 
+Widget _headChip(String s, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Text(s, style: T.tiny.copyWith(color: c, fontWeight: FontWeight.w600)),
+    );
+
 @visibleForTesting
 class CourseTile extends StatefulWidget {
   const CourseTile({super.key, required this.course, this.trackColor});
@@ -1082,6 +1088,20 @@ class CourseTile extends StatefulWidget {
 }
 
 class _CourseTileState extends State<CourseTile> {
+  /// BI26121517: the first unread module, so a long course opens there instead of at the top.
+  final _nextKey = GlobalKey(debugLabel: 'course-next');
+  bool _landed = false;
+
+  void _landOnNext(int nextIndex) {
+    if (_landed || nextIndex < 3) return;
+    _landed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _nextKey.currentContext;
+      if (ctx == null || !mounted) return;
+      Scrollable.ensureVisible(ctx, alignment: 0.15, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    });
+  }
+
   bool _pulling = false;
   int _pulled = 0;
   int _total = 0;
@@ -1185,34 +1205,71 @@ class _CourseTileState extends State<CourseTile> {
     final allHere = files.isNotEmpty && offline == files.length && stale == 0;
 
     final nextIndex = lessons.indexWhere((l) => !isDone(l));
+    _landOnNext(nextIndex);
+    final updatedCount = lessons.where((l) => lib?.isUpdated(courseId, fmt.s(l['file']), fmt.s(l['status']).toLowerCase()) ?? false).length;
+    final unread = lessons.length - done;
 
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  fmt.s(widget.course['TITLE']).isEmpty
-                      ? courseId
-                      : fmt.s(widget.course['TITLE']),
-                  style: T.w600(T.body2),
-                ),
+          // BI26121517 (Sconl, 15 Dec 2026: "the header part made more beautiful"): a ring for progress, the title
+          // large, and what is left at a glance.
+          Container(
+            key: const Key('course-header'),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [effectiveColor.withValues(alpha: 0.16), effectiveColor.withValues(alpha: 0.03)],
               ),
-              Text('$done/${lessons.length}',
-                  style: T.mono.copyWith(color: effectiveColor)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: pct,
-              minHeight: 4,
-              backgroundColor: C.border,
-              valueColor: AlwaysStoppedAnimation(effectiveColor),
+              border: Border.all(color: effectiveColor.withValues(alpha: 0.28)),
             ),
+            child: Row(children: [
+              SizedBox(
+                width: 62,
+                height: 62,
+                child: Stack(alignment: Alignment.center, children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: pct),
+                    duration: const Duration(milliseconds: 800),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => SizedBox(
+                      width: 62,
+                      height: 62,
+                      child: CircularProgressIndicator(
+                        value: v,
+                        strokeWidth: 5,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: effectiveColor.withValues(alpha: 0.14),
+                        valueColor: AlwaysStoppedAnimation(effectiveColor),
+                      ),
+                    ),
+                  ),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${(pct * 100).round()}%', style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w700)),
+                    Text('$done/${lessons.length}', style: T.mono.copyWith(color: effectiveColor, fontSize: 9.5)),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    fmt.s(widget.course['TITLE']).isEmpty ? courseId : fmt.s(widget.course['TITLE']),
+                    style: T.title.copyWith(fontWeight: FontWeight.w700, height: 1.25),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    _headChip(unread == 0 ? 'all read' : '$unread to read', unread == 0 ? effectiveColor : C.text2),
+                    if (updatedCount > 0) _headChip('$updatedCount updated', C.blue),
+                    if (nextIndex >= 0) _headChip('next: ${nextIndex + 1}', effectiveColor),
+                  ]),
+                ]),
+              ),
+            ]),
           ),
           // BI26111600: the controls on one row, then the course's description under them.
           CourseControls(courseId: courseId, course: widget.course),
@@ -1260,6 +1317,7 @@ class _CourseTileState extends State<CourseTile> {
           const SizedBox(height: 10),
           for (var i = 0; i < lessons.length; i++)
             LessonRow(
+              key: i == nextIndex ? _nextKey : null,
               courseId: courseId,
               lesson: lessons[i],
               nextLesson: i + 1 < lessons.length ? lessons[i + 1] : null,
@@ -2178,15 +2236,8 @@ class _LessonScreenState extends State<LessonScreen> {
   /// BI26120611: scroll to top and the tutor, as extras in the logo button's fan.
   void _publishFabExtras() {
     if (!mounted) return;
+    // BI26121517: scroll to top and bottom is now the fan's own button for any long list (ScrollEnds).
     GlobalFab.instance.setExtras(this, [
-      GlobalFabExtra(
-        icon: Icons.keyboard_arrow_up_rounded,
-        tip: 'Scroll to top',
-        key: const Key('gfab-top'),
-        onTap: () {
-          if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
-        },
-      ),
       GlobalFabExtra(
         icon: Icons.school_outlined,
         tip: 'Ask the tutor',
@@ -2724,32 +2775,41 @@ int? moduleNumberOf(String file) {
 
 
 /// BI26121331: the Notes tab holds his notes and the Words he has met, one switch apart (a space keeps five tabs).
-class NotesAndWords extends StatefulWidget {
+/// BI26121517 (Sconl, 15 Dec 2026): no split pill; Notes and Words are grey squircles beside the green search in the
+/// label row ([NotesWordsButtons]). Outside rail mode, where there is no label row, the same two sit at the top.
+class NotesAndWords extends StatelessWidget {
   const NotesAndWords({super.key});
 
+  /// Which one is open, shared by the label-row buttons and the body.
+  static final words = ValueNotifier<bool>(false);
+
   @override
-  State<NotesAndWords> createState() => _NotesAndWordsState();
+  Widget build(BuildContext context) => ValueListenableBuilder<SpaceNav>(
+        valueListenable: SpaceNavMode.mode,
+        builder: (context, mode, _) => ValueListenableBuilder<bool>(
+          valueListenable: words,
+          builder: (context, w, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (mode != SpaceNav.rail)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: Align(alignment: Alignment.centerRight, child: NotesWordsButtons()),
+              ),
+            Expanded(child: w ? const VocabularyView() : const StudyNotesView()),
+          ]),
+        ),
+      );
 }
 
-class _NotesAndWordsState extends State<NotesAndWords> {
-  bool _words = false;
+class NotesWordsButtons extends StatelessWidget {
+  const NotesWordsButtons({super.key});
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: SegmentedButton<bool>(
-            key: const Key('notes-words-switch'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(value: false, label: Text('Notes'), icon: Icon(Icons.sticky_note_2_outlined, size: 16)),
-              ButtonSegment(value: true, label: Text('Words'), icon: Icon(Icons.translate_rounded, size: 16)),
-            ],
-            selected: {_words},
-            onSelectionChanged: (v) => setState(() => _words = v.first),
-          ),
-        ),
-        Expanded(child: _words ? const VocabularyView() : const StudyNotesView()),
-      ]);
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: NotesAndWords.words,
+        builder: (context, w, _) => Row(key: const Key('notes-words-switch'), mainAxisSize: MainAxisSize.min, children: [
+          SpaceSquircle(key: const Key('notes-words-notes'), icon: Icons.sticky_note_2_outlined, tip: 'Notes', on: !w, onTap: () => NotesAndWords.words.value = false),
+          const SizedBox(width: 8),
+          SpaceSquircle(key: const Key('notes-words-words'), icon: Icons.translate_rounded, tip: 'Words', on: w, onTap: () => NotesAndWords.words.value = true),
+        ]),
+      );
 }

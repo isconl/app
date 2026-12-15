@@ -85,7 +85,8 @@ class _PannableTableState extends State<PannableTable> {
               thickness: 3,
               radius: const Radius.circular(3),
               child: Padding(
-                padding: EdgeInsets.only(bottom: scrolling ? 8 : 0),
+                // BI26121517 (Sconl, 15 Dec 2026): the bar sits a little below the last row, not against it.
+                padding: EdgeInsets.only(bottom: scrolling ? 14 : 0),
                 child: SingleChildScrollView(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
@@ -95,8 +96,8 @@ class _PannableTableState extends State<PannableTable> {
               ),
             ),
           ),
-          if (_moreLeft) const Positioned(left: 0, top: 0, bottom: 8, child: IgnorePointer(child: _EdgeFade(left: true))),
-          if (_moreRight) const Positioned(right: 0, top: 0, bottom: 8, child: IgnorePointer(child: _EdgeFade(left: false))),
+          if (_moreLeft) const Positioned(left: 0, top: 0, bottom: 14, child: IgnorePointer(child: _EdgeFade(left: true))),
+          if (_moreRight) const Positioned(right: 0, top: 0, bottom: 14, child: IgnorePointer(child: _EdgeFade(left: false))),
           if (scrolling)
             Positioned(
               right: 4,
