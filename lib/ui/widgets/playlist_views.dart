@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 
 import '../../console/console_player.dart';
 import '../../console/console_services.dart';
+import '../../app_scope.dart';
 import '../../console/playlists.dart';
+import '../../data/store.dart' show Snapshot;
 import '../../theme.dart';
 import 'centered_card.dart';
 import 'common.dart' show Field, toast;
@@ -115,6 +117,30 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
 
   PlaylistStore get store => widget.store;
   ConsolePlayer get player => widget.services.player;
+
+  /// BI26121512: hold's playlists; null while unknown, false when hub does not serve them yet.
+  bool? _holdServed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pullHold());
+  }
+
+  Future<void> _pullHold() async {
+    if (!mounted) return;
+    final Snapshot snap;
+    try {
+      snap = AppScope.of(context).store.of('mediaPlaylists', '/api/media/playlists');
+    } catch (_) {
+      return;
+    }
+    await snap.refresh();
+    if (!mounted) return;
+    final remote = holdPlaylistsFrom(snap.value);
+    if (snap.hasData) await store.syncHold(remote);
+    setState(() => _holdServed = snap.hasData && !snap.notServed);
+  }
 
   Future<void> _play(Playlist p, {int start = 0, bool shuffle = false}) async {
     if (p.tracks.isEmpty) {
@@ -227,6 +253,24 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
             onChanged: (v) => setState(() => _filter = v.trim()),
           ),
         ),
+      if (_holdServed == false)
+        Padding(
+          key: const ValueKey('hold-playlists-not-served'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text("hold's playlists are not served yet; your own playlists work as before.", style: T.tiny.copyWith(color: C.text3)),
+        ),
+      if (widget.services.library != null)
+        ValueListenableBuilder<bool>(
+          valueListenable: widget.services.library!.keepCapReached,
+          builder: (context, reached, _) => reached
+              ? Padding(
+                  key: const ValueKey('keep-cap-reached'),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text('The offline limit is reached; raise it in Settings to keep more on the phone.',
+                      style: T.tiny.copyWith(color: C.amber)),
+                )
+              : const SizedBox.shrink(),
+        ),
       if (store.playlists.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -267,6 +311,7 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
       title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w500(T.body2)),
       subtitle: Text(
         [
+          if (p.fromHold) 'from hold',
           _count(p.tracks.length),
           if (p.keepOffline) fetching ? 'saving to phone $offlineDone/${paths.length}' : 'on phone $offlineDone/${paths.length}',
         ].join(' · '),
@@ -286,9 +331,9 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'queue', child: Text('Add to the queue')),
             PopupMenuItem(value: 'offline', child: Text(p.keepOffline ? 'Stop keeping on phone' : 'Keep on phone')),
-            const PopupMenuItem(value: 'rename', child: Text('Rename')),
+            if (!p.fromHold) const PopupMenuItem(value: 'rename', child: Text('Rename')),
             const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-            const PopupMenuItem(value: 'delete', child: Text('Delete')),
+            if (!p.fromHold) const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
         ),
       ]),

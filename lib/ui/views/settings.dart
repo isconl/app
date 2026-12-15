@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../widgets/sms_import_status.dart';
 import '../widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
+import '../../console/console_services.dart' show ConsoleServices, LibraryPlayback;
 import '../widgets/privacy_veil.dart' show UiTips;
 
 import '../../app_scope.dart';
@@ -432,6 +433,8 @@ class _SettingsViewState extends State<SettingsView> {
               // BI26121503 (Sconl, 14 Dec 2026): tips are off by default; this brings them back.
               const SectionLabel('Tips'),
               const Panel(child: ShowTipsSwitch()),
+              const SectionLabel('Offline playlists'),
+              const Panel(child: KeepCapSetting()),
               const SizedBox(height: 10),
               const SectionLabel('Prefetch'),
               const PrefetchCard(),
@@ -876,5 +879,62 @@ class ShowTipsSwitch extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// BI26121512: how much "Keep on phone" playlists may hold (default 2 GB), outside the 200 MB played-audio cache.
+class KeepCapSetting extends StatefulWidget {
+  const KeepCapSetting({super.key});
+
+  static const choicesGb = [1, 2, 5, 10];
+
+  @override
+  State<KeepCapSetting> createState() => _KeepCapSettingState();
+}
+
+class _KeepCapSettingState extends State<KeepCapSetting> {
+  int? _gb;
+  static const _gbBytes = 1024 * 1024 * 1024;
+
+  LibraryPlayback? get _lib {
+    try {
+      return ConsoleServices.of(AppScope.of(context)).library;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final lib = _lib;
+    if (_gb == null && lib != null) {
+      lib.loadKeepCap().then((b) {
+        if (mounted) setState(() => _gb = (b / _gbBytes).round());
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = _gb ?? 2;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Playlists marked Keep on phone stay offline up to this limit; they are never cleared to make room.',
+          style: T.small.copyWith(color: C.text2)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, children: [
+        for (final g in KeepCapSetting.choicesGb)
+          ChoiceChip(
+            key: Key('keep-cap-$g'),
+            label: Text('$g GB', style: T.tiny),
+            selected: gb == g,
+            onSelected: (_) {
+              setState(() => _gb = g);
+              _lib?.setKeepCap(g * _gbBytes);
+            },
+          ),
+      ]),
+    ]);
   }
 }

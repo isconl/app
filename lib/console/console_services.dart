@@ -159,6 +159,43 @@ class LibraryPlayback {
   /// Paths being fetched for "Keep on phone".
   final ValueNotifier<Set<String>> fetching = ValueNotifier(<String>{});
 
+  /// BI26121512: the most "Keep on phone" may hold, set in Settings (default 2 GB). It sits outside the 200 MB played
+  /// cache: kept files are never evicted, and past this limit no more are fetched.
+  static const keepCapKey = 'console.keepCapBytes';
+  static const defaultKeepCap = 2 * 1024 * 1024 * 1024;
+  int keepCapBytes = defaultKeepCap;
+  bool _capLoaded = false;
+
+  /// True when the last "Keep on phone" pass stopped at the limit; the playlists card says so.
+  final ValueNotifier<bool> keepCapReached = ValueNotifier(false);
+
+  Future<int> loadKeepCap() async {
+    if (_capLoaded) return keepCapBytes;
+    _capLoaded = true;
+    try {
+      final v = int.tryParse(await _store.read(keepCapKey) ?? '');
+      if (v != null && v > 0) keepCapBytes = v;
+    } catch (_) {}
+    return keepCapBytes;
+  }
+
+  Future<void> setKeepCap(int bytes) async {
+    keepCapBytes = bytes;
+    _capLoaded = true;
+    await _store.write(keepCapKey, '$bytes');
+    keepOffline({for (final k in _keep) '$mediaUriPrefix$k'});
+  }
+
+  /// Bytes the kept files take on the phone now.
+  Future<int> keptBytes() async {
+    var n = 0;
+    for (final k in _keep) {
+      final f = await _fileFor(k);
+      if (await f.exists()) n += await f.length();
+    }
+    return n;
+  }
+
   static String? pathOf(String uri) => uri.startsWith(mediaUriPrefix) ? uri.substring(mediaUriPrefix.length) : null;
 
   bool isCachedUri(String uri) {
@@ -174,14 +211,22 @@ class LibraryPlayback {
     _keep = {for (final u in uris) if (pathOf(u) case final String p) p};
     final idx = await _idx();
     _publishCached(idx);
+    await loadKeepCap();
+    var used = await keptBytes();
+    keepCapReached.value = false;
     for (final path in _keep) {
       final f = await _fileFor(path);
       if (idx.has(path) && await f.exists()) continue;
+      if (used >= keepCapBytes) {
+        keepCapReached.value = true;
+        break;
+      }
       if (!_downloading.add(path)) continue;
       fetching.value = {...fetching.value, path};
       try {
         final s = await source.streamFor(path);
         await _cache(path, s.url, f, s.headers, true);
+        if (await f.exists()) used += await f.length();
       } catch (_) {
         _downloading.remove(path);
       } finally {

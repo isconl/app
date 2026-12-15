@@ -24,6 +24,10 @@ class Playlist {
   bool keepOffline;
   int updatedMs;
 
+  /// BI26121512: a playlist hold serves (its id starts `hold:`). Its tracks follow hold; he only chooses whether it
+  /// stays on the phone.
+  bool get fromHold => id.startsWith(holdPlaylistPrefix);
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -47,6 +51,51 @@ class Playlist {
       ],
     );
   }
+}
+
+const holdPlaylistPrefix = 'hold:';
+
+/// BI26121512: hold's playlists, from hub `GET /api/media/playlists`, the media-push manifest shape:
+/// `{"playlists": [{"id", "name", "folder", "tracks": [{"file", "title", "date", "bytes", "sha256", "hold_id"}]}]}`.
+/// Each track plays from hold by its path, `<folder>/<file>`, so it streams, caches and keeps like a library track.
+List<Playlist> holdPlaylistsFrom(Object? manifest) {
+  final out = <Playlist>[];
+  final list = manifest is Map ? manifest['playlists'] : null;
+  if (list is! List) return out;
+  for (final pl in list) {
+    if (pl is! Map) continue;
+    final id = '${pl['id'] ?? ''}'.trim();
+    final folder = '${pl['folder'] ?? ''}'.replaceAll(RegExp(r'/+$'), '');
+    if (id.isEmpty) continue;
+    final tracks = <ConsoleTrack>[];
+    for (final t in (pl['tracks'] is List ? pl['tracks'] as List : const [])) {
+      if (t is! Map) continue;
+      final file = '${t['file'] ?? ''}'.trim();
+      if (file.isEmpty) continue;
+      final path = folder.isEmpty ? file : '$folder/$file';
+      final title = '${t['title'] ?? ''}'.trim();
+      tracks.add(ConsoleTrack(id: 'library:$path', title: title.isEmpty ? file : title, uri: 'media:$path'));
+    }
+    final name = '${pl['name'] ?? ''}'.trim();
+    out.add(Playlist(id: '$holdPlaylistPrefix$id', name: name.isEmpty ? id : name, tracks: tracks));
+  }
+  return out;
+}
+
+/// The bytes a hold playlist's tracks take, from the manifest, by playlist id (`hold:<id>`).
+Map<String, int> holdPlaylistBytes(Object? manifest) {
+  final out = <String, int>{};
+  final list = manifest is Map ? manifest['playlists'] : null;
+  if (list is! List) return out;
+  for (final pl in list) {
+    if (pl is! Map) continue;
+    var n = 0;
+    for (final t in (pl['tracks'] is List ? pl['tracks'] as List : const [])) {
+      if (t is Map && t['bytes'] is num) n += (t['bytes'] as num).toInt();
+    }
+    out['$holdPlaylistPrefix${pl['id']}'] = n;
+  }
+  return out;
 }
 
 class PlaylistStore extends ChangeNotifier {
@@ -143,6 +192,35 @@ class PlaylistStore extends ChangeNotifier {
     final t = p.tracks.removeAt(from);
     p.tracks.insert(to.clamp(0, p.tracks.length), t);
     await _changed(p);
+  }
+
+  /// BI26121512: hold's playlists replace the ones held from the last answer: names and tracks follow hold, the
+  /// "Keep on phone" choice stays his, a new one is added at the end, one hold dropped goes. His own playlists are
+  /// untouched.
+  Future<void> syncHold(List<Playlist> remote) async {
+    final ids = {for (final r in remote) r.id};
+    var changed = false;
+    final before = playlists.length;
+    playlists.removeWhere((p) => p.fromHold && !ids.contains(p.id));
+    if (playlists.length != before) changed = true;
+    for (final r in remote) {
+      final mine = byId(r.id);
+      if (mine == null) {
+        playlists.add(r);
+        changed = true;
+        continue;
+      }
+      final same = mine.name == r.name &&
+          mine.tracks.length == r.tracks.length &&
+          [for (var i = 0; i < r.tracks.length; i++) mine.tracks[i].uri == r.tracks[i].uri].every((x) => x);
+      if (same) continue;
+      mine.name = r.name;
+      mine.tracks
+        ..clear()
+        ..addAll(r.tracks);
+      changed = true;
+    }
+    if (changed) await _changed(null);
   }
 
   Future<void> setKeepOffline(String id, bool keep) async {
