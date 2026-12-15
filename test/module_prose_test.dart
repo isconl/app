@@ -119,12 +119,10 @@ void main() {
     expect(find.byKey(const Key('figure-pages')), findsNothing);
   });
 
-  test('scroll to top is an up chevron, not the bar-and-arrow icon', () {
-    final src = File('lib/ui/views/learning.dart').readAsStringSync();
-    final at = src.indexOf("tip: 'Scroll to top'");
-    expect(at, greaterThan(0));
-    final near = src.substring(at - 200, at);
-    expect(near.contains('Icons.keyboard_arrow_up_rounded'), isTrue);
-    expect(src.contains('Icons.vertical_align_top_rounded'), isFalse);
-  });
-}
+  test('scroll to top and bottom is the fan\'s one chevron button, not the bar-and-arrow icon', () {
+    // BI26121517: the module view no longer adds its own; ScrollEnds offers it for any long list.
+    final src = File('lib/ui/widgets/global_fab.dart').readAsStringSync();
+    expect(src.contains("'Scroll to the top'"), isTrue);
+    expect(src.contains('Icons.keyboard_double_arrow_up_rounded'), isTrue);
+    expect(File('lib/ui/views/learning.dart').readAsStringSync().contains('Icons.vertical_align_top_rounded'), isFalse);
+  });}

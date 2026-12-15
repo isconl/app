@@ -129,7 +129,8 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing, reason: 'the module view has no FAB of its own');
     List<GlobalFabExtra> extras() => GlobalFab.instance.extras;
     await t.pump();
-    expect(extras().map((e) => e.tip), ['Scroll to top', 'Ask the tutor']);
+    // BI26121517: scroll to top/bottom comes from ScrollEnds only on a long list; the module's own extra is the tutor.
+    expect(extras().map((e) => e.tip).where((t) => !t.startsWith('Scroll to the')), ['Ask the tutor']);
     GlobalFabExtra tutor() => extras().firstWhere((e) => e.tip == 'Ask the tutor');
     expect(tutor().selected, isFalse);
     tutor().onTap();
