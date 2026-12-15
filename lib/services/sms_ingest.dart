@@ -48,6 +48,10 @@ class SmsIngest extends ChangeNotifier {
 
   static const _channel = MethodChannel('isconl/platform');
   static const _markKey = 'isconl.sms.highwater';
+
+  /// BI26121326 (Sconl, 13 Dec 2026: "the SMS import should be able to work offline"): every M-Pesa code and move key
+  /// the ledger holds or this phone has sent, kept here so a run with no network still knows what is already booked.
+  static const _knownKey = 'isconl.sms.knownKeys';
   static const _storage = FlutterSecureStorage();
 
   bool granted = false;
@@ -130,6 +134,12 @@ class SmsIngest extends ChangeNotifier {
   int lastDuplicates = 0;
   int lastRefused = 0;
 
+  /// Movements booked into the outbox because the ledger could not be reached; they post on reconnect.
+  int lastQueued = 0;
+
+  /// True when the last run worked from the phone's own copy of the ledger's keys.
+  bool lastOffline = false;
+
   /// Read, parse, hand to the ledger, then advance the mark.
   ///
   /// Safe to call on every sync and on every app resume: with nothing new it is
@@ -154,7 +164,8 @@ class SmsIngest extends ChangeNotifier {
     phase = 'Reading messages';
     notifyListeners();
 
-    var accepted = 0, dupes = 0, refused = 0;
+    var accepted = 0, dupes = 0, refused = 0, queued = 0;
+    lastOffline = false;
     final parsedAll = <(SmsMessage, MpesaEvent)>[];
     final movesAll = <Move>[];
     var register = <RegisterEntry>[];
@@ -176,7 +187,13 @@ class SmsIngest extends ChangeNotifier {
         known ??= await _knownCodes();
         if (!ledgerRead) {
           ledgerRead = true;
-          (register, existingIds) = await _readRegister();
+          try {
+            (register, existingIds) = await _readRegister();
+          } catch (e) {
+            // Offline with no stored summary yet: book the movements, roll the register next time.
+            if (!ApiClient.isUnreachable(e)) rethrow;
+            lastOffline = true;
+          }
         }
 
         // BI26121238: M-Pesa, bank and card messages as one list of movements on the register, transfers paired.
@@ -206,10 +223,16 @@ class SmsIngest extends ChangeNotifier {
             final (_, move, bodies) = plan.toPost[next];
             next++;
             try {
+              var wentToOutbox = false;
               for (final b in bodies) {
-                await _apiProvider().postJson('/api/finance/tx', b, queueIfOffline: false);
+                final r = await _apiProvider().postJson('/api/finance/tx', b);
+                if (r is Map && r['queued'] == true) wentToOutbox = true;
               }
-              accepted++;
+              if (wentToOutbox) {
+                queued++;
+              } else {
+                accepted++;
+              }
               imported++;
               known.add(move.key);
             } on ApiException catch (err) {
@@ -229,6 +252,7 @@ class SmsIngest extends ChangeNotifier {
           if (t > handled) handled = t;
         }
         if (handled > since) await _storage.write(key: _markKey, value: handled.toString());
+        await _saveKnown(known);
         if (stopped || rows.length < limit) break;
       }
       // BI26121238: every account the messages show, with its balance, kept current in the ledger, so QFloat's
@@ -249,7 +273,8 @@ class SmsIngest extends ChangeNotifier {
       lastImported = accepted;
       lastDuplicates = dupes;
       lastRefused = refused;
-      lastSummary = smsImportSummary(accepted, dupes, refused);
+      lastQueued = queued;
+      lastSummary = smsImportSummary(accepted, dupes, refused, queued: queued);
       busy = false;
       phase = '';
       notifyListeners();
@@ -267,7 +292,8 @@ class SmsIngest extends ChangeNotifier {
 
   /// The register (ledger accounts carrying register fields) and every ledger account id, read once per run.
   Future<(List<RegisterEntry>, Set<String>)> _readRegister() async {
-    final f = fmt.m(await _apiProvider().getJson('/api/finance/summary', cold: true, stored: false));
+    // Stored, so an offline run rolls the register from the last summary it saw (BI26121326).
+    final f = fmt.m(await _apiProvider().getJson('/api/finance/summary', cold: true));
     final reg = <RegisterEntry>[];
     final ids = <String>{};
     for (final a in fmt.lm(f['accounts'])) {
@@ -290,8 +316,7 @@ class SmsIngest extends ChangeNotifier {
       if (a.balance == null || register.any((e) => e.id == a.id)) continue;
       if (a.id.startsWith('acc-mpesa') && !a.id.contains('business') && !mapped.contains(a.id)) continue;
       try {
-        await _apiProvider().postJson('/api/finance/account', mpesaAccountBody(a, exists: existing.contains(a.id)),
-            queueIfOffline: false);
+        await _apiProvider().postJson('/api/finance/account', mpesaAccountBody(a, exists: existing.contains(a.id)));
       } catch (_) {
         // One account the ledger will not take does not stop the others.
       }
@@ -310,8 +335,7 @@ class SmsIngest extends ChangeNotifier {
     for (final r in results.entries) {
       final entry = register.firstWhere((e) => e.id == r.key);
       try {
-        await _apiProvider().postJson('/api/finance/account', {'id': entry.id, 'balance': r.value.balance.toStringAsFixed(2)},
-            queueIfOffline: false);
+        await _apiProvider().postJson('/api/finance/account', {'id': entry.id, 'balance': r.value.balance.toStringAsFixed(2)});
         final newest = moves.where((m) => m.accountId == entry.id || m.toOwn == entry.id).map((m) => m.at).fold<DateTime?>(
             null, (a, b) => a == null || b.isAfter(a) ? b : a);
         if (newest != null) since[entry.id] = newest;
@@ -322,8 +346,39 @@ class SmsIngest extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Every M-Pesa code the ledger already holds, read once per run (paged).
+  /// Every M-Pesa code the ledger already holds, read once per run (paged). With no network, the phone's own copy
+  /// (the last read plus everything sent since) stands in, so the run books into the outbox instead of stopping.
   Future<Set<String>> _knownCodes() async {
+    final saved = await _loadKnown();
+    try {
+      final live = await _knownCodesLive();
+      final all = {...saved, ...live};
+      await _saveKnown(all);
+      return all;
+    } catch (e) {
+      if (!ApiClient.isUnreachable(e) && !(e is ApiException && e.transient)) rethrow;
+      lastOffline = true;
+      return saved;
+    }
+  }
+
+  Future<Set<String>> _loadKnown() async {
+    try {
+      final raw = await _storage.read(key: _knownKey);
+      if (raw == null || raw.isEmpty) return <String>{};
+      return {for (final x in jsonDecode(raw) as List) '$x'};
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> _saveKnown(Set<String> keys) async {
+    try {
+      await _storage.write(key: _knownKey, value: jsonEncode(keys.toList()));
+    } catch (_) {}
+  }
+
+  Future<Set<String>> _knownCodesLive() async {
     final out = <String>{};
     var offset = 0;
     for (var page = 0; page < 40; page++) {
@@ -454,10 +509,11 @@ Map<String, dynamic>? smsFeeBody(MpesaEvent e, {String? account}) {
   };
 }
 
-String smsImportSummary(int imported, int dupes, int refused) {
-  if (imported == 0 && dupes == 0 && refused == 0) return 'Nothing new to import';
+String smsImportSummary(int imported, int dupes, int refused, {int queued = 0}) {
+  if (imported == 0 && dupes == 0 && refused == 0 && queued == 0) return 'Nothing new to import';
   final parts = <String>[
     '$imported imported',
+    if (queued > 0) '$queued booked offline, sending when online',
     if (dupes > 0) '$dupes already in the ledger',
     if (refused > 0) '$refused refused',
   ];

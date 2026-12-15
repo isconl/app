@@ -51,6 +51,8 @@ void main() {
     test('the summary says what happened', () {
       expect(smsImportSummary(0, 0, 0), 'Nothing new to import');
       expect(smsImportSummary(3, 10, 1), '3 imported, 10 already in the ledger, 1 refused');
+      // BI26121326: an offline run books into the outbox and says so.
+      expect(smsImportSummary(0, 2, 0, queued: 5), '0 imported, 5 booked offline, sending when online, 2 already in the ledger');
     });
   });
 

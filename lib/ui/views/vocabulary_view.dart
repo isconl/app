@@ -1,0 +1,309 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../../app_scope.dart';
+import '../../console/console_mode.dart' show ConsoleKeyValue;
+import '../../console/console_services.dart' show SnapshotKeyValue;
+import '../../theme.dart';
+import '../../util/study_search.dart';
+
+/// BI26121331 (Sconl, 13 Dec 2026: "a dedicated view for vocabulary improvement, breaking down each such vocabulary,
+/// what it means, how it is used..."), architecture 13 Dec section 11.
+///
+/// Every jargon word met in a module saved on this phone, with its meaning, the sentence it was used in, and the
+/// module it came from; filters for new, practising and mastered; a word of the day; a quick self-test (Knew it, Not
+/// yet). The Swahili, French, German, Spanish and Italian forms are generated on the server once and cached
+/// (a server row of its own); until that answers, the word shows without them.
+class VocabWord {
+  VocabWord(this.term, this.meaning, {this.usage = '', this.course = '', this.module = '', this.translations = const {}});
+  final String term;
+  final String meaning;
+
+  /// The sentence from the module that uses it.
+  final String usage;
+  final String course, module;
+  final Map<String, String> translations;
+}
+
+/// The words across [docs], one per term (first meaning met wins), sorted A to Z.
+List<VocabWord> vocabularyFrom(List<ModuleDoc> docs) {
+  final by = <String, VocabWord>{};
+  for (final d in docs) {
+    for (final t in d.terms) {
+      final k = t.term.trim().toLowerCase();
+      if (k.isEmpty || by.containsKey(k)) continue;
+      by[k] = VocabWord(t.term.trim(), t.definition, usage: usageOf(d, t.term), course: d.course, module: d.title);
+    }
+  }
+  final out = by.values.toList()..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
+  return out;
+}
+
+/// The first sentence in [d] that uses [term], or ''.
+String usageOf(ModuleDoc d, String term) {
+  final t = term.toLowerCase();
+  for (final p in d.paras) {
+    if (!p.text.toLowerCase().contains(t)) continue;
+    for (final s in p.text.split(RegExp(r'(?<=[.!?])\s+'))) {
+      if (s.toLowerCase().contains(t)) return s.trim().length > 240 ? '${s.trim().substring(0, 239)}…' : s.trim();
+    }
+  }
+  return '';
+}
+
+/// The word of the day: the same word all day, a different one each day.
+VocabWord? wordOfTheDay(List<VocabWord> words, DateTime now) {
+  if (words.isEmpty) return null;
+  final day = DateTime(now.year, now.month, now.day).difference(DateTime(2026)).inDays;
+  return words[day.abs() % words.length];
+}
+
+enum VocabState { fresh, practising, mastered }
+
+/// Where each word stands, kept on the phone.
+class VocabProgress extends ChangeNotifier {
+  VocabProgress._();
+  static final instance = VocabProgress._();
+  static const _key = 'vocab.progress.v1';
+  ConsoleKeyValue? _kv;
+  final Map<String, VocabState> state = {};
+  bool _loaded = false;
+
+  Future<void> attach(ConsoleKeyValue kv) async {
+    if (_loaded) return;
+    _kv = kv;
+    _loaded = true;
+    try {
+      final raw = await kv.read(_key);
+      if (raw != null && raw.isNotEmpty) {
+        (jsonDecode(raw) as Map).forEach((k, v) => state['$k'] = VocabState.values.byName('$v'));
+      }
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  VocabState of(String term) => state[term.toLowerCase()] ?? VocabState.fresh;
+
+  Future<void> answer(String term, {required bool knew}) async {
+    final k = term.toLowerCase();
+    final now = of(term);
+    state[k] = knew ? (now == VocabState.fresh ? VocabState.practising : VocabState.mastered) : VocabState.practising;
+    notifyListeners();
+    await _kv?.write(_key, jsonEncode({for (final e in state.entries) e.key: e.value.name}));
+  }
+}
+
+const vocabLanguages = ['Swahili', 'French', 'German', 'Spanish', 'Italian'];
+
+class VocabularyView extends StatefulWidget {
+  const VocabularyView({super.key, this.docs, this.now});
+
+  /// Test seam; the live view reads the study index.
+  final List<ModuleDoc>? docs;
+  final DateTime? now;
+
+  @override
+  State<VocabularyView> createState() => _VocabularyViewState();
+}
+
+class _VocabularyViewState extends State<VocabularyView> {
+  VocabState? _filter;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.docs == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final app = AppScope.of(context);
+        StudyIndex.instance.ensureBuilt(app.db);
+        VocabProgress.instance.attach(SnapshotKeyValue(app.db));
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([StudyIndex.instance, VocabProgress.instance]),
+      builder: (context, _) {
+        final words = vocabularyFrom(widget.docs ?? StudyIndex.instance.docs);
+        final p = VocabProgress.instance;
+        final counts = {for (final s in VocabState.values) s: words.where((w) => p.of(w.term) == s).length};
+        final shown = _filter == null ? words : [for (final w in words) if (p.of(w.term) == _filter) w];
+        final today = wordOfTheDay(words, widget.now ?? DateTime.now());
+        if (words.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('Words appear here as modules saved on this phone use them.', style: T.small.copyWith(color: C.text3)),
+          );
+        }
+        return ListView(
+          key: const Key('vocabulary-view'),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
+          children: [
+            if (today != null) _WordOfTheDay(word: today),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, children: [
+              ChoiceChip(label: Text('All ${words.length}', style: T.tiny), selected: _filter == null, onSelected: (_) => setState(() => _filter = null)),
+              for (final s in VocabState.values)
+                ChoiceChip(
+                  key: Key('vocab-filter-${s.name}'),
+                  label: Text('${_stateWord(s)} ${counts[s]}', style: T.tiny),
+                  selected: _filter == s,
+                  onSelected: (_) => setState(() => _filter = s),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            for (final w in shown) _WordTile(word: w, state: p.of(w.term)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+String _stateWord(VocabState s) => switch (s) {
+      VocabState.fresh => 'New',
+      VocabState.practising => 'Practising',
+      VocabState.mastered => 'Mastered',
+    };
+
+Color _stateColor(VocabState s) => switch (s) {
+      VocabState.fresh => C.text3,
+      VocabState.practising => C.amber,
+      VocabState.mastered => C.greenBright,
+    };
+
+class _WordOfTheDay extends StatelessWidget {
+  const _WordOfTheDay({required this.word});
+  final VocabWord word;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const Key('vocab-word-of-the-day'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: BoxDecoration(
+          color: C.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: C.violet.withValues(alpha: 0.35)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('WORD OF THE DAY', style: T.label.copyWith(color: C.violet, letterSpacing: 1, fontSize: 10)),
+          const SizedBox(height: 6),
+          Text(word.term, style: T.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(word.meaning, style: T.body2.copyWith(color: C.text)),
+          if (word.usage.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('“${word.usage}”', style: T.small.copyWith(color: C.text2, fontStyle: FontStyle.italic, height: 1.5)),
+          ],
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: Text('Do you know it?', style: T.small.copyWith(color: C.text3))),
+            TextButton(onPressed: () => VocabProgress.instance.answer(word.term, knew: false), child: const Text('Not yet')),
+            FilledButton.tonal(
+              key: const Key('vocab-knew'),
+              onPressed: () => VocabProgress.instance.answer(word.term, knew: true),
+              child: const Text('Knew it'),
+            ),
+          ]),
+        ]),
+      );
+}
+
+class _WordTile extends StatelessWidget {
+  const _WordTile({required this.word, required this.state});
+  final VocabWord word;
+  final VocabState state;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Material(
+          color: C.panel,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _showWord(context, word),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: _stateColor(state), shape: BoxShape.circle)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(word.term, style: T.w600(T.body2)),
+                    Text(word.meaning, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+Future<void> _showWord(BuildContext context, VocabWord w) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: C.bgRaised,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 20), children: [
+          Text(w.term, style: T.headline.copyWith(fontSize: 24, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          Text('MEANING', style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),
+          const SizedBox(height: 4),
+          Text(w.meaning, style: T.body2),
+          if (w.usage.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('HOW IT WAS USED', style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),
+            const SizedBox(height: 4),
+            Text('“${w.usage}”', style: T.body2.copyWith(fontStyle: FontStyle.italic, color: C.text2, height: 1.5)),
+          ],
+          if (w.module.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('From ${w.module}', style: T.tiny.copyWith(color: C.text3)),
+          ],
+          const SizedBox(height: 14),
+          Text('IN OTHER LANGUAGES', style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),
+          const SizedBox(height: 4),
+          if (w.translations.isEmpty)
+            Text('Translations arrive once the server has made them; they are then kept on this phone.', style: T.tiny.copyWith(color: C.text3))
+          else
+          for (final l in vocabLanguages)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                SizedBox(width: 80, child: Text(l, style: T.small.copyWith(color: C.text3))),
+                Expanded(child: Text(w.translations[l] ?? '…', style: T.body2)),
+              ]),
+            ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () {
+                  VocabProgress.instance.answer(w.term, knew: false);
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Not yet'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: () {
+                  VocabProgress.instance.answer(w.term, knew: true);
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Knew it'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );

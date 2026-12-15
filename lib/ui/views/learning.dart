@@ -11,6 +11,7 @@ import '../../services/course_offline.dart';
 import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
 import '../../util/study_search.dart' show StudyIndex;
+import 'vocabulary_view.dart';
 import '../../util/markdown.dart' show MarkdownAnchors, ModuleLink, ParagraphHook, changeNotesOf;
 import '../widgets/recall_card.dart';
 import '../../data/modules.dart';
@@ -106,7 +107,7 @@ class _LearningViewState extends State<LearningView> {
       onSearch: (ctx) => Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const StudySearchScreen())),
       tabs: [
         for (var i = 0; i < _tabLabels.length; i++)
-          SpaceTab(_tabLabels[i], i == 3 ? const StudyNotesView() : tab(i)),
+          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i)),
       ],
     );
   }
@@ -2719,4 +2720,36 @@ class _LessonNavButton extends StatelessWidget {
 int? moduleNumberOf(String file) {
   final m = RegExp(r'(?:^|_)module_(\d{1,3})(?:_|\.|$)').firstMatch(file);
   return m == null ? null : int.tryParse(m.group(1)!);
+}
+
+
+/// BI26121331: the Notes tab holds his notes and the Words he has met, one switch apart (a space keeps five tabs).
+class NotesAndWords extends StatefulWidget {
+  const NotesAndWords({super.key});
+
+  @override
+  State<NotesAndWords> createState() => _NotesAndWordsState();
+}
+
+class _NotesAndWordsState extends State<NotesAndWords> {
+  bool _words = false;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+          child: SegmentedButton<bool>(
+            key: const Key('notes-words-switch'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(value: false, label: Text('Notes'), icon: Icon(Icons.sticky_note_2_outlined, size: 16)),
+              ButtonSegment(value: true, label: Text('Words'), icon: Icon(Icons.translate_rounded, size: 16)),
+            ],
+            selected: {_words},
+            onSelectionChanged: (v) => setState(() => _words = v.first),
+          ),
+        ),
+        Expanded(child: _words ? const VocabularyView() : const StudyNotesView()),
+      ]);
 }

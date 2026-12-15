@@ -51,7 +51,7 @@ class CodexBook {
             id: fmt.s(b['id']),
             title: fmt.s(b['title']),
             subtitle: fmt.s(b['subtitle']),
-            plan: fmt.s(b['plan']),
+            plan: fmt.s(b['plan']).replaceFirst(RegExp(r'^personal/codex/'), ''),
             chapters: [for (final c in fmt.lm(b['chapters'])) CodexChapter.from(c)]..sort((a, b) => a.n.compareTo(b.n)),
           ),
       ];
