@@ -5,12 +5,16 @@ import '../../theme.dart';
 import '../widgets/common.dart';
 import '../shell.dart' show SecondaryScreen;
 import 'circle.dart';
+import 'leads_view.dart';
 
 /// BI26121501 (Sconl, 14 Dec 2026): a qprow product that has a sub-tab in the shell but no native module yet.
 /// QBeau (Channels) covers every kind of relationship, so it leads with his circles by ring; QTide (Work) is the CRM.
 /// Both open the product itself in the in-app browser tab, the way the app grid does (BI26111903).
 class ProductPane extends StatelessWidget {
-  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const []});
+  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false});
+
+  /// BI26121307: QTide shows each outreach stream's leads, each with its dossier, offline.
+  final bool leads;
 
   const ProductPane.beau({Key? key})
       : this(
@@ -29,6 +33,7 @@ class ProductPane extends StatelessWidget {
           host: 'tide.qprow.com',
           line: 'Leads, outreach streams and the pipeline behind them.',
           icon: Icons.waves_rounded,
+          leads: true,
         );
 
   final String name;
@@ -66,6 +71,7 @@ class ProductPane extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 10),
+        if (leads) ...[const LeadsSection(), const SizedBox(height: 10)],
         if (rings.isNotEmpty) ...[
           const SectionLabel('Circles'),
           for (final (ring, label) in rings)

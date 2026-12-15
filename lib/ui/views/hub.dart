@@ -3,6 +3,7 @@ import '../../services/cycle_word.dart';
 
 import 'continue_reading.dart';
 import 'package:flutter/material.dart';
+import 'leads_view.dart' show OutreachTodayCard;
 import '../widgets/birthday_reminders.dart';
 import 'package:flutter/services.dart';
 
@@ -209,6 +210,8 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             const ContextRingCard(),
             // ---- BI26102202 / BI26102601: the first shilling stays in view, below console ----
             const RevenueActionsCard(),
+            // BI26121307: today's outreach counts from tide, hidden until it answers.
+            const OutreachTodayCard(),
             // BI26121213: just under the revenue actions, the views he opens most.
             const QuickNavCard(),
             // ---- orientation ----
