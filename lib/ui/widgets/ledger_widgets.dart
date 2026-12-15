@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'privacy_veil.dart';
 
 import '../../app_scope.dart';
 import '../../services/account_register.dart';
@@ -281,7 +282,7 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
                 Text(accountLine(a), style: T.tiny),
               ]),
             ),
-            Text('${a.isDebt ? '-' : ''}${money(a.amount.abs(), s.currency)}', style: T.body2.copyWith(color: a.isDebt ? C.red : C.text)),
+            VeilText('${a.isDebt ? '-' : ''}${money(a.amount.abs(), s.currency)}', style: T.body2.copyWith(color: a.isDebt ? C.red : C.text)),
             IconButton(key: Key('bal-${a.id}'), tooltip: 'Update the balance', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: busy ? null : () => _balance(a)),
             IconButton(key: Key('ren-${a.id}'), tooltip: 'Rename', icon: const Icon(Icons.drive_file_rename_outline, size: 18), onPressed: busy ? null : () => _rename(a)),
             IconButton(key: Key('reg-${a.id}'), tooltip: 'Edit the account', icon: const Icon(Icons.tune_rounded, size: 18), onPressed: busy ? null : () => _edit(a)),
@@ -295,7 +296,7 @@ class _AccountsTabState extends State<AccountsTab> with _Loads<AccountsTab> {
             Text(g.title, style: T.body2),
             const SizedBox(height: 6),
             LinearProgressIndicator(value: g.share),
-            Text('${money(g.current, s.currency)} of ${money(g.target, s.currency)}${g.due.isEmpty ? '' : ', by ${g.due}'}', style: T.tiny),
+            VeilText('${money(g.current, s.currency)} of ${money(g.target, s.currency)}${g.due.isEmpty ? '' : ', by ${g.due}'}', style: T.tiny),
           ]),
         ),
     ]);
@@ -360,7 +361,7 @@ class _IncomeTabState extends State<IncomeTab> with _Loads<IncomeTab> {
       Row(children: [
         OutlinedButton(key: const Key('add-income'), onPressed: busy ? null : _add, child: const Text('Add stream')),
         const SizedBox(width: 10),
-        if (s.expectedMonthly > 0) Text('${money(s.expectedMonthly, s.currency)} expected monthly', style: T.tiny),
+        if (s.expectedMonthly > 0) VeilText('${money(s.expectedMonthly, s.currency)} expected monthly', style: T.tiny),
       ]),
       msg(),
       if (s.streams.isEmpty) Text('No streams configured. Start with the salary: the amount, the day it lands, and a match word.', style: T.small),
@@ -386,7 +387,7 @@ class _IncomeTabState extends State<IncomeTab> with _Loads<IncomeTab> {
                 ),
               ]),
             ),
-            Text(money(x.expected, s.currency), style: T.body2),
+            VeilText(money(x.expected, s.currency), style: T.body2),
             TextButton(
               key: Key('toggle-${x.id}'),
               onPressed: busy
@@ -450,7 +451,7 @@ class _ReviewTabState extends State<ReviewTab> with _Loads<ReviewTab> {
               Expanded(child: Text(g.vendor, style: T.body2)),
               Text('${g.count}x', style: T.tiny),
               const SizedBox(width: 8),
-              Text(money(g.total, 'KES'), style: T.body2),
+              VeilText(money(g.total, 'KES'), style: T.body2),
             ]),
             if (g.sample.isNotEmpty) Text(g.sample, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny),
             Row(children: [

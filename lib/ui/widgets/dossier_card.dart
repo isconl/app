@@ -576,7 +576,8 @@ class CareerTimeline extends StatelessWidget {
 
   Widget _step(CareerStep s, {required bool first, required bool last}) {
     final lit = s.current;
-    final years = s.fromYear == s.toYear ? s.fromYear : '${s.fromYear}\n${s.toYear}';
+    final to = s.toYear.isEmpty ? '?' : s.toYear;
+    final years = s.undated ? '' : (s.fromYear == to ? s.fromYear : '${s.fromYear}\n$to');
     return IntrinsicHeight(
       key: Key('career-${s.fromYear}-${s.role}'),
       child: Row(
@@ -637,6 +638,10 @@ class CareerTimeline extends StatelessWidget {
                       const SizedBox(width: 3),
                       Flexible(child: Text(s.place, style: T.tiny.copyWith(color: C.text3))),
                     ]),
+                  ],
+                  if (s.undated) ...[
+                    const SizedBox(height: 2),
+                    Text('date not on record', key: const Key('career-undated'), style: T.tiny.copyWith(color: C.text3, fontStyle: FontStyle.italic)),
                   ],
                   if (s.note.isNotEmpty) ...[
                     const SizedBox(height: 4),

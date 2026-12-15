@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../privacy_veil.dart';
 
 import '../../../theme.dart';
 
@@ -23,7 +24,8 @@ class DashCountUp extends StatelessWidget {
         tween: Tween(begin: 0, end: value),
         duration: Duration(milliseconds: ms),
         curve: Curves.easeOutCubic,
-        builder: (_, v, _) => Text(format(v), maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: style),
+        // BI26121503: inside a private space the figure veils itself, the card around it stays readable.
+        builder: (_, v, _) => VeilValue(child: Text(format(v), maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: style)),
       );
 }
 
@@ -509,7 +511,7 @@ class DashBreakdown extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(child: Text(list[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text2))),
-              Text(format(list[i].value.toDouble()), style: T.monoSmall.copyWith(color: C.text2)),
+              VeilText(format(list[i].value.toDouble()), style: T.monoSmall.copyWith(color: C.text2)),
             ]),
             const SizedBox(height: 4),
             TweenAnimationBuilder<double>(

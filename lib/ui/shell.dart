@@ -71,6 +71,7 @@ import 'widgets/space_header.dart' show SpaceOpen;
 import '../data/app_errors.dart';
 import 'widgets/space_manifest.dart' show spaceTitles;
 import 'widgets/nav_bar.dart';
+import 'widgets/privacy_veil.dart' show UiTips;
 import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
 import 'widgets/offline_banner.dart';
@@ -183,6 +184,7 @@ class _ShellState extends State<Shell> {
       final services = AppScope.of(context);
       _nav = services.store.nav;
       _nav!.hydrate();
+      UiTips.instance.ensureLoaded(services.db); // BI26121503
       _nav!.addListener(_onNav);
       services.sync.onNewAlerts =
           (fresh) => AlertService.instance.showAgentAlerts(fresh);

@@ -1,6 +1,7 @@
 // BI26101808: the Ledger space. Three tabs under a search, envelopes against this month's spend, safe to spend this week,
 // the full transaction list with filters, and the search. Fixture data only.
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/privacy_veil.dart' show VeilText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/data/ledger_data.dart';
@@ -102,7 +103,7 @@ void main() {
     expect(text, contains('3,000'));
     expect(text, contains('15,000'));
     expect(find.byKey(const Key('envelope-unassigned')), findsOneWidget);
-    expect(t.widget<Text>(find.byKey(const Key('envelope-unassigned'))).data, contains('1,000'));
+    expect(t.widget<VeilText>(find.byKey(const Key('envelope-unassigned'))).data, contains('1,000'));
     await end(t);
   });
 
@@ -110,7 +111,7 @@ void main() {
     await pump(t, api(monthRows));
     expect(find.byKey(const Key('safe-to-spend')), findsOneWidget);
     // needs 50,000 + wants 30,000 - food 3,000 - unassigned 1,000 = 76,000 (no future-dated bills)
-    expect(t.widget<Text>(find.byKey(const Key('safe-to-spend-value'))).data, contains('76,000'));
+    expect(t.widget<VeilText>(find.byKey(const Key('safe-to-spend-value'))).data, contains('76,000'));
     expect(find.textContaining('Good until Sunday'), findsOneWidget);
     await end(t);
   });

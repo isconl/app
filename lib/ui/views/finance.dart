@@ -216,7 +216,7 @@ class _FinanceViewState extends State<FinanceView> {
                                     ],
                                   ),
                                 ),
-                                Text(
+                                VeilText(
                                   fmt.money(accounts[idx]['BALANCE'],
                                       currency: currency),
                                   style: T.mono.copyWith(
@@ -368,7 +368,7 @@ class _FinanceViewState extends State<FinanceView> {
                                     ],
                                   ),
                                 ),
-                                Text(
+                                VeilText(
                                   fmt.money(
                                       fmt.d(streams[idx]['received']) > 0
                                           ? streams[idx]['received']
@@ -421,7 +421,7 @@ class _FinanceViewState extends State<FinanceView> {
                                   value: pct, minHeight: 5),
                             ),
                             const SizedBox(height: 6),
-                            Text(
+                            VeilText(
                               '${fmt.money(current, currency: currency)} of ${fmt.money(target, currency: currency)}'
                               '${fmt.s(g['DUE']).isNotEmpty ? ' · by ${fmt.shortDate(g['DUE'])}' : ''}',
                               style: T.monoSmall,
@@ -485,10 +485,10 @@ class _FinanceViewState extends State<FinanceView> {
     }
     return shell(
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(r.short ? '-${_money(-r.value, currency)}' : _money(r.value, currency),
+        VeilText(r.short ? '-${_money(-r.value, currency)}' : _money(r.value, currency),
             key: const Key('safe-to-spend-value'), style: T.headline.copyWith(fontSize: 24, color: r.short ? C.red : C.greenBright)),
         const SizedBox(height: 2),
-        Text(r.short ? 'Short by ${_money(-r.value, currency)} until ${shortDateWords(r.goodUntil)}' : 'Good until Sunday ${shortDateWords(r.goodUntil)}', style: T.monoSmall.copyWith(color: r.short ? C.red : C.text3)),
+        VeilText(r.short ? 'Short by ${_money(-r.value, currency)} until ${shortDateWords(r.goodUntil)}' : 'Good until Sunday ${shortDateWords(r.goodUntil)}', style: T.monoSmall.copyWith(color: r.short ? C.red : C.text3)),
       ]),
       onTap: () => showCenteredCard<void>(
         context: context,
@@ -516,7 +516,7 @@ class _FinanceViewState extends State<FinanceView> {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
           Expanded(child: Text(label, style: bold ? T.w600(T.body2) : T.body2)),
-          Text(value, style: bold ? T.w600(T.mono) : T.mono),
+          VeilText(value, style: bold ? T.w600(T.mono) : T.mono),
         ]),
       );
 
@@ -566,7 +566,7 @@ class _FinanceViewState extends State<FinanceView> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(child: Text(label, style: top ? T.w600(T.small) : T.small)),
-              Text('${_money(spent, currency)} of ${_money(allocated, currency)}', style: T.monoSmall.copyWith(color: over ? C.red : C.text3)),
+              VeilText('${_money(spent, currency)} of ${_money(allocated, currency)}', style: T.monoSmall.copyWith(color: over ? C.red : C.text3)),
             ]),
             const SizedBox(height: 3),
             ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: C.border, valueColor: AlwaysStoppedAnimation(over ? C.red : C.green))),
@@ -586,7 +586,7 @@ class _FinanceViewState extends State<FinanceView> {
       ],
       if (env.unassigned > 0) ...[
         const SizedBox(height: 8),
-        Text('${_money(env.unassigned, currency)} spent this month in no envelope (blank or unknown category).', key: const Key('envelope-unassigned'), style: T.tiny.copyWith(color: C.amber)),
+        VeilText('${_money(env.unassigned, currency)} spent this month in no envelope (blank or unknown category).', key: const Key('envelope-unassigned'), style: T.tiny.copyWith(color: C.amber)),
       ],
     ]);
   }
@@ -606,19 +606,19 @@ class _FinanceViewState extends State<FinanceView> {
             Text('No allocation model is set up. Give it a reference income (and the shares, if they are not 50, 30 and 20) and the envelopes appear here and on Overview.',
                 style: T.small.copyWith(color: C.text3))
           else ...[
-            Text(a['planned'] == true ? 'Planned on the expected ${_money(fmt.d(a['base']), currency)}' : 'On ${_money(fmt.d(a['base']), currency)} income this month', style: T.monoSmall.copyWith(color: C.text3)),
+            VeilText(a['planned'] == true ? 'Planned on the expected ${_money(fmt.d(a['base']), currency)}' : 'On ${_money(fmt.d(a['base']), currency)} income this month', style: T.monoSmall.copyWith(color: C.text3)),
             for (final b in buckets) ...[
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: Text(fmt.s(b['name']).toUpperCase(), style: T.w600(T.small))),
-                Text('${(fmt.d(b['share']) * 100).round()}% · ${_money(fmt.d(b['amount']), currency)}', style: T.mono),
+                VeilText('${(fmt.d(b['share']) * 100).round()}% · ${_money(fmt.d(b['amount']), currency)}', style: T.mono),
               ]),
               for (final c in fmt.lm(b['children']))
                 Padding(
                   padding: const EdgeInsets.only(left: 10, top: 2),
                   child: Row(children: [
                     Expanded(child: Text(fmt.s(c['name']).replaceAll('-', ' '), style: T.small.copyWith(color: C.text2))),
-                    Text(_money(fmt.d(c['amount']), currency), style: T.monoSmall),
+                    VeilText(_money(fmt.d(c['amount']), currency), style: T.monoSmall),
                   ]),
                 ),
             ],
@@ -1102,7 +1102,7 @@ class _WishTile extends StatelessWidget {
               Expanded(
                   child: Text(fmt.s(item['name']),
                       style: T.w500(T.body2.copyWith(color: C.text)))),
-              Text(fmt.money(item['cost'], currency: currency),
+              VeilText(fmt.money(item['cost'], currency: currency),
                   style: T.mono.copyWith(color: tone)),
             ],
           ),
@@ -1402,7 +1402,7 @@ class _LedgerSearchScreenState extends State<_LedgerSearchScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(t.description.isEmpty ? t.category : t.description, style: T.w600(T.body2), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text([t.date, t.category].where((x) => x.isNotEmpty).join(' · '), style: T.small.copyWith(color: C.text3)),
-                  trailing: Text(fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency), style: T.mono),
+                  trailing: VeilText(fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency), style: T.mono),
                   onTap: () => showTransactionSheet(context, t, ''),
                 ),
             ]),

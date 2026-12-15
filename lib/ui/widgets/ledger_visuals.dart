@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'privacy_veil.dart';
 
 import '../../data/ledger_data.dart';
 import '../../theme.dart';
@@ -111,7 +112,7 @@ class FlowStrip extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(fmt.money(v, currency: currency), style: T.w600(T.body2).copyWith(color: color)),
+                child: VeilText(fmt.money(v, currency: currency), style: T.w600(T.body2).copyWith(color: color)),
               ),
             ]),
           ),
@@ -207,7 +208,7 @@ class CategoryBars extends StatelessWidget {
         for (var i = 0; i < shown.length; i++) ...[
           Row(children: [
             Expanded(child: Text(shown[i].$1, style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Text(fmt.money(shown[i].$2, currency: currency), style: T.monoSmall),
+            VeilText(fmt.money(shown[i].$2, currency: currency), style: T.monoSmall),
           ]),
           const SizedBox(height: 4),
           ClipRRect(
@@ -239,7 +240,7 @@ class TxDayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
       child: Row(children: [
         Expanded(child: Text(ledgerDayLabel(day.date), style: T.w600(T.small).copyWith(color: C.text2))),
-        Text('${net >= 0 ? '+' : '-'}${fmt.money(net.abs(), currency: currency)}', style: T.monoSmall.copyWith(color: net >= 0 ? C.moneyIn : C.moneyOut)),
+        VeilText('${net >= 0 ? '+' : '-'}${fmt.money(net.abs(), currency: currency)}', style: T.monoSmall.copyWith(color: net >= 0 ? C.moneyIn : C.moneyOut)),
       ]),
     );
   }
@@ -285,7 +286,7 @@ class TxTile extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          Text('$sign${fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency)}',
+          VeilText('$sign${fmt.money(t.amount, currency: t.currency.isEmpty ? 'KES' : t.currency)}',
               style: T.mono.copyWith(color: income ? C.moneyIn : C.moneyOut)),
         ]),
       ),

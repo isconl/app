@@ -89,7 +89,7 @@ class ReceivablesTable extends StatelessWidget {
               ),
               Builder(builder: (_) {
                 final bal = fmt.d(r['fee']) - fmt.d(r['paid']);
-                return Text(bal <= 0 ? 'paid' : fmt.money(bal, currency: fmt.s(r['currency']).isEmpty ? 'KES' : fmt.s(r['currency'])),
+                return VeilText(bal <= 0 ? 'paid' : fmt.money(bal, currency: fmt.s(r['currency']).isEmpty ? 'KES' : fmt.s(r['currency'])),
                     key: Key('receivable-${fmt.s(r['month'])}'),
                     style: T.mono.copyWith(color: bal <= 0 ? C.greenBright : C.amber));
               }),

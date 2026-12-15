@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'privacy_veil.dart';
 
 import '../../api/client.dart';
 import '../../services/net_worth.dart';
@@ -85,7 +86,7 @@ class _NetWorthChartState extends State<NetWorthChart> {
           Text('NET WORTH OVER TIME', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.9)),
           const Spacer(),
           if (s.firstDay >= 0)
-            Text('${up ? '+' : ''}${money(s.change)}', style: T.monoSmall.copyWith(color: up ? C.green : C.amber)),
+            VeilText('${up ? '+' : ''}${money(s.change)}', style: T.monoSmall.copyWith(color: up ? C.green : C.amber)),
         ]),
         const SizedBox(height: 8),
         Wrap(runSpacing: 4, children: [
@@ -117,7 +118,7 @@ class _NetWorthChartState extends State<NetWorthChart> {
                         style: T.small.copyWith(color: C.text3),
                       ),
                     )
-                  : LineChart(
+                  : VeilValue(child: LineChart(
                       key: const Key('nw-line'),
                       LineChartData(
                         minX: 0,
@@ -179,7 +180,7 @@ class _NetWorthChartState extends State<NetWorthChart> {
                           ),
                         ],
                       ),
-                    ),
+                    )),
         ),
         const SizedBox(height: 10),
         Row(children: [
@@ -196,7 +197,7 @@ class _NetWorthChartState extends State<NetWorthChart> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label.toUpperCase(), style: T.monoSmall.copyWith(fontSize: 9, color: C.text3, letterSpacing: 0.8)),
           const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: T.monoSmall.copyWith(color: color))),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: VeilText(value, style: T.monoSmall.copyWith(color: color))),
         ]),
       );
 }

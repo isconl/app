@@ -40,6 +40,33 @@ summary: Builds markets from nothing.
     expect(parseCareerLine('no year here'), isNull);
   });
 
+  test("the coordinator's fenced career JSON parses, null dates kept as undated, never hidden", () {
+    final d = parseDossier('''
+## 2a. CAREER TIMELINE
+```career
+[
+  {"role": "Partner", "org": "Initech", "from": "2022-03-01", "to": null, "place": "Dubai", "current": true, "note": "Gulf desk"},
+  {"role": "Manager", "org": "Globex", "from": "2018-01-01", "to": "2022-02-01", "place": "Dubai"},
+  {"role": "Volunteer", "org": "Red Cross", "from": null, "to": null, "place": "Nairobi"}
+]
+```
+''');
+    expect(d.career.map((c) => c.role), ['Partner', 'Manager', 'Volunteer']);
+    expect(d.career.first.current, isTrue);
+    expect(d.career[1].current, isFalse);
+    expect(d.career[1].toYear, '2022');
+    expect(d.career.last.undated, isTrue);
+    expect(d.career.last.current, isFalse, reason: 'an unknown end on a past role is not current');
+    expect(d.sections, isEmpty);
+  });
+
+  testWidgets('an undated role reads "date not on record"', (t) async {
+    final d = parseDossier('## Career\n```career\n[{"role": "Volunteer", "org": "Red Cross", "from": null, "to": null, "current": false}]\n```\n');
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CareerTimeline(steps: d.career)))));
+    expect(find.text('Volunteer'), findsOneWidget);
+    expect(find.text('date not on record'), findsOneWidget);
+  });
+
   testWidgets('the timeline draws every role, the current one marked NOW', (t) async {
     final d = parseDossier('## Career\n- 2022 – present · Partner · Initech · Dubai\n- 2018 – 2022 · Manager · Globex\n');
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CareerTimeline(steps: d.career)))));

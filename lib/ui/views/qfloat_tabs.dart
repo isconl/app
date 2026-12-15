@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/privacy_veil.dart';
 
 import '../../api/client.dart';
 import '../../data/ledger_data.dart';
@@ -109,9 +110,9 @@ class _QFloatAssetsState extends State<QFloatAssets> {
     return _Card(
       title: 'Net worth',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(fmt.money(net, currency: _cur), key: const Key('assets-net'), style: T.headline.copyWith(color: net >= 0 ? C.green : C.amber)),
+        VeilText(fmt.money(net, currency: _cur), key: const Key('assets-net'), style: T.headline.copyWith(color: net >= 0 ? C.green : C.amber)),
         const SizedBox(height: 6),
-        Text('Assets ${fmt.money(nw['assets'], currency: _cur)} · owed ${fmt.money(nw['liabilities'], currency: _cur)}',
+        VeilText('Assets ${fmt.money(nw['assets'], currency: _cur)} · owed ${fmt.money(nw['liabilities'], currency: _cur)}',
             style: T.monoSmall.copyWith(color: C.text3)),
       ]),
     );
@@ -185,7 +186,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
                   if (fmt.s(a['TYPE']).isNotEmpty && fmt.s(a['TYPE']) != '-') Text(fmt.s(a['TYPE']), style: T.tiny.copyWith(color: C.text3)),
                 ]),
               ),
-              Text(fmt.money(a['BALANCE'], currency: fmt.s(a['CURRENCY']).isEmpty || fmt.s(a['CURRENCY']) == '-' ? _cur : fmt.s(a['CURRENCY'])),
+              VeilText(fmt.money(a['BALANCE'], currency: fmt.s(a['CURRENCY']).isEmpty || fmt.s(a['CURRENCY']) == '-' ? _cur : fmt.s(a['CURRENCY'])),
                   style: T.mono.copyWith(color: _num(a['BALANCE']) < 0 ? C.amber : C.text)),
             ]),
           );
@@ -208,7 +209,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
           final total = groups.fold<double>(0, (s, g) => s + g.$2);
           return _Card(
             title: 'Things you own',
-            trailing: Text(fmt.money(total, currency: _cur), style: T.monoSmall.copyWith(color: C.text2)),
+            trailing: VeilText(fmt.money(total, currency: _cur), style: T.monoSmall.copyWith(color: C.text2)),
             child: groups.isEmpty
                 ? Text('Nothing recorded yet. Add what you own in Manage assets: devices, furniture, land, vehicles.', style: T.small.copyWith(color: C.text3))
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -220,7 +221,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
                           tilePadding: EdgeInsets.zero,
                           childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
                           title: Text('${g.$1} (${g.$3.length})', style: T.small),
-                          trailing: Text(fmt.money(g.$2, currency: _cur), style: T.monoSmall),
+                          trailing: VeilText(fmt.money(g.$2, currency: _cur), style: T.monoSmall),
                           children: [
                             for (final p in g.$3)
                               Padding(
@@ -232,7 +233,7 @@ class _QFloatAssetsState extends State<QFloatAssets> {
                                       style: T.small.copyWith(color: C.text2),
                                     ),
                                   ),
-                                  Text(p.value.isEmpty ? '-' : fmt.money(_num(p.value), currency: _cur), style: T.monoSmall),
+                                  VeilText(p.value.isEmpty ? '-' : fmt.money(_num(p.value), currency: _cur), style: T.monoSmall),
                                 ]),
                               ),
                           ],
@@ -382,7 +383,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
                   if (fmt.s(i['nextDue']).isNotEmpty) Text(ledgerDayLabel(fmt.s(i['nextDue'])), style: T.tiny.copyWith(color: C.text3)),
                 ]),
               ),
-              Text(fmt.money(i['amount'], currency: fmt.s(i['currency']).isEmpty ? _cur : fmt.s(i['currency'])), style: T.monoSmall),
+              VeilText(fmt.money(i['amount'], currency: fmt.s(i['currency']).isEmpty ? _cur : fmt.s(i['currency'])), style: T.monoSmall),
             ]),
           ),
       ]),
@@ -403,7 +404,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
                   size: 15, color: _num(s['received']) > 0 ? C.green : (s['overdue'] == true ? C.amber : C.text3)),
               const SizedBox(width: 10),
               Expanded(child: Text(fmt.s(s['NAME']).isEmpty ? fmt.s(s['SOURCE']) : fmt.s(s['NAME']), style: T.small)),
-              Text(_num(s['received']) > 0 ? 'in ${fmt.money(s['received'], currency: _cur)}' : fmt.money(s['expected'], currency: _cur), style: T.monoSmall),
+              VeilText(_num(s['received']) > 0 ? 'in ${fmt.money(s['received'], currency: _cur)}' : fmt.money(s['expected'], currency: _cur), style: T.monoSmall),
             ]),
           ),
       ]),
@@ -470,7 +471,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(g.who.isEmpty ? 'Unnamed' : g.who, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small),
-                  Text('${g.count} · ${fmt.money(g.total, currency: _cur)}', style: T.tiny.copyWith(color: C.text3)),
+                  VeilText('${g.count} · ${fmt.money(g.total, currency: _cur)}', style: T.tiny.copyWith(color: C.text3)),
                 ]),
               ),
               if (g.guess != null)

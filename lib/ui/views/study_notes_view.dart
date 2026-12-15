@@ -261,11 +261,12 @@ class _StudyNotesViewState extends State<StudyNotesView> {
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: Text.rich(
+                // BI26121503: the note's words veil, its heading and time stay readable.
+                child: VeilValue(child: Text.rich(
                   richNoteSpan(p.entry.text.trim(), T.body2.copyWith(color: C.text2, height: 1.55)),
                   maxLines: open ? null : 3,
                   overflow: open ? null : TextOverflow.ellipsis,
-                ),
+                )),
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 160),
@@ -487,7 +488,7 @@ class _StudyNotesViewState extends State<StudyNotesView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600)),
-                    subtitle: Text('${s.courseTitle} · ${s.preview}',
+                    subtitle: VeilText('${s.courseTitle} · ${s.preview}',
                         maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: C.text3),
                     onTap: () => _edit(s.course, s.file, s.title),

@@ -23,6 +23,8 @@
 /// Pure, so it is tested.
 library;
 
+import 'dart:convert';
+
 /// One evidence tag in a line: `[OBSERVED: source]`, `[INFERRED: reason]` or a bare `[INFERRED]`.
 class Evidence {
   const Evidence(this.kind, this.detail);
@@ -63,9 +65,16 @@ class DossierChange {
 /// `- 2019 – 2022 · Role · Organisation · Place`, or `- 2019–present: Role, Organisation (Place)`; `to` is empty while
 /// the role is current.
 class CareerStep {
-  const CareerStep({required this.from, this.to = '', required this.role, this.org = '', this.place = '', this.note = ''});
+  const CareerStep({required this.from, this.to = '', required this.role, this.org = '', this.place = '', this.note = '', bool? current})
+      : _current = current;
   final String from, to, role, org, place, note;
-  bool get current => to.isEmpty || RegExp(r'^(now|present|current|today)$', caseSensitive: false).hasMatch(to);
+  final bool? _current;
+
+  /// The JSON block's own flag wins; otherwise an empty or "present" end means current.
+  bool get current => _current ?? (to.isEmpty || RegExp(r'^(now|present|current|today)$', caseSensitive: false).hasMatch(to));
+
+  /// No start date on record (the coordinator's null): drawn softly as "date not on record", never hidden.
+  bool get undated => !RegExp(r'\d{4}').hasMatch(from);
 
   /// The year the step starts, for the rail (the last four digits found), or the raw text.
   String get fromYear => RegExp(r'\d{4}').allMatches(from).map((m) => m.group(0)!).lastOrNull ?? from;
@@ -216,7 +225,7 @@ Dossier parseDossier(String md) {
   final career = <CareerStep>[];
   for (final (rawTitle, rawBody) in parts) {
     // The dossier standard numbers its sections ("2. AT A GLANCE (CARD)"); the number and a trailing "(...)" are not the name.
-    final t = rawTitle.replaceFirst(RegExp(r'^\d+(\.\d+)*\.?\s+'), '').trim();
+    final t = rawTitle.replaceFirst(RegExp(r'^\d+[a-z]?(\.\d+)*\.?\s+'), '').trim();
     final body = rawBody.split('\n').where((l) => l.trim() != '---').join('\n').trim();
     final k = t.toLowerCase().replaceAll(RegExp(r'\s*\(.*\)\s*$'), '').trim();
     if (k.startsWith('at a glance') || k == 'card') {
@@ -235,6 +244,37 @@ Dossier parseDossier(String md) {
       continue;
     }
     if (k == 'career' || k.startsWith('career ') || k == 'timeline' || k == 'work history') {
+      // The coordinator's form (15 Dec 2026): a fenced ```career block holding a JSON array of
+      // {role, org, from, to, place, current?, note}, dates ISO or null.
+      final fence = RegExp(r'```career\s*\n([\s\S]*?)```').firstMatch(rawBody);
+      if (fence != null) {
+        try {
+          final list = jsonDecode(fence.group(1)!) as List;
+          for (final x in list.whereType<Map>()) {
+            String str(Object? v) => v == null ? '' : v.toString().trim();
+            final role = str(x['role']);
+            if (role.isEmpty) continue;
+            final to = str(x['to']);
+            career.add(CareerStep(
+              from: str(x['from']),
+              to: to,
+              role: role,
+              org: str(x['org']),
+              place: str(x['place']),
+              note: str(x['note']),
+              // In the JSON block a null end means unknown, not ongoing: only `current: true` lights a role.
+              current: x['current'] == true,
+            ));
+          }
+        } catch (_) {}
+        final rest = rawBody.replaceFirst(fence.group(0)!, '').trim();
+        final lines = _bullets(rest);
+        for (final b in lines) {
+          final c = parseCareerLine(b);
+          if (c != null) career.add(c);
+        }
+        continue;
+      }
       final unparsed = <String>[];
       for (final b in _bullets(body)) {
         final c = parseCareerLine(b);
@@ -268,9 +308,13 @@ Dossier parseDossier(String md) {
   }
   changes.sort((a, b) => b.date.compareTo(a.date));
   // Newest first; a current role leads.
+  // Undated steps keep their written order, after the dated ones.
+  final order = {for (var i = 0; i < career.length; i++) career[i]: i};
   career.sort((a, b) {
     if (a.current != b.current) return a.current ? -1 : 1;
-    return b.fromYear.compareTo(a.fromYear);
+    if (a.undated != b.undated) return a.undated ? 1 : -1;
+    final c = b.from.compareTo(a.from);
+    return c != 0 ? c : order[a]!.compareTo(order[b]!);
   });
   return Dossier(
     career: career,

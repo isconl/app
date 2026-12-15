@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../widgets/sms_import_status.dart';
 import '../widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
+import '../widgets/privacy_veil.dart' show UiTips;
 
 import '../../app_scope.dart';
 import '../../services/branding.dart';
@@ -428,6 +429,10 @@ class _SettingsViewState extends State<SettingsView> {
               const SlateClosesCard(),
               ],
               if (part == 0) ...[
+              // BI26121503 (Sconl, 14 Dec 2026): tips are off by default; this brings them back.
+              const SectionLabel('Tips'),
+              const Panel(child: ShowTipsSwitch()),
+              const SizedBox(height: 10),
               const SectionLabel('Prefetch'),
               const PrefetchCard(),
               const SizedBox(height: 10),
@@ -844,6 +849,31 @@ class _DayCloseSettingsState extends State<_DayCloseSettings> {
                 },
         ),
       ]),
+      ),
+    );
+  }
+}
+
+/// BI26121503: the one switch for in-app tips (the "Hold the logo to show" pill over private spaces). Off by default.
+class ShowTipsSwitch extends StatelessWidget {
+  const ShowTipsSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final db = AppScope.of(context).db;
+    UiTips.instance.ensureLoaded(db);
+    return ListenableBuilder(
+      listenable: UiTips.instance,
+      builder: (context, _) => Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          key: const Key('show-tips'),
+          contentPadding: EdgeInsets.zero,
+          title: Text('Show tips', style: T.body2),
+          subtitle: Text('Small hints, like "Hold the logo to show" over private spaces.', style: T.tiny),
+          value: UiTips.instance.show,
+          onChanged: (v) => UiTips.instance.set(v, db: db),
+        ),
       ),
     );
   }

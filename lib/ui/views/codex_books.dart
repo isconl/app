@@ -15,6 +15,8 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../../util/markdown.dart';
 import '../widgets/common.dart';
+import '../note_spot.dart';
+import '../widgets/note_card.dart' show showNoteCard;
 import '../widgets/privacy_veil.dart';
 
 class CodexChapter {
@@ -83,7 +85,7 @@ class CodexBooksView extends StatelessWidget {
             return const EmptyState('No books yet', 'The autobiography and the memoir appear here as they are written.', icon: Icons.auto_stories_rounded);
           }
           return Column(key: const Key('codex-books'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final b in books) _BookCard(book: b),
+            for (var i = 0; i < books.length; i++) BookTile(book: books[i], color: bookColor(i)),
           ]);
         },
       ),
@@ -91,9 +93,73 @@ class CodexBooksView extends StatelessWidget {
   }
 }
 
-class _BookCard extends StatelessWidget {
-  const _BookCard({required this.book});
+/// BI26121504: each book wears its own colour, the way each iSpark track does.
+Color bookColor(int i) => const [Color(0xFFBC8CFF), Color(0xFFD9A259), Color(0xFF6EA6D9), Color(0xFF4FB0A5)][i % 4];
+
+/// BI26121504 (Sconl, 14 Dec 2026: "their uis as elegant and aesthetic as the ispark tracks"): a book as a track card,
+/// tinted in its colour, with the title, the line under it, how much is written as a bar, and the counts.
+class BookTile extends StatelessWidget {
+  const BookTile({super.key, required this.book, required this.color});
   final CodexBook book;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = book.chapters.length;
+    final drafts = book.chapters.where((c) => c.status == 'draft').length;
+    final living = book.chapters.where((c) => c.status == 'living').length;
+    final tint = Color.alphaBlend(color.withValues(alpha: 0.08), C.panel);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Panel(
+        key: Key('codex-book-${book.id}'),
+        color: tint,
+        padding: EdgeInsets.zero,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookScreen(book: book, color: color))),
+        child: Stack(children: [
+          Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 4, color: color.withValues(alpha: 0.85))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sz.pad + 6, Sz.pad, Sz.pad, Sz.pad),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.auto_stories_rounded, size: 18, color: color),
+                const SizedBox(width: 8),
+                Expanded(child: Text(book.title, style: T.title.copyWith(color: C.text), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const Icon(Icons.chevron_right_rounded, size: 18, color: C.text3),
+              ]),
+              if (book.subtitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(book.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3, fontStyle: FontStyle.italic)),
+              ],
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : book.written / total,
+                  minHeight: 4,
+                  backgroundColor: C.border,
+                  valueColor: AlwaysStoppedAnimation(color),
+                ),
+              ),
+              const SizedBox(height: 9),
+              Text.rich(TextSpan(style: T.small.copyWith(color: C.text2), children: [
+                TextSpan(text: '${book.written} of $total chapters', style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w700)),
+                if (living > 0) TextSpan(text: ' · $living living'),
+                if (drafts > 0) TextSpan(text: ' · $drafts in draft'),
+              ])),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A book's contents: parts as quiet headings, each chapter numbered, its state on the right.
+class BookScreen extends StatelessWidget {
+  const BookScreen({super.key, required this.book, required this.color});
+  final CodexBook book;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -103,63 +169,64 @@ class _BookCard extends StatelessWidget {
       if (c.part.isNotEmpty && c.part != lastPart) {
         lastPart = c.part;
         rows.add(Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 4),
-          child: Text(c.part.toUpperCase(), style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.9)),
+          padding: const EdgeInsets.only(top: 18, bottom: 6),
+          child: Text(c.part.toUpperCase(), style: T.monoSmall.copyWith(fontSize: 10, color: color, letterSpacing: 1.1)),
         ));
       }
       rows.add(InkWell(
         key: Key('codex-chapter-${book.id}-${c.n}'),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         onTap: c.readable ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CodexReader(book: book, chapter: c))) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
-              width: 30,
-              child: Text(c.n.toString().padLeft(2, '0'), style: T.monoSmall.copyWith(color: c.readable ? C.greenBright : C.text3)),
+              width: 34,
+              child: Text(c.n.toString().padLeft(2, '0'), style: T.monoSmall.copyWith(fontSize: 13, color: c.readable ? color : C.text3)),
             ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(c.title, style: T.body2.copyWith(color: c.readable ? C.text : C.text3, fontWeight: c.readable ? FontWeight.w600 : null)),
-                if (c.subtitle.isNotEmpty) Text(c.subtitle, style: T.tiny.copyWith(color: C.text3)),
+                if (c.subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(c.subtitle, style: T.tiny.copyWith(color: C.text3))),
               ]),
             ),
-            _status(c.status),
+            chapterStatus(c.status),
           ]),
         ),
       ));
     }
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(Sz.rCard), border: Border.all(color: C.border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const Icon(Icons.auto_stories_rounded, size: 20, color: Color(0xFFBC8CFF)),
-          const SizedBox(width: 10),
-          Expanded(child: Text(book.title, style: T.title)),
-          Text('${book.written} of ${book.chapters.length}', style: T.monoSmall.copyWith(color: C.text3)),
-        ]),
-        if (book.subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(book.subtitle, style: T.small.copyWith(color: C.text3))),
-        const SizedBox(height: 6),
-        ...rows,
-      ]),
+    return Scaffold(
+      appBar: AppBar(title: Text(book.title, style: T.body2)),
+      body: Veiled(
+        hint: false,
+        child: ListView(
+          key: const Key('codex-book-screen'),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+          children: [
+            Text(book.title, style: T.headline),
+            if (book.subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(book.subtitle, style: T.body2.copyWith(color: C.text3, fontStyle: FontStyle.italic))),
+            const SizedBox(height: 14),
+            Container(height: 1, color: C.border),
+            ...rows,
+          ],
+        ),
+      ),
     );
   }
+}
 
-  static Widget _status(String s) {
-    final (label, color) = switch (s) {
-      'living' => ('living', C.greenBright),
-      'draft' => ('draft', C.amber),
-      _ => ('planned', C.text3),
-    };
-    return Container(
-      margin: const EdgeInsets.only(left: 8, top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: T.tiny.copyWith(color: color)),
-    );
-  }
+Widget chapterStatus(String s) {
+  final (label, color) = switch (s) {
+    'living' => ('living', C.greenBright),
+    'draft' => ('draft', C.amber),
+    _ => ('planned', C.text3),
+  };
+  return Container(
+    margin: const EdgeInsets.only(left: 8, top: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+    decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+    child: Text(label, style: T.tiny.copyWith(color: color)),
+  );
 }
 
 /// One chapter, read like a module: the book and chapter on top, the text, then the next chapter.
@@ -174,12 +241,24 @@ class CodexReader extends StatelessWidget {
     final readable = book.chapters.where((c) => c.readable).toList();
     final i = readable.indexWhere((c) => c.file == chapter.file);
     final next = i >= 0 && i + 1 < readable.length ? readable[i + 1] : null;
+    // BI26121504 (Sconl, 14 Dec 2026: "I need to be able to take notes to correct the entries or chapters"): a note
+    // taken here, from the logo or the pen, is filed under Codex with the book and chapter, and the next notes pull
+    // reads it and revises the chapter.
+    final spot = NoteSpot(space: 'Codex', title: book.title, where: 'Chapter ${chapter.n} · ${chapter.title}');
+    NoteSpots.instance.set(context, spot);
     return Scaffold(
-      appBar: AppBar(title: Text(book.title, style: T.body2)),
+      appBar: AppBar(title: Text(book.title, style: T.body2), actions: [
+        IconButton(
+          key: const Key('codex-note'),
+          tooltip: 'Note on this chapter',
+          icon: const Icon(Icons.edit_note_rounded),
+          onPressed: () => showNoteCard(context, spot: spot),
+        ),
+      ]),
       body: Veiled(
         child: SnapshotView(
           snapshot: snap,
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 96),
           builder: (context, data) => Column(key: const Key('codex-reader'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('CHAPTER ${chapter.n}${chapter.part.isEmpty ? '' : ' · ${chapter.part.toUpperCase()}'}',
                 style: T.monoSmall.copyWith(fontSize: 10, color: const Color(0xFFBC8CFF), letterSpacing: 1)),
@@ -188,7 +267,12 @@ class CodexReader extends StatelessWidget {
             if (chapter.subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(chapter.subtitle, style: T.body2.copyWith(color: C.text3))),
             if (chapter.updated.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${chapter.status} · ${chapter.updated}', style: T.tiny.copyWith(color: C.text3))),
             const SizedBox(height: 18),
-            Markdown(chapterBody(fmt.s(fmt.m(data)['text']))),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: VeilValue(child: Markdown(chapterBody(fmt.s(fmt.m(data)['text'])), variant: MarkdownVariant.reading)),
+              ),
+            ),
             if (next != null) ...[
               const SizedBox(height: 28),
               OutlinedButton.icon(
