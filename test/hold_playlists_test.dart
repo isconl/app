@@ -11,7 +11,6 @@ class _Mem implements ConsoleKeyValue {
   Future<String?> read(String key) async => m[key];
   @override
   Future<void> write(String key, String value) async => m[key] = value;
-  @override
   Future<void> delete(String key) async => m.remove(key);
 }
 
