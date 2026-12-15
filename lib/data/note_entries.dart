@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = ''});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = '', this.attachments = const []});
   final String id;
   final String text;
   final int? anchor;
@@ -39,8 +39,13 @@ class NoteEntry {
   /// `distilled=` from the notes ledger. Only the id travels; empty when none was filed.
   final String row;
 
-  NoteEntry copyWith({String? text, DateTime? edited}) => NoteEntry(
-      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled, row: row);
+  /// BI26121516 (Sconl, 15 Dec 2026): photos and files attached to this page, as hold paths (`notes/attachments/...`).
+  /// The files live in hold, so they travel with his login to any phone; the marker carries only the paths.
+  final List<String> attachments;
+
+  NoteEntry copyWith({String? text, DateTime? edited, List<String>? attachments}) => NoteEntry(
+      id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled, row: row,
+      attachments: attachments ?? this.attachments);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -78,6 +83,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       lon: double.tryParse(attrs['lon'] ?? ''),
       distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
       row: RegExp(r'^[A-Z]{1,3}\d{6,10}[a-z]?$').hasMatch(attrs['row'] ?? '') ? attrs['row']! : '',
+      attachments: (attrs['att'] ?? '').split('|').where((x) => x.trim().isNotEmpty).toList(),
     ));
   }
   return out;
@@ -101,6 +107,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
     if (e.distilled.isNotEmpty) b.write(' distilled=${e.distilled}');
     if (e.row.isNotEmpty) b.write(' row=${e.row}');
+    if (e.attachments.isNotEmpty) b.write(' att="${_esc(e.attachments.join('|'))}"');
     b.write(' -->\n');
     b.write(e.text.trim());
   }

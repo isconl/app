@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../services/note_attachments.dart';
+import '../data/hold_data.dart' show HttpHoldApi;
 import '../services/lights_out.dart';
 import 'package:flutter/material.dart';
 import 'widgets/sync_sheet.dart';
@@ -188,6 +190,8 @@ class _ShellState extends State<Shell> {
       _nav!.hydrate();
       UiTips.instance.ensureLoaded(services.db); // BI26121503
       // BI26121515: lights out, grey evenings and the lights-out notice.
+      // BI26121516: note photos and files go to hold through their own resumable queue.
+      unawaited(NoteAttachments.wire(HttpHoldApi(services.api), services.db));
       unawaited(LightsOut.instance.load(services.db).then((_) {
         LightsOut.instance.active();
         return AlertService.instance.scheduleLightsOut();

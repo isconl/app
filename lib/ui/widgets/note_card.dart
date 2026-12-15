@@ -1,17 +1,22 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback, SystemChannels;
+import 'package:image_picker/image_picker.dart';
 
 import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
 import '../../data/mutations.dart' show MutationResult;
 import '../../data/note_entries.dart';
 import '../../data/note_time.dart';
+import '../../services/note_attachments.dart';
 import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
 import '../note_spot.dart';
 import '../views/study_notes_view.dart';
+import 'note_attachments_strip.dart';
 import 'rich_note_controller.dart';
 
 /// The note card (BI26112301, rebuilt 5 Dec 2026 from Sconl's note on taking notes from anywhere).
@@ -343,6 +348,57 @@ class _NoteCardState extends State<NoteCard> {
   }
 
   /// Add: a fresh page, not another box under the last one.
+  /// BI26121516: a photo from the camera or any file, attached to the page being written (one is started if none).
+  Future<void> _attach({required bool camera}) async {
+    HapticFeedback.selectionClick();
+    Uint8List? bytes;
+    String name = 'file';
+    try {
+      if (camera) {
+        final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2048, imageQuality: 82);
+        if (x == null) return;
+        bytes = await x.readAsBytes();
+        name = 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      } else {
+        final r = await FilePicker.platform.pickFiles(withData: true);
+        final f = r?.files.singleOrNull;
+        if (f == null || f.bytes == null) return;
+        bytes = f.bytes;
+        name = f.name;
+      }
+    } catch (_) {
+      return;
+    }
+    if (bytes == null || !mounted) return;
+    final path = await NoteAttachments.instance.add(bytes, name, at: _now());
+    if (!mounted) return;
+    setState(() {
+      _applyField();
+      var i = _entries.indexWhere((e) => e.id == _currentId);
+      if (i < 0) {
+        // A page needs words to be kept; a bare attachment gets a short caption he can type over.
+        if (_controller.text.trim().isEmpty) _setField(camera ? 'Photo' : name);
+        _applyField();
+        i = _entries.indexWhere((e) => e.id == _currentId);
+      }
+      if (i >= 0) {
+        final e = _entries[i];
+        _entries = [..._entries]..[i] = e.copyWith(attachments: [...e.attachments, path]);
+      }
+    });
+    await _saveLocal();
+  }
+
+  void _removeAttachment(String path) {
+    final i = _entries.indexWhere((e) => e.id == _currentId);
+    if (i < 0) return;
+    setState(() {
+      final e = _entries[i];
+      _entries = [..._entries]..[i] = e.copyWith(attachments: [for (final a in e.attachments) if (a != path) a]);
+    });
+    _saveLocal();
+  }
+
   void _newNote() {
     HapticFeedback.selectionClick();
     _applyField();
@@ -608,14 +664,15 @@ class _NoteCardState extends State<NoteCard> {
     final total = i < 0 ? pages.length + 1 : pages.length;
     final at = i < 0 ? total : i + 1;
     if (total <= 1) return const SizedBox.shrink();
+    // BI26121516: minimal, so the photo and file buttons fit on the same row.
     Widget turn(String key, String tip, IconData icon, VoidCallback? on) => IconButton(
       key: Key(key),
       tooltip: tip,
-      iconSize: 22,
-      constraints: const BoxConstraints.tightFor(width: 34, height: 36),
+      iconSize: 18,
+      constraints: const BoxConstraints.tightFor(width: 24, height: 32),
       padding: EdgeInsets.zero,
       icon: Icon(icon),
-      color: C.text2,
+      color: C.text3,
       onPressed: on,
     );
     return FittedBox(
@@ -625,9 +682,9 @@ class _NoteCardState extends State<NoteCard> {
         children: [
           turn('note-prev', 'Earlier page', Icons.chevron_left_rounded, at > 1 ? () => _turn(-1) : null),
           SizedBox(
-            width: 52,
+            width: 30,
             child: Text(
-              '$at of $total',
+              '$at/$total',
               key: const Key('note-page'),
               textAlign: TextAlign.center,
               style: T.small.copyWith(color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
@@ -648,6 +705,7 @@ class _NoteCardState extends State<NoteCard> {
       required IconData icon,
       required VoidCallback onTap,
       bool primary = false,
+      Color? tint,
     }) => Tooltip(
       message: tip,
       child: Material(
@@ -660,7 +718,8 @@ class _NoteCardState extends State<NoteCard> {
           key: key,
           customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
           onTap: onTap,
-          child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: primary ? Colors.black : C.text2)),
+          // BI26121516 (Sconl, 15 Dec 2026): the squircles stay grey, Save stays green; the icons inside carry colour.
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 21, color: primary ? Colors.black : (tint ?? C.text2))),
         ),
       ),
     );
@@ -668,8 +727,8 @@ class _NoteCardState extends State<NoteCard> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Row(
         children: [
-          squircle(key: const Key('note-new'), tip: 'Add a page', icon: Icons.add_rounded, onTap: _newNote),
-          const SizedBox(width: 8),
+          squircle(key: const Key('note-new'), tip: 'Add a page', icon: Icons.add_rounded, onTap: _newNote, tint: C.greenBright),
+          const SizedBox(width: 6),
           PopupMenuButton<Object>(
             key: const Key('note-all'),
             tooltip: 'All notes',
@@ -707,8 +766,8 @@ class _NoteCardState extends State<NoteCard> {
               ];
             },
             child: Container(
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               decoration: ShapeDecoration(
                 color: C.surface,
                 shape: RoundedSuperellipseBorder(
@@ -716,9 +775,13 @@ class _NoteCardState extends State<NoteCard> {
                   side: const BorderSide(color: C.border),
                 ),
               ),
-              child: const Icon(Icons.notes_rounded, size: 21, color: C.text2),
+              child: const Icon(Icons.notes_rounded, size: 20, color: C.cyan),
             ),
           ),
+          const SizedBox(width: 6),
+          squircle(key: const Key('note-camera'), tip: 'Take a photo', icon: Icons.photo_camera_outlined, onTap: () => _attach(camera: true), tint: C.amber),
+          const SizedBox(width: 6),
+          squircle(key: const Key('note-attach'), tip: 'Attach a file', icon: Icons.attach_file_rounded, onTap: () => _attach(camera: false), tint: C.violet),
           Expanded(child: Center(child: _pager())),
           squircle(
             key: const Key('note-save'),
@@ -742,6 +805,11 @@ class _NoteCardState extends State<NoteCard> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('edited ${noteTime(cur!.edited!)}', style: T.tiny.copyWith(color: C.text3)),
+            ),
+          if ((cur?.attachments ?? const <String>[]).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: NoteAttachmentStrip(paths: cur!.attachments, onRemove: _removeAttachment),
             ),
           KeyedSubtree(
             key: _fieldKey,

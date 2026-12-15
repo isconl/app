@@ -8,6 +8,7 @@ import '../../util/equicycle.dart' show EquicycleYears;
 import '../../util/note_groups.dart';
 import '../note_spot.dart';
 import '../widgets/privacy_veil.dart';
+import '../widgets/note_attachments_strip.dart';
 import '../widgets/note_card.dart' show showNoteCard;
 import '../widgets/rich_note_controller.dart' show richNoteSpan;
 import '../../theme.dart';
@@ -268,6 +269,12 @@ class _StudyNotesViewState extends State<StudyNotesView> {
                   overflow: open ? null : TextOverflow.ellipsis,
                 )),
               ),
+              // BI26121516: the page's photos and files, as thumbnails and file cards.
+              if (p.entry.attachments.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: VeilValue(child: NoteAttachmentStrip(paths: p.entry.attachments, size: open ? 96 : 56)),
+                ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 160),
                 child: open
