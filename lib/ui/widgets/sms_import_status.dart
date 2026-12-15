@@ -162,9 +162,14 @@ class SmsImportCard extends StatelessWidget {
 /// BI26121238: each M-Pesa account the last import found (a wallet per SIM, M-Shwari, Fuliza), its newest balance and
 /// this read's money in and out. A balance that did not follow from the one before is flagged, so a missing message
 /// is noticed rather than trusted.
-class MpesaAccountsList extends StatelessWidget {
-  const MpesaAccountsList({super.key, required this.accounts});
+///
+/// BI26121519 (Sconl, 15 Dec 2026: "the accounts from mpesa import need to be presented better because they are taking
+/// up valuable vertical real estate, maybe let's do it like the world clock or the settings page"): one grouped list,
+/// folded to a single line (how many accounts, the total, any gap) until tapped; open, each account is one dense row.
+class MpesaAccountsList extends StatefulWidget {
+  const MpesaAccountsList({super.key, required this.accounts, this.initiallyOpen = false});
   final List<MpesaAccountState> accounts;
+  final bool initiallyOpen;
 
   static String _ksh(double v) {
     final neg = v < 0;
@@ -173,46 +178,90 @@ class MpesaAccountsList extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-        key: const Key('mpesa-accounts'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('ACCOUNTS', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
-          const SizedBox(height: 4),
-          for (final a in accounts)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [
-                EntityLogo(
-                  text: 'Safaricom ${a.name}',
-                  size: 22,
-                  fallback: Icon(
-                      a.type == 'debt'
-                          ? Icons.credit_card_rounded
-                          : a.name.contains('M-Shwari')
-                              ? Icons.savings_rounded
-                              : Icons.account_balance_wallet_rounded,
-                      size: 15,
-                      color: C.text2),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(a.name, style: T.body2),
-                    if (a.inflow > 0 || a.out > 0 || a.breaks > 0)
-                      Text(
-                        [
-                          if (a.inflow > 0) 'in ${_ksh(a.inflow)}',
-                          if (a.out > 0) 'out ${_ksh(a.out)}',
-                          if (a.breaks > 0) '${a.breaks} balance gap${a.breaks == 1 ? '' : 's'}',
-                        ].join(' · '),
-                        style: T.tiny.copyWith(color: a.breaks > 0 ? C.amber : C.text3),
-                      ),
-                  ]),
-                ),
-                Text(a.balance == null ? '-' : _ksh(a.balance!), style: T.w600(T.body2)),
-              ]),
-            ),
-        ],
-      );
+  State<MpesaAccountsList> createState() => _MpesaAccountsListState();
+}
+
+class _MpesaAccountsListState extends State<MpesaAccountsList> {
+  late bool _open = widget.initiallyOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = widget.accounts;
+    final total = accounts.where((a) => a.type != 'debt').fold<double>(0, (t, a) => t + (a.balance ?? 0));
+    final gaps = accounts.fold<int>(0, (t, a) => t + a.breaks);
+    return Container(
+      key: const Key('mpesa-accounts'),
+      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          key: const Key('mpesa-accounts-toggle'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(children: [
+              const Icon(Icons.account_balance_wallet_rounded, size: 16, color: C.text2),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: '${accounts.length} M-Pesa account${accounts.length == 1 ? '' : 's'}', style: T.body2),
+                  if (gaps > 0) TextSpan(text: '  ·  $gaps gap${gaps == 1 ? '' : 's'}', style: T.tiny.copyWith(color: C.amber)),
+                ])),
+              ),
+              Text(MpesaAccountsList._ksh(total), style: T.w600(T.body2)),
+              Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: C.text3),
+            ]),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Column(children: [
+                  for (final a in accounts) ...[
+                    const Divider(height: 1, color: C.border),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: Row(children: [
+                        EntityLogo(
+                          text: 'Safaricom ${a.name}',
+                          size: 20,
+                          fallback: Icon(
+                              a.type == 'debt'
+                                  ? Icons.credit_card_rounded
+                                  : a.name.contains('M-Shwari')
+                                      ? Icons.savings_rounded
+                                      : Icons.account_balance_wallet_rounded,
+                              size: 14,
+                              color: C.text2),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: a.name, style: T.small.copyWith(color: C.text)),
+                              if (a.inflow > 0 || a.out > 0 || a.breaks > 0)
+                                TextSpan(
+                                  text: '  ${[
+                                    if (a.inflow > 0) '+${MpesaAccountsList._ksh(a.inflow).replaceFirst('Ksh ', '')}',
+                                    if (a.out > 0) '-${MpesaAccountsList._ksh(a.out).replaceFirst('Ksh ', '')}',
+                                    if (a.breaks > 0) '${a.breaks} gap${a.breaks == 1 ? '' : 's'}',
+                                  ].join(' ')}',
+                                  style: T.tiny.copyWith(color: a.breaks > 0 ? C.amber : C.text3),
+                                ),
+                            ]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(a.balance == null ? '-' : MpesaAccountsList._ksh(a.balance!), style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ],
+                ]),
+        ),
+      ]),
+    );
+  }
 }

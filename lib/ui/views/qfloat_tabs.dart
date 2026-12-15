@@ -493,20 +493,72 @@ class _QFloatActivityState extends State<QFloatActivity> {
     );
   }
 
+  /// BI26121519 (Sconl, 15 Dec 2026: "for every transaction that is not categorised, give me the option to categorize
+  /// through a popup, aesthetic and quick to fill out"): a pop-up card, the movement at the top, his likely envelope
+  /// first and lit, every envelope one tap away as a chip.
   Future<void> _pick(ToSortGroup g) async {
-    final chosen = await showModalBottomSheet<String>(
+    final guess = g.guess?.category;
+    final cats = [if (guess != null) guess, for (final c in reviewCategories) if (c != guess) c];
+    final chosen = await showDialog<String>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: C.bgRaised,
-      builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-            child: Text(g.who.isEmpty ? 'Choose the envelope' : 'Where does ${g.who} go?', style: T.title),
+      builder: (ctx) => Dialog(
+        backgroundColor: C.panel,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: C.border)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: SingleChildScrollView(
+            key: const Key('to-sort-popup'),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: (g.type == 'income' ? C.green : C.amber).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(g.type == 'income' ? Icons.south_west_rounded : Icons.north_east_rounded,
+                      size: 18, color: g.type == 'income' ? C.green : C.amber),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(g.who.isEmpty ? 'Unnamed' : g.who, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.title.copyWith(fontWeight: FontWeight.w700)),
+                    VeilText('${g.count} movement${g.count == 1 ? '' : 's'} · ${fmt.money(g.total, currency: _cur)}', style: T.small.copyWith(color: C.text3)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              Text('WHICH ENVELOPE?', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final c in cats)
+                  Material(
+                    color: c == guess ? C.greenBg2 : C.surface,
+                    shape: StadiumBorder(side: BorderSide(color: c == guess ? C.greenDim : C.border)),
+                    child: InkWell(
+                      key: Key('to-sort-cat-$c'),
+                      customBorder: const StadiumBorder(),
+                      onTap: () => Navigator.of(ctx).pop(c),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (c == guess) ...[const Icon(Icons.auto_awesome_rounded, size: 13, color: C.greenBright), const SizedBox(width: 6)],
+                          Text(c, style: T.small.copyWith(color: c == guess ? C.greenBright : C.text, fontWeight: c == guess ? FontWeight.w700 : FontWeight.w500)),
+                          if (c == guess && g.guess != null)
+                            Text('  ${(g.guess!.confidence * 100).round()}%', style: T.tiny.copyWith(color: C.greenBright)),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Later'))),
+            ]),
           ),
-          for (final c in reviewCategories)
-            ListTile(dense: true, title: Text(c, style: T.body2), onTap: () => Navigator.of(ctx).pop(c)),
-        ]),
+        ),
       ),
     );
     if (chosen != null) await _apply(g, chosen);

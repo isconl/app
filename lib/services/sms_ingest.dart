@@ -235,6 +235,7 @@ class SmsIngest extends ChangeNotifier {
               }
               imported++;
               known.add(move.key);
+              known.add(moveFingerprintKey(move));
             } on ApiException catch (err) {
               if (err.transient) {
                 lastError = 'The ledger did not answer (${err.status}). Imported what it could; the rest goes next time.';
@@ -568,12 +569,23 @@ MovesPlan planMoves(List<SmsMessage> messages, Set<String> known, List<RegisterE
   pairTransfers(moves);
   final toPost = <(SmsMessage, Move, List<Map<String, dynamic>>)>[];
   var dupes = 0;
+  // BI26121519 (Sconl, 15 Dec 2026: "every time I import, some data is distilled twice"): beside the code, a movement
+  // is also known by its fingerprint (direction, amount and minute), so a resent message or a code-less notice for a
+  // payment already booked is a duplicate too, in this run and in every later one.
+  // Two messages that each carry their own transaction code are two payments even when the amount and minute match
+  // (two 50 bob airtime top-ups), so a fingerprint only merges when at least one side has no code.
+  final fpSeen = <String>{};
   for (final (m, mv) in rows) {
     final key = mv.key.startsWith('mpesa:') ? 'mpesa:${mv.key.substring(6).toUpperCase()}' : mv.key;
-    if (known.contains(key) || known.contains(key.substring(key.indexOf(':') + 1))) {
+    final fpKey = moveFingerprintKey(mv);
+    final fp = moveFingerprint(mv);
+    final coded = fpKey.endsWith('#c');
+    final fpDup = known.contains('$fp#h') || fpSeen.contains('$fp#h') || (!coded && (known.contains('$fp#c') || fpSeen.contains('$fp#c')));
+    if (known.contains(key) || known.contains(key.substring(key.indexOf(':') + 1)) || fpDup) {
       dupes++;
       continue;
     }
+    fpSeen.add(fpKey);
     final bodies = moveBodies(mv);
     if (bodies.isEmpty) continue;
     toPost.add((m, mv, bodies));

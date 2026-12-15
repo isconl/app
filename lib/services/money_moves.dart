@@ -35,7 +35,15 @@ class Move {
     this.fromOwn = false,
     this.label = '',
     this.internal = false,
+    this.category = '',
+    this.coded = true,
   });
+
+  /// BI26121519: the key is a real transaction code or bank reference, not a hash of the message text.
+  final bool coded;
+
+  /// BI26121519: a category the message itself settles (Safaricom airtime and bundles), else empty.
+  final String category;
 
   /// mpesa or bank.
   final String source;
@@ -143,8 +151,33 @@ Move? moveFromMpesa(SmsMessage m, MpesaEvent e, List<RegisterEntry> register) {
     fromOwn: e.isInflow && own != null,
     label: 'M-Pesa ${e.kind.name}',
     internal: e.isInternal,
+    // BI26121519 (Sconl, 15 Dec 2026: "a lot goes into safaricom for airtime, these transactions need to be logged
+    // accurately"): airtime and anything paid to Safaricom itself (bundles, offers) is airtime, from Safaricom.
+    category: isSafaricomAirtime(e) ? 'airtime' : '',
+    coded: e.code != null,
   );
 }
+
+/// Airtime, or a payment to Safaricom itself (data bundles, offers, Okoa repayments). Pure, so it is tested.
+bool isSafaricomAirtime(MpesaEvent e) {
+  if (e.kind == MpesaKind.airtime) return true;
+  if (!e.isOutflow) return false;
+  final who = '${e.counterparty ?? ''} ${e.account ?? ''}'.toLowerCase();
+  return who.contains('safaricom') && !who.contains('safaricom home') && !who.contains('postpay');
+}
+
+/// BI26121519: a fingerprint of a movement that does not depend on the message's wording or its code: direction,
+/// amount, currency and the minute it happened. Two messages for one payment (a resend, a code-less notice beside the
+/// coded one) share it. Pure, so it is tested.
+String moveFingerprint(Move m) {
+  final t = m.at.toUtc();
+  final minute = DateTime.utc(t.year, t.month, t.day, t.hour, t.minute).millisecondsSinceEpoch ~/ 60000;
+  return 'fp:${m.source}|${m.out ? 'out' : 'in'}|${m.currency}|${m.amount.toStringAsFixed(2)}|$minute';
+}
+
+/// The fingerprint as kept among the known keys: `#c` when the movement carries a real transaction code or bank
+/// reference, `#h` when its key is only a hash of the message text.
+String moveFingerprintKey(Move m) => '${moveFingerprint(m)}${m.coded ? '#c' : '#h'}';
 
 /// One bank or card alert as a movement, placed on the register by institution and last four.
 Move moveFromBank(SmsMessage m, BankEvent e, List<RegisterEntry> register) {
@@ -160,6 +193,7 @@ Move moveFromBank(SmsMessage m, BankEvent e, List<RegisterEntry> register) {
     currency: e.currency,
     at: e.at ?? m.receivedAt,
     key: 'bank:${e.ref != null ? '${e.institution}-${e.ref}' : stableHash(e.key)}',
+    coded: e.ref != null,
     raw: e.raw,
     accountId: entry?.id,
     fee: e.fee ?? 0,
@@ -250,9 +284,11 @@ List<Map<String, dynamic>> moveBodies(Move m) {
       'amount': m.amount,
       'date': date,
       'currency': m.currency,
-      if (m.subscription) 'category': 'subscriptions',
-      'description': m.payee.isEmpty ? m.label : '${m.label}: ${m.payee}$via',
-      if (m.payee.isNotEmpty) 'vendor': m.payee,
+      if (m.subscription) 'category': 'subscriptions' else if (m.category.isNotEmpty) 'category': m.category,
+      'description': m.category == 'airtime'
+          ? 'Airtime and bundles${m.payee.isEmpty || m.payee.toLowerCase() == 'airtime' ? '' : ': ${m.payee}'}'
+          : (m.payee.isEmpty ? m.label : '${m.label}: ${m.payee}$via'),
+      if (m.category == 'airtime') 'vendor': 'Safaricom' else if (m.payee.isNotEmpty) 'vendor': m.payee,
       'account': ?m.accountId,
       'tags': [...tags, if (m.subscription) 'subscription', if (m.viaPaypal) 'paypal'],
       'note': [m.key, if (m.balance != null) 'balance ${m.balance}'].join(' '),
