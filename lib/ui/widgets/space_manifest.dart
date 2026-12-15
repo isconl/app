@@ -29,7 +29,8 @@ const Map<String, List<String>> spaceDestinations = {
   'study': ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity'],
   'ledger': ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity'],
   'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Activity'],
-  'settings': ['Overview', 'General', 'Study and notes', 'Account and sync', 'Activity'],
+  // BI26121515: settings regrouped by what each setting is about.
+  'settings': ['Overview', 'Day and night', 'Study and notes', 'Phone and account', 'Activity'],
   // 5 Dec 2026 (Sconl): Gallery takes the slot Shared held as a planned screen; share links stay on each file's menu.
   'hold': ['Overview', 'Gallery', 'Browse', 'Device', 'Activity'],
   'accounts': ['Overview', 'Addresses', 'Sign-ups', 'AI seats', 'Activity'],
@@ -102,7 +103,7 @@ List<SpaceTab> fiveDestinations(String space, List<SpaceTab> tabs) {
     for (final t in tabs) {
       if (used.contains(t)) continue;
       if (t.label == slots[i] || renames[t.label] == slots[i]) {
-        out[i] = SpaceTab(slots[i], t.body, icon: t.icon);
+        out[i] = SpaceTab(slots[i], t.body, icon: t.icon, actions: t.actions);
         used.add(t);
         break;
       }

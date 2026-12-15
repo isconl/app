@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/lights_out.dart';
 import 'package:flutter/material.dart';
 import 'widgets/sync_sheet.dart';
 import 'package:flutter/services.dart';
@@ -186,6 +187,11 @@ class _ShellState extends State<Shell> {
       _nav = services.store.nav;
       _nav!.hydrate();
       UiTips.instance.ensureLoaded(services.db); // BI26121503
+      // BI26121515: lights out, grey evenings and the lights-out notice.
+      unawaited(LightsOut.instance.load(services.db).then((_) {
+        LightsOut.instance.active();
+        return AlertService.instance.scheduleLightsOut();
+      }));
       _nav!.addListener(_onNav);
       services.sync.onNewAlerts =
           (fresh) => AlertService.instance.showAgentAlerts(fresh);

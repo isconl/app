@@ -64,7 +64,8 @@ void main() {
     expect(RegExp(r'\bCircleFab\(').hasMatch(src), isFalse, reason: 'no raw green FAB in the module view');
     expect(src.contains('GlobalFab.instance.setExtras(this'), isTrue);
     expect(src.contains('GlobalFab.instance.clearExtras(this)'), isTrue);
-    expect(src.contains("tip: 'Scroll to top'"), isTrue);
+    // BI26121517: scrolling to the top or bottom is the fan's own button for any long list (ScrollEnds).
+    expect(File('lib/ui/widgets/global_fab.dart').readAsStringSync().contains("'Scroll to the top'"), isTrue);
     expect(src.contains("tip: 'Ask the tutor'"), isTrue);
     expect(src.contains('NoteSpots.instance.setResolver'), isTrue, reason: 'the pen reads the paragraph in view');
   });

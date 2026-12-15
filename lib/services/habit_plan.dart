@@ -140,7 +140,7 @@ String _hours(int min) => '${min ~/ 60}h ${(min % 60).toString().padLeft(2, '0')
 List<Map<String, dynamic>> suggestedHabits() => [
       {
         'id': 'h-wake5', 'title': 'Up at 5:00', 'source': 'wake', 'target': 300, 'remind': ['21:30', '05:10'],
-        'why': 'Lights out by 22:00 keeps 5:00 easy.', 'minimumVersion': 'feet on the floor by 5:15',
+        'why': 'Lights out by 21:00 keeps 5:00 easy.', 'minimumVersion': 'feet on the floor by 5:15',
       },
       {
         'id': 'h-sleep7', 'title': 'Sleep 7 hours', 'source': 'sleep', 'target': 420, 'remind': <String>[],

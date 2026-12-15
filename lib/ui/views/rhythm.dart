@@ -9,6 +9,7 @@ import '../../services/habit_plan.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/activity_timeline.dart';
+import '../widgets/lights_out_card.dart';
 import '../widgets/rhythm_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard/space_dashboard.dart';
@@ -205,6 +206,13 @@ class _RhythmViewState extends State<RhythmView> {
             caption: 'Worth, connection and agency, on the same scale.',
             accent: Color(0xFFD9C15C),
             child: _MoodBlock(self: true),
+          ),
+          // BI26121515: lights out as a habit: a night is kept when the app stays quiet from lights out to wake.
+          const DashBlock(
+            title: 'Lights out',
+            caption: 'Kept when the app stays quiet from lights out to wake; bars are the quiet hours.',
+            accent: C.violet,
+            child: LightsOutNights(),
           ),
           DashBlock(
             section: 'Today',

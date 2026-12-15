@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../widgets/lights_out_card.dart';
 import '../widgets/sms_import_status.dart';
 import '../widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
@@ -69,22 +70,28 @@ class _SettingsViewState extends State<SettingsView> {
 
   /// BI26101816: Settings is General (day close, automatic context, prefetch, appearance), Study and notes, and
   /// Account and sync. Every section sits in exactly one tab, with its title unchanged.
-  static const tabLabels = ['General', 'Study and notes', 'Account and sync'];
+  /// BI26121515 (Sconl, 15 Dec 2026: "revamp the settings page ... put everything in it's most intuitive space"): four
+  /// groups by what a setting is about: Day and night (lights out, the day's notices and briefs), Study and notes,
+  /// Phone and account (sync and account first, then navigation, appearance, downloads, SMS). Activity keeps slot 5.
+  static const tabLabels = ['Day and night', 'Study and notes', 'Phone and account'];
 
   /// Section titles and switch labels, with the tab that holds each, for the search.
   static const searchTable = <(String, String, int)>[
+    ('Lights out', 'quiet hours, grey evenings and wake', 0),
     ('Day close', 'the end-of-day review', 0),
-    ('Automatic context', 'M-Pesa messages from SMS', 0),
-    ('Prefetch', 'what the phone downloads ahead', 0),
-    ('Learned ranking', 'what dragging a task taught slate', 0),
-    ('Navigation', 'rail or tabs inside each space', 0),
-    ('General', 'appearance, local data and branding', 0),
-    ('Notifications', 'slate closes and alerts', 1),
+    ('Notifications', 'slate closes and alerts', 0),
+    ('Status briefs', 'the morning and evening briefs', 0),
+    ('News watch', 'topics followed', 0),
+    ('Tips', 'hints across the app', 0),
     ('iSpark', 'standard on list', 1),
     ('Offline narration', 'downloaded course audio', 1),
     ('Journal access', 'who may read the journal', 1),
-    ('News watch', 'topics followed', 1),
-    ('Status briefs', 'the morning and evening briefs', 1),
+    ('Navigation', 'rail or tabs inside each space', 2),
+    ('General', 'appearance, local data and branding', 2),
+    ('Automatic context', 'M-Pesa messages from SMS', 2),
+    ('Prefetch', 'what the phone downloads ahead', 2),
+    ('Offline playlists', 'music kept on the phone', 2),
+    ('Learned ranking', 'what dragging a task taught slate', 2),
     ('Sync & updates', 'sync state, queued changes and app updates', 2),
     ('Account', 'server, sign out and biometric lock', 2),
     ('Biometric lock', 'fingerprint to open the app', 2),
@@ -106,12 +113,13 @@ class _SettingsViewState extends State<SettingsView> {
         // BI26112930: Settings lands on the shared Overview built from its own use (time, opens, changes made).
         // BI26121107: sync status, app version and update lead the Overview, above the usage dashboard.
         const SpaceTab('Overview', SpaceOverview(space: 'settings', title: 'Settings', top: SyncUpdateHero())),
-        for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i)),
+        for (var i = 0; i < tabLabels.length; i++) SpaceTab(tabLabels[i], _part(context, i == 2 ? const [3, 2] : [i])),
       ],
     );
   }
 
-  Widget _part(BuildContext context, int part) {
+  /// [parts] in order: Phone and account shows the account and sync sections (3) above the phone's own (2).
+  Widget _part(BuildContext context, List<int> parts) {
     final services = AppScope.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
@@ -122,26 +130,27 @@ class _SettingsViewState extends State<SettingsView> {
           final session = services.session;
           final sync = services.sync;
           final updater = services.updater;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          List<Widget> sections(int part) => [
               if (part == 0) ...[
               if (widget.onOpenSub != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: SystemsDashboardHost(onOpenSub: widget.onOpenSub),
                 ),
+              // BI26121515: lights out leads the day-and-night group.
+              const SizedBox(height: 4),
+              const LightsOutSettings(),
               // ---- the end-of-day review ----
               const SectionLabel('Day close'),
               _DayCloseSettings(
                   onChanged: () => replanDayClose(services)),
-
+              ],
+              if (part == 2) ...[
               // ---- automatic context ----
               const SectionLabel('Automatic context'),
               const SmsCard(),
-
               ],
-              if (part == 2) ...[
+              if (part == 3) ...[
               // ---- sync & updates (BI26121004): first in its tab, so the state of the phone and the app build is
               // never dug for. Sync runs itself (open, resume, network, every 90 s, after writes); this is the view of it.
               const SectionLabel('Sync & updates'),
@@ -425,14 +434,14 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
               ],
-              if (part == 1) ...[
+              if (part == 0) ...[
               const SectionLabel('Notifications'),
               const SlateClosesCard(),
-              ],
-              if (part == 0) ...[
               // BI26121503 (Sconl, 14 Dec 2026): tips are off by default; this brings them back.
               const SectionLabel('Tips'),
               const Panel(child: ShowTipsSwitch()),
+              ],
+              if (part == 2) ...[
               const SectionLabel('Offline playlists'),
               const Panel(child: KeepCapSetting()),
               const SizedBox(height: 10),
@@ -459,7 +468,7 @@ class _SettingsViewState extends State<SettingsView> {
               const SectionLabel('Journal access'),
               JournalAccessCard(client: HubCxGrantsClient(AppScope.of(context).api, AppScope.of(context).session.passkeys)),
               ],
-              if (part == 2) ...[
+              if (part == 3) ...[
               const SectionLabel('Google'),
               const GoogleConnectCard(),
               const SectionLabel('PIN'),
@@ -467,19 +476,19 @@ class _SettingsViewState extends State<SettingsView> {
               const SectionLabel('Passkeys'),
               const PasskeysCard(),
               ],
-              if (part == 1) ...[
+              if (part == 0) ...[
               const SectionLabel('News watch'),
               const NewsWatchCard(),
               const SectionLabel('Status briefs'),
               const StatusBriefsCard(),
               ],
-              if (part == 2) ...[
+              if (part == 3) ...[
               if (widget.showIntegrations) ...[
                 const IntegrationsSection(),
               ],
 
               ],
-              if (part == 0) ...[
+              if (part == 2) ...[
               // ---- general: appearance + local data, regrouped from two
               // separate sections into one - both are "how this device's
               // copy of the app looks and holds", the lightest-touch settings
@@ -590,7 +599,10 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
               ],
-            ],
+            ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final p in parts) ...sections(p)],
           );
         },
       ),

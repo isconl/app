@@ -75,6 +75,7 @@ class NotifyCenter {
     final raw = fmt.lm(fmt.m(s.store.dayBlock.value)['blocks']);
     final blocks = raw.isNotEmpty ? raw : kDefaultDayBlocks;
     await AlertService.instance.scheduleBlocks(planBlockNotices(blocks, DateTime.now(), leadMin: _prefs.blockLeadMin));
+    await AlertService.instance.scheduleLightsOut(); // BI26121515
   }
 
   void _planWeather() {

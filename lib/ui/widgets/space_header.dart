@@ -131,6 +131,8 @@ const Map<String, IconData> spaceTabIcons = {
   'General': Icons.tune_rounded,
   'Study and notes': Icons.sticky_note_2_rounded,
   'Account and sync': Icons.manage_accounts_rounded,
+  'Day and night': Icons.nightlight_round,
+  'Phone and account': Icons.phone_android_rounded,
 };
 
 /// The icon a destination wears on the rail: its own, else the table's, else a plain dot (which the test forbids).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'services/lights_out.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -308,6 +309,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // BI26112930: app opens and time in front, by the second; timers stop and the day is written as it goes away.
+    // BI26121515: every return to the app counts for the night's log (kept or missed, rest hours).
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) LightsOut.instance.active();
     if (state == AppLifecycleState.resumed) {
       Analytics.instance.count('app.open');
       Analytics.instance.start('app.time');

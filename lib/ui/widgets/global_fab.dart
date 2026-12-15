@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../services/lights_out.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -157,7 +158,18 @@ class GlobalFab extends ChangeNotifier {
                     ScrollEnds.instance.track(n);
                     return false;
                   },
-                  child: Offstage(offstage: pip, child: child),
+                  // BI26121515: after the grey time the whole app is drawn in greyscale until wake; any touch counts as
+                  // activity for the night's log.
+                  child: Listener(
+                    onPointerDown: (_) => _touched(),
+                    child: ListenableBuilder(
+                      listenable: LightsOut.instance,
+                      builder: (context, inner) => LightsOut.instance.greyNow
+                          ? ColorFiltered(colorFilter: const ColorFilter.matrix(_greyscale), child: inner)
+                          : inner!,
+                      child: Offstage(offstage: pip, child: child),
+                    ),
+                  ),
                 ),
               ),
             if (pip)
@@ -171,6 +183,21 @@ class GlobalFab extends ChangeNotifier {
           ]);
         },
       );
+}
+
+const _greyscale = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
+DateTime? _lastTouch;
+void _touched() {
+  final now = DateTime.now();
+  if (_lastTouch != null && now.difference(_lastTouch!) < const Duration(minutes: 1)) return;
+  _lastTouch = now;
+  LightsOut.instance.active(now);
 }
 
 class _GlobalFabLayer extends StatefulWidget {

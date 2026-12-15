@@ -12,6 +12,7 @@ import '../console/console_mode.dart' show ConsoleKeyValue;
 import '../data/analytics.dart';
 import 'close_feed.dart' show CloseNotice;
 import 'notify_plans.dart' show PlannedNotice;
+import 'lights_out.dart';
 import 'notify_prefs.dart';
 import 'habit_answers.dart';
 
@@ -111,6 +112,7 @@ class AlertService {
 
   Future<void> showAgentAlerts(List<Map<String, dynamic>> all) async {
     if (!_ready || !_on(NotifyKind.agentAlerts)) return;
+    if (LightsOut.instance.isNight(DateTime.now())) return; // BI26121515: nothing between lights out and wake
     final fresh = await _unraised(all);
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -139,6 +141,7 @@ class AlertService {
   /// sensitive row is private on the lock screen.
   Future<void> showSlateCloses(List<CloseNotice> notices) async {
     if (!_ready || !_on(NotifyKind.slateCloses)) return;
+    if (LightsOut.instance.isNight(DateTime.now())) return; // BI26121515: nothing between lights out and wake
     for (final n in notices) {
       await _plugin.show(
         n.id,
@@ -201,7 +204,7 @@ class AlertService {
       ),
     );
     var i = 0;
-    for (final t in times.take(_dayCloseSlots)) {
+    for (final t in times.where((t) => !LightsOut.instance.isNight(t.toLocal())).take(_dayCloseSlots)) {
       await _plugin.zonedSchedule(
         _dayCloseBase + i++,
         'Close the day',
@@ -228,11 +231,13 @@ class AlertService {
       ),
     );
     await _plugin.cancel(id);
+    // BI26121515: a reminder asked for by name still comes, at wake if it falls in the night.
+    final at = LightsOut.instance.toMorning(when.toLocal());
     await _plugin.zonedSchedule(
       id,
       'Reminder',
       body,
-      tz.TZDateTime.from(when, tz.UTC),
+      tz.TZDateTime.from(at.toUtc(), tz.UTC),
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
@@ -266,7 +271,7 @@ class AlertService {
       id,
       title,
       body,
-      tz.TZDateTime.from(when, tz.UTC),
+      tz.TZDateTime.from(LightsOut.instance.toMorning(when.toLocal()).toUtc(), tz.UTC),
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
@@ -294,7 +299,7 @@ class AlertService {
     // Exact, so a block's notice comes on the minute (and on the watch with it); inexact if exact alarms are refused.
     var mode = AndroidScheduleMode.exactAllowWhileIdle;
     var i = 0;
-    for (final n in plan.take(_blockSlots)) {
+    for (final n in plan.where((n) => !LightsOut.instance.isNight(n.at.toLocal())).take(_blockSlots)) {
       final id = _blockBase + i++;
       final at = tz.TZDateTime.from(n.at.toUtc(), tz.UTC);
       try {
@@ -308,11 +313,47 @@ class AlertService {
 
   static const blocksPayload = 'blocks';
 
+  static const _lightsBase = 9660;
+
+  /// BI26121515: the lights-out notice, the last thing of the day, for the next three evenings.
+  Future<void> scheduleLightsOut() async {
+    if (!_ready) return;
+    for (var i = 0; i < 3; i++) {
+      await _plugin.cancel(_lightsBase + i);
+    }
+    final lo = LightsOut.instance;
+    final now = DateTime.now();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'isconl_lights_out',
+        'Lights out',
+        channelDescription: 'The last notice of the day; nothing else until morning',
+        importance: Importance.high,
+        priority: Priority.high,
+        color: Color.fromARGB(255, 0xA3, 0x71, 0xF7),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      final d = now.add(Duration(days: i));
+      final at = DateTime(d.year, d.month, d.day, lo.lightsOutMin ~/ 60, lo.lightsOutMin % 60);
+      if (!at.isAfter(now)) continue;
+      await _plugin.zonedSchedule(
+        _lightsBase + i,
+        'Lights out',
+        'That is the day. Phone down; iSconl stays quiet until ${hhmm(lo.wakeMin)}.',
+        tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+
   /// BI26112929: tomorrow's (or this morning's) forecast, at the chosen time. Null or off cancels it.
   Future<void> scheduleMorningWeather(PlannedNotice? n) async {
     if (!_ready) return;
     await _plugin.cancel(_morningId);
     if (n == null || !_on(NotifyKind.weatherMorning)) return;
+    n = n.at.toLocal().isBefore(LightsOut.instance.toMorning(n.at.toLocal())) ? PlannedNotice(at: LightsOut.instance.toMorning(n.at.toLocal()), title: n.title, body: n.body) : n;
     await _plugin.zonedSchedule(
       _morningId,
       n.title,
@@ -337,6 +378,7 @@ class AlertService {
   /// BI26112929: rain likely within two hours. Shown at once; the caller limits it to one every three hours.
   Future<void> showRainComing(String text, String place) async {
     if (!_ready || !_on(NotifyKind.weatherRain)) return;
+    if (LightsOut.instance.isNight(DateTime.now())) return; // BI26121515: nothing between lights out and wake
     await _plugin.show(
       _rainId,
       'Rain coming',
@@ -378,7 +420,7 @@ class AlertService {
     }
     if (!_on(NotifyKind.habits)) return;
     var i = 0;
-    for (final n in nudges.take(_habitSlots)) {
+    for (final n in nudges.where((n) => !LightsOut.instance.isNight(n.at.toLocal())).take(_habitSlots)) {
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
           'isconl_habits',
@@ -422,7 +464,7 @@ class AlertService {
     }
     if (!_on(NotifyKind.reminders)) return;
     var i = 0;
-    for (final f in fires.take(_reminderSlots)) {
+    for (final f in fires.where((f) => !LightsOut.instance.isNight(f.at.toLocal())).take(_reminderSlots)) {
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
           'isconl_reminders',

@@ -17,7 +17,7 @@ const allLabels = [
   'Entities', 'Work', 'People', 'Health', 'Active', 'Building', 'Shipped', // Corporate, Teams, Projects
   'Habits', 'Year', // Rhythm
   'Logs', 'Browse', 'Recent', 'Device', 'Addresses', 'Sign-ups', 'AI seats', // OpSec, Hold, Accounts
-  'General', 'Study and notes', 'Account and sync', // Settings
+  'Day and night', 'Study and notes', 'Phone and account', // Settings
 ];
 
 /// A body that counts its builds, so the test can tell a destination was not built before it was opened.
