@@ -362,7 +362,7 @@ void main() {
       expect(find.text('HUB'), findsOneWidget);
 
       // Tap Channels in bottom nav
-      await tester.tap(find.bySemanticsLabel('Inbox'));
+      await tester.tap(find.bySemanticsLabel('Channels'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

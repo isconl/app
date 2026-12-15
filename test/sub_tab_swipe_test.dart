@@ -163,12 +163,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Bottom bar tab is Channels, title is Channels
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
 
       // Landing sub-tab is Inbox (index 0, uppercase section title; BI26092606)
       expect(find.text('INBOX'), findsOneWidget);
-      expect(find.text('QDeck'), findsOneWidget);
-      expect(find.text('Teams'), findsOneWidget);
+      expect(find.text('iSocial'), findsOneWidget);
+      expect(find.text('QBeau'), findsOneWidget);
       expect(find.text('Tools'), findsOneWidget);
 
       final pageViewFinder = find.byKey(const ValueKey('tab_sub_pageview_1'));
@@ -189,28 +189,28 @@ void main() {
 
       // Left 1: Inbox -> Deck, still on Channels
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
-      expect(tileColor('QDeck'), C.greenBg);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(tileColor('iSocial'), C.greenBg);
 
       // Left 2: Deck -> Teams
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
-      expect(tileColor('Teams'), C.greenBg);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(tileColor('QBeau'), C.greenBg);
 
       // Left 3: Teams -> Tools
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(tileColor('Tools'), C.greenBg);
 
       // Left 4: past Tools (the last sub-tab) bounces and never jumps bottom tab
       await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(tileColor('Tools'), C.greenBg);
 
       // Back right: Tools -> Teams
       await swipe(500);
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
-      expect(tileColor('Teams'), C.greenBg);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(tileColor('QBeau'), C.greenBg);
 
       await tester.pump(const Duration(seconds: 11));
     });
@@ -231,13 +231,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Tap Teams
-      await tester.tap(find.text('Teams'));
+      await tester.tap(find.text('QBeau'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       final kanbanTileFinder = find.ancestor(
-        of: find.text('Teams'),
+        of: find.text('QBeau'),
         matching: find.byType(AnimatedContainer),
       );
       final kanbanBox = tester.widget<AnimatedContainer>(kanbanTileFinder.first);
@@ -262,7 +262,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Navigate to Teams (sub 2)
-      await tester.tap(find.text('Teams'));
+      await tester.tap(find.text('QBeau'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -283,12 +283,12 @@ void main() {
       expect(practiceContainer.decoration, isNull);
 
       // Now tap Channels again in bottom nav by semantics label
-      await tester.tap(find.bySemanticsLabel('Inbox'));
+      await tester.tap(find.bySemanticsLabel('Channels'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       // Title is Channels and lands on Inbox (sub 0), NOT Teams!
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(find.text('INBOX'), findsOneWidget);
       final inboxContainer = tester.widget<Container>(
         find.ancestor(of: find.text('INBOX'), matching: find.byType(Container)).first,
@@ -314,7 +314,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Tap Teams (sub 2)
-      await tester.tap(find.text('Teams'));
+      await tester.tap(find.text('QBeau'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -325,7 +325,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Returned to Inbox (sub 0), still on Channels (BI26092606)
-      expect(find.widgetWithText(ShellAppBar, 'Inbox'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(find.text('INBOX'), findsOneWidget);
 
       // Pop route again: should return to Command (tab 0)
@@ -333,7 +333,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.widgetWithText(ShellAppBar, 'Command'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Hub'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 11));
     });

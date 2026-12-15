@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../theme.dart';
+import '../widgets/common.dart';
+import '../shell.dart' show SecondaryScreen;
+import 'circle.dart';
+
+/// BI26121501 (Sconl, 14 Dec 2026): a qprow product that has a sub-tab in the shell but no native module yet.
+/// QBeau (Channels) covers every kind of relationship, so it leads with his circles by ring; QTide (Work) is the CRM.
+/// Both open the product itself in the in-app browser tab, the way the app grid does (BI26111903).
+class ProductPane extends StatelessWidget {
+  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const []});
+
+  const ProductPane.beau({Key? key})
+      : this(
+          key: key,
+          name: 'QBeau',
+          host: 'beau.qprow.com',
+          line: 'Every relationship in one place: family, friends, work and the people you are getting to know.',
+          icon: Icons.favorite_rounded,
+          rings: const [('family', 'Family'), ('social', 'Social'), ('professional', 'Professional')],
+        );
+
+  const ProductPane.tide({Key? key})
+      : this(
+          key: key,
+          name: 'QTide',
+          host: 'tide.qprow.com',
+          line: 'Leads, outreach streams and the pipeline behind them.',
+          icon: Icons.waves_rounded,
+        );
+
+  final String name;
+  final String host;
+  final String line;
+  final IconData icon;
+
+  /// Circle rings shown as rows that open that ring (ring key, label).
+  final List<(String, String)> rings;
+
+  void _open() => launchUrl(Uri.https(host, '/'), mode: LaunchMode.inAppBrowserView);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      key: Key('product-pane-${name.toLowerCase()}'),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
+      children: [
+        Panel(
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: C.greenBg, borderRadius: BorderRadius.circular(Sz.rCard)),
+              child: Icon(icon, color: C.green),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: T.w600(T.body2).copyWith(color: C.text)),
+                const SizedBox(height: 2),
+                Text(line, style: T.small.copyWith(color: C.text2)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        if (rings.isNotEmpty) ...[
+          const SectionLabel('Circles'),
+          for (final (ring, label) in rings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Panel(
+                key: Key('product-pane-ring-$ring'),
+                onTap: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(builder: (_) => SecondaryScreen(title: label, child: CircleView(ring: ring))),
+                ),
+                child: Row(children: [
+                  Expanded(child: Text(label, style: T.body2.copyWith(color: C.text))),
+                  const Icon(Icons.chevron_right_rounded, color: C.text3),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 4),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            key: Key('product-pane-open-${name.toLowerCase()}'),
+            onPressed: _open,
+            icon: const Icon(Icons.open_in_new_rounded, size: 16),
+            label: Text('Open $name'),
+          ),
+        ),
+      ],
+    );
+  }
+}

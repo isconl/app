@@ -47,6 +47,7 @@ import '../data/lesson_notes.dart' show LessonNotesRepository;
 import 'views/planning.dart';
 import 'views/practice.dart';
 import 'views/projects.dart';
+import 'views/product_pane.dart';
 import 'views/rhythm.dart';
 import 'views/settings.dart';
 import 'nav_menu.dart';
@@ -100,14 +101,14 @@ class SubTab {
 typedef _SubTab = SubTab;
 
 // BN26091012: reordered Calendar before Planning, per Sconl.
+// BI26121501 (Sconl, 14 Dec 2026): the bottom tab is Hub, so its landing sub-tab reads HOME; QProw and xKeel move
+// here from Work; Alerts closes the row. QVela and xSlate leave (QVela stays in the menu, xSlate goes to Work).
 const _commandSubs = [
-  _SubTab('Hub',       HubView()),
-  // Sconl, 14 Nov 2026: names follow the engine behind the view, first letter the main system (i isconl, x xkeel);
-  // the calendar (isconl signal, Rust name of pulse) comes before xSlate.
+  _SubTab('Home',      HubView()),
   _SubTab('iSignal',   CalendarView()),
-  // BI26112922 (Sconl, 29 Nov 2026): isconl items first, qprow next, xkeel third. Compass now lives in iSignal's rail.
-  _SubTab('QVela',     QVelaView()),
-  _SubTab('xSlate',    SlateView()),
+  _SubTab('QProw',     ProjectsView(cat: 'product')),
+  _SubTab('xKeel',     ProjectsView(cat: 'platform')),
+  _SubTab('Alerts',    NotificationsView()),
 ];
 
 // Channels & Personal subs are constructed dynamically (need onNavigate callback).
@@ -125,11 +126,14 @@ const _commandSubs = [
 // BI26112931 (Sconl, 29 Nov 2026): Work is Docket (the landing view, corporate engagements inside), QProw (the
 // products), XKeel (the platforms) and iArchitect (his practice, formerly Practice).
 List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
-  // 5 Dec 2026 (Sconl): iArchitect right after Docket; iArc since 12 Dec (BI26121239); xKeel with a lowercase x and capital K, QProw with both capitals.
+  // BI26121501 (Sconl, 14 Dec 2026): Docket, iArc, QTide, QDeck, xSlate, Teams. QProw and xKeel moved to Hub; QDeck
+  // and Teams came from Channels.
   _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
-  _SubTab('iArc', PracticeView(onOpenSub: openSub)),
-  const _SubTab('QProw',      ProjectsView(cat: 'product')),
-  const _SubTab('xKeel',      ProjectsView(cat: 'platform')),
+  _SubTab('iArc',       PracticeView(onOpenSub: openSub)),
+  const _SubTab('QTide', ProductPane.tide()),
+  const _SubTab('QDeck', DeckChannelView()),
+  const _SubTab('xSlate', SlateView()),
+  const _SubTab('Teams', TeamsView()),
 ];
 
 // BN26090606: target confirmed by Sconl -- Settings, Files, Ops, Security.
@@ -306,6 +310,7 @@ class _ShellState extends State<Shell> {
           switch (p.kind) {
             ChannelKind.inbox => InboxView(onOpenView: _openChannelView),
             ChannelKind.circle => const ISocialView(),
+            ChannelKind.beau => const ProductPane.beau(),
             ChannelKind.cove => const CoverPane(),
             ChannelKind.deck => const DeckChannelView(),
             ChannelKind.teams => const TeamsView(),
@@ -317,11 +322,22 @@ class _ShellState extends State<Shell> {
 
   /// Opens the Channels sub-tab that holds [view] (a nav view slug), selecting the tool inside Tools.
   void _openChannelView(String view) {
+    // BI26121501: QDeck and Teams live in Work now.
+    final work = switch (view) { 'teams' => 'Teams', 'canvas' || 'deck' => 'QDeck', _ => null };
+    if (work != null) {
+      final i = _projectsSubsFor(_switchSub).indexWhere((x) => x.label == work);
+      _subControllers[2].dispose();
+      _subControllers[2] = PageController(initialPage: i);
+      setState(() {
+        _tab = 2;
+        _sub = i;
+      });
+      return;
+    }
     final plan = channelPlan(AppScope.of(context).store.nav.value);
     final kind = switch (view) {
       'jira' || 'social' || 'github' => ChannelKind.tools,
-      'teams' => ChannelKind.teams,
-      'canvas' || 'deck' => ChannelKind.deck,
+      'beau' => ChannelKind.beau,
       _ => ChannelKind.inbox,
     };
     if (toolViews.contains(view)) ToolsPrefs.instance.select(view, db: AppScope.of(context).db);
@@ -338,8 +354,9 @@ class _ShellState extends State<Shell> {
     _SubTab('Rhythm',    RhythmView(onOpenSub: _switchSub)),
     const _SubTab('iSpark', LearningView()),
     const _SubTab('QFloat',   FinanceView()),
-    // BI26112912: Codex moves to the drawer only; his files and media take the sub-tab (Sconl, 29 Nov 2026).
     const _SubTab('xHold',   HoldSpace()),
+    // BI26121501 (Sconl, 14 Dec 2026): Codex comes back as the fifth Life sub-tab.
+    const _SubTab('Codex',   CodexView()),
   ];
 
   List<_SubTab> _subsFor(int tab) => switch (tab) {
@@ -352,7 +369,8 @@ class _ShellState extends State<Shell> {
   };
 
   // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
-  static const _tabLabels = ['Command', 'Inbox', 'Work', 'Life', 'Systems'];
+  // BI26121501 (Sconl, 14 Dec 2026): Command is Hub (H) and Inbox is Channels (C).
+  static const _tabLabels = ['Hub', 'Channels', 'Work', 'Life', 'Systems'];
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -517,16 +535,45 @@ class SubTabBar extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelect(0),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         alignment: Alignment.center,
-        child: Text(
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
           subs[0].label.toUpperCase(),
+          maxLines: 1,
           style: T.label.copyWith(
             // The landing label is Inter ExtraBold (w800) in the app's green, bright when selected and dim
             // when not (BI26100102). T.label itself is untouched: other labels share it.
             fontWeight: FontWeight.w800,
             color: selected ? C.green : C.greenDim,
+          ),
+        )),
+      ),
+    );
+  }
+
+  Widget _tab(BuildContext context, int i, bool selected) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onSelect(i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: selected ? NavTint.bg : Colors.transparent,
+          borderRadius: BorderRadius.circular(Sz.rSm),
+          border: selected ? Border.all(color: NavTint.border) : null,
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              subs[i].label,
+              maxLines: 1,
+              style: (selected ? T.body2.copyWith(color: NavTint.fg, fontWeight: FontWeight.w600) : T.body2).copyWith(fontSize: 12),
+            ),
           ),
         ),
       ),
@@ -541,46 +588,17 @@ class SubTabBar extends StatelessWidget {
       decoration: const BoxDecoration(
         color: C.bg,
       ),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        itemCount: subs.length,
-        itemBuilder: (context, i) {
-          final selected = i == index;
-          if (i == 0) {
-            // BI26092606: landing sub-tab rendered as a plain uppercase
-            // section title (SectionLabel typography, no box/pill/fill)
-            // with live count ("HUB · 12"), not a green button.
-            return _buildLandingTab(context, selected);
-          }
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onSelect(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                // BN26090606: rounded-rectangle matching small-button radius
-                color: selected ? NavTint.bg : Colors.transparent,
-                borderRadius: BorderRadius.circular(Sz.rSm),
-                border: selected ? Border.all(color: NavTint.border) : null,
-              ),
-              child: Center(
-                child: Text(
-                  subs[i].label,
-                  style: (selected
-                          ? T.body2.copyWith(
-                              color: NavTint.fg,
-                              fontWeight: FontWeight.w600)
-                          : T.body2)
-                      .copyWith(fontSize: 12),
-                ),
-              ),
+      // BI26121501 (Sconl, 14 Dec 2026): every sub-tab fits in one row, no horizontal scroll. Each tab takes room in
+      // proportion to its label, and a label that still does not fit scales down rather than wrapping or clipping.
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        children: [
+          for (var i = 0; i < subs.length; i++)
+            Expanded(
+              flex: subs[i].label.length + 4,
+              child: i == 0 ? _buildLandingTab(context, i == index) : _tab(context, i, i == index),
             ),
-          );
-        },
+        ],
       ),
     );
   }
@@ -908,8 +926,8 @@ const navTabOfSlot = [0, 1, 3, 2, 4];
 /// keeps its glyph.
 @visibleForTesting
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
-      const PillNavItem(icon: Icons.bolt_rounded, label: 'Command', initial: 'C'),
-      const PillNavItem(icon: Icons.share_rounded, label: 'Inbox', initial: 'I', svgAsset: 'assets/icons/nav/channels.svg'),
+      const PillNavItem(icon: Icons.bolt_rounded, label: 'Hub', initial: 'H'),
+      const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'C', svgAsset: 'assets/icons/nav/channels.svg'),
       // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
       const PillNavItem(icon: Icons.person_rounded, label: 'Life', initial: 'L', svgAsset: 'assets/icons/nav/personal.svg'),
       const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
@@ -1035,7 +1053,7 @@ class MenuSheet extends StatelessWidget {
             ),
           ),
           // ── COMMAND ──────────────────────────────────────────
-          const SectionLabel('Command'),
+          const SectionLabel('Hub'),
           _item(ctx, Icons.bolt_rounded, 'Hub',
               () => go(const HubView(), 'Hub')),
           _item(ctx, Icons.calendar_month_rounded, 'iSignal',
@@ -1046,8 +1064,11 @@ class MenuSheet extends StatelessWidget {
               () => go(const PlanningView(), 'Compass')),
           _item(ctx, Icons.notifications_rounded, 'Alerts',
               () => go(const NotificationsView(), 'Alerts')),
+          // BI26121501: QVela left the Hub sub-tabs; it stays here.
+          _item(ctx, Icons.language_rounded, 'QVela',
+              () => go(const QVelaView(), 'QVela')),
           // ── CHANNELS ─────────────────────────────────────────
-          const SectionLabel('Inbox'),
+          const SectionLabel('Channels'),
           // BN26091013: ChannelsHomeView dropped out of the bottom-nav
           // 4-tab row (Inbox is now the landing tab) -- kept reachable
           // here, same pattern as Buffer/Ideas/Media/Audit/Outbox.
@@ -1285,6 +1306,9 @@ class SecondaryScreen extends StatelessWidget {
     'notifications' || 'alerts' => (const NotificationsView(), 'Alerts'),
     'channels' => (const ChannelsHomeView(), 'Channels'),
     'teams' => (const TeamsView(), 'Teams'),
+    'vela' || 'qvela' => (const QVelaView(), 'QVela'),
+    'beau' || 'qbeau' => (const ProductPane.beau(), 'QBeau'),
+    'tide' || 'qtide' => (const ProductPane.tide(), 'QTide'),
     'surfaced' => (const SurfacedView(), 'Surfaced'),
     'circle-tools' => (const CircleToolsScreen(), 'Circle tools'),
     'documents' || 'writer' || 'quill' => (const DocumentsScreen(), 'Documents'),

@@ -18,33 +18,12 @@ List<Map<String, dynamic>> nav(List<(String, String)> flow) => [
     ];
 
 void main() {
-  group('BI26092637: the Channels plan comes from /api/nav', () {
-    test('order and labels follow the nav; Kanban, Buffer and GitHub fold into one Tools tab', () {
-      final plan = channelPlan(nav([('inbox', 'Inbox'), ('canvas', 'Canvas'), ('teams', 'Teams'), ('jira', 'Kanban'), ('social', 'Buffer'), ('github', 'GitHub')]));
-      expect(plan.map((p) => p.kind), [ChannelKind.inbox, ChannelKind.deck, ChannelKind.teams, ChannelKind.tools]);
-      expect(plan.map((p) => p.label), ['Inbox', 'QDeck', 'Teams', 'Tools']);
-    });
-
-    test('Tools sits where the first tool is, and a reordered nav reorders the tabs', () {
-      final plan = channelPlan(nav([('teams', 'Teams'), ('jira', 'Kanban'), ('inbox', 'Inbox'), ('social', 'Buffer')]));
-      expect(plan.map((p) => p.kind), [ChannelKind.teams, ChannelKind.tools, ChannelKind.inbox]);
-    });
-
-    test('Press and unknown views are not mobile sub-tabs', () {
-      final plan = channelPlan(nav([('inbox', 'Inbox'), ('press', 'Press'), ('mystery', 'X'), ('teams', 'Teams')]));
-      expect(plan.map((p) => p.kind), [ChannelKind.inbox, ChannelKind.teams]);
-    });
-
-    test('no nav yet falls back to Inbox, Deck, Teams, Tools', () {
-      for (final v in [null, <dynamic>[], {'groups': []}]) {
-        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'QDeck', 'Teams', 'Tools']);
+  group('BI26121501: the Channels sub-tabs are fixed in the app', () {
+    test('Inbox, iSocial, QBeau, xCover, Tools, whatever the nav says', () {
+      for (final v in [null, nav([('inbox', 'Inbox'), ('canvas', 'Canvas'), ('teams', 'Teams'), ('jira', 'Kanban')]), nav([('teams', 'Teams'), ('inbox', 'Inbox')])]) {
+        expect(channelPlan(v).map((p) => p.kind), [ChannelKind.inbox, ChannelKind.circle, ChannelKind.beau, ChannelKind.cove, ChannelKind.tools]);
+        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools']);
       }
-    });
-
-    test("hub's CHANNELS (Inbox, iSocial, QCove, Deck, Tools) gives the phone those tabs in that order (BI26111597)", () {
-      final plan = channelPlan(nav([('inbox', 'Inbox'), ('circle', 'iSocial'), ('cove', 'QCove'), ('deck', 'Deck'), ('tools', 'Tools')]));
-      expect(plan.map((p) => p.kind), [ChannelKind.inbox, ChannelKind.circle, ChannelKind.cove, ChannelKind.deck, ChannelKind.tools]);
-      expect(plan.map((p) => p.label), ['Inbox', 'iSocial', 'QCove', 'QDeck', 'Tools']);
       expect(toolViewsIn(nav([('inbox', 'Inbox'), ('tools', 'Tools')])), ['jira', 'social', 'github'], reason: 'with no individual tool items, all three are on offer');
     });
 

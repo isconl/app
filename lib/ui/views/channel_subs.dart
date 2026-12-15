@@ -21,7 +21,9 @@ import '../widgets/tenant_link.dart';
 /// jira, social and github fold into the one Tools tab, at the position of
 /// the first of them. Press is not a mobile sub-tab (Sconl, 27 Sep 2026).
 /// BI26111597: circle is iSocial (people, isconl's social engine) and cove is QCove (every chat's home).
-enum ChannelKind { inbox, circle, cove, deck, teams, tools }
+/// BI26121501 (Sconl, 14 Dec 2026): Channels is Inbox, iSocial, QBeau (every kind of relationship), xCover, Tools.
+/// QDeck and Teams moved to Work; their kinds stay so older nav payloads still parse.
+enum ChannelKind { inbox, circle, beau, cove, deck, teams, tools }
 
 class ChannelSub {
   const ChannelSub(this.kind, this.label);
@@ -31,39 +33,18 @@ class ChannelSub {
 
 const toolViews = ['jira', 'social', 'github'];
 
-ChannelKind? _kindOf(String view) => switch (view) {
-      'inbox' => ChannelKind.inbox,
-      'circle' || 'isocial' => ChannelKind.circle,
-      'cove' || 'cover' => ChannelKind.cove,
-      'canvas' || 'deck' => ChannelKind.deck,
-      'teams' => ChannelKind.teams,
-      'tools' || 'jira' || 'social' || 'github' => ChannelKind.tools,
-      _ => null,
-    };
+/// The Channels sub-tabs, fixed in the app since BI26121501 (Sconl, 14 Dec 2026): Inbox, iSocial, QBeau, xCover, Tools.
+/// The nav payload no longer reorders them or adds QDeck and Teams (they live in Work now); it only decides which tools
+/// Tools offers ([toolViewsIn]).
+const channelOrder = [
+  ChannelSub(ChannelKind.inbox, 'Inbox'),
+  ChannelSub(ChannelKind.circle, 'iSocial'),
+  ChannelSub(ChannelKind.beau, 'QBeau'),
+  ChannelSub(ChannelKind.cove, 'xCover'),
+  ChannelSub(ChannelKind.tools, 'Tools'),
+];
 
-/// What a nav payload gives the Channels tab, in the server's order. With no nav yet
-/// (first run, offline) the default is Inbox, Deck, Teams, Tools.
-List<ChannelSub> channelPlan(dynamic navValue) {
-  final flow = parseNavGroups(navValue).where((g) => g.key == 'flow').toList();
-  final out = <ChannelSub>[];
-  if (flow.isNotEmpty) {
-    for (final item in flow.first.items) {
-      final kind = _kindOf(item.view);
-      if (kind == null) continue;
-      if (out.any((s) => s.kind == kind)) continue;
-      out.add(ChannelSub(kind, switch (kind) { ChannelKind.tools => 'Tools', ChannelKind.deck => 'QDeck', _ => item.label }));
-    }
-  }
-  if (out.isEmpty) {
-    return const [
-      ChannelSub(ChannelKind.inbox, 'Inbox'),
-      ChannelSub(ChannelKind.deck, 'QDeck'),
-      ChannelSub(ChannelKind.teams, 'Teams'),
-      ChannelSub(ChannelKind.tools, 'Tools'),
-    ];
-  }
-  return out;
-}
+List<ChannelSub> channelPlan(dynamic navValue) => channelOrder;
 
 /// The tool views the nav offers, in nav order (a subset of [toolViews]); all three without a nav.
 List<String> toolViewsIn(dynamic navValue) {
