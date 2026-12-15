@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/fiscus_income.dart';
 import '../widgets/privacy_veil.dart';
 
 import '../../api/client.dart';
@@ -581,6 +582,8 @@ class _QFloatActivityState extends State<QFloatActivity> {
       _sms(),
       _dues(),
       _income(),
+      // BI26121390: income by stream and product from fiscus, and where it settled beside the SMS balances.
+      FiscusIncomeCard(accounts: fmt.lm(widget.fin['accounts']), currency: _cur),
       _toSort(),
       _findings(),
       _recent(),
