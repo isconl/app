@@ -59,6 +59,63 @@ class DossierChange {
   final String date, text;
 }
 
+/// BI26121506: one step of a career, from a `## Career` section bullet. Written as
+/// `- 2019 – 2022 · Role · Organisation · Place`, or `- 2019–present: Role, Organisation (Place)`; `to` is empty while
+/// the role is current.
+class CareerStep {
+  const CareerStep({required this.from, this.to = '', required this.role, this.org = '', this.place = '', this.note = ''});
+  final String from, to, role, org, place, note;
+  bool get current => to.isEmpty || RegExp(r'^(now|present|current|today)$', caseSensitive: false).hasMatch(to);
+
+  /// The year the step starts, for the rail (the last four digits found), or the raw text.
+  String get fromYear => RegExp(r'\d{4}').allMatches(from).map((m) => m.group(0)!).lastOrNull ?? from;
+  String get toYear => current ? 'now' : (RegExp(r'\d{4}').allMatches(to).map((m) => m.group(0)!).lastOrNull ?? to);
+}
+
+final _rangeRe = RegExp(
+  r'^((?:[A-Za-z]{3,9}\.?\s+)?\d{4})\s*(?:[\u2013\u2014\-]|to)?\s*((?:[A-Za-z]{3,9}\.?\s+)?\d{4}|now|present|current|today)?\s*[:\u00b7|,]?\s*(.*)$',
+  caseSensitive: false,
+);
+
+/// Parses one career bullet; null when it does not start with a year.
+CareerStep? parseCareerLine(String raw) {
+  final line = raw.replaceAll('**', '').trim();
+  final m = _rangeRe.firstMatch(line);
+  if (m == null || (m.group(3) ?? '').trim().isEmpty) return null;
+  var rest = m.group(3)!.trim();
+  var note = '';
+  final dash = RegExp(r'\s+[\u2014]\s+|\s+-\s+(?=[a-z])').firstMatch(rest);
+  if (dash != null) {
+    note = rest.substring(dash.end).trim();
+    rest = rest.substring(0, dash.start).trim();
+  }
+  var place = '';
+  final paren = RegExp(r'\(([^)]*)\)\s*$').firstMatch(rest);
+  if (paren != null) {
+    place = paren.group(1)!.trim();
+    rest = rest.substring(0, paren.start).trim();
+  }
+  List<String> parts;
+  if (rest.contains('\u00b7')) {
+    parts = rest.split('\u00b7');
+  } else if (RegExp(r'\s+at\s+').hasMatch(rest)) {
+    parts = rest.split(RegExp(r'\s+at\s+'));
+  } else {
+    parts = rest.split(RegExp(r',\s+'));
+  }
+  parts = parts.map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+  if (parts.isEmpty) return null;
+  if (place.isEmpty && parts.length > 2) place = parts.sublist(2).join(', ');
+  return CareerStep(
+    from: m.group(1)!.trim(),
+    to: (m.group(2) ?? '').trim(),
+    role: parts[0],
+    org: parts.length > 1 ? parts[1] : '',
+    place: place,
+    note: note,
+  );
+}
+
 class DossierSection {
   const DossierSection(this.title, this.body);
   final String title, body;
@@ -77,7 +134,15 @@ class Dossier {
     this.sections = const [],
     this.glance = const [],
     this.revision = '',
+    this.career = const [],
+    this.summary = '',
   });
+
+  /// BI26121506: the career, newest first.
+  final List<CareerStep> career;
+
+  /// One line under the name, from a `summary:` header line.
+  final String summary;
 
   /// "2, 14 Dec 2026" from a `Dossier revision:` header line, or empty.
   final String revision;
@@ -97,6 +162,7 @@ class Dossier {
 
   bool get isEmpty =>
       glance.isEmpty &&
+      career.isEmpty &&
       carrot.isEmpty && stick.isEmpty && inferences.isEmpty && files.isEmpty && changes.isEmpty && sections.isEmpty;
 }
 
@@ -147,6 +213,7 @@ Dossier parseDossier(String md) {
   final changes = <DossierChange>[];
   final sections = <DossierSection>[];
   final glance = <String>[];
+  final career = <CareerStep>[];
   for (final (rawTitle, rawBody) in parts) {
     // The dossier standard numbers its sections ("2. AT A GLANCE (CARD)"); the number and a trailing "(...)" are not the name.
     final t = rawTitle.replaceFirst(RegExp(r'^\d+(\.\d+)*\.?\s+'), '').trim();
@@ -165,6 +232,15 @@ Dossier parseDossier(String md) {
           glance.add(m == null ? b : '${m.group(1)!.replaceAll(RegExp(r':$'), '')}: $rest');
         }
       }
+      continue;
+    }
+    if (k == 'career' || k.startsWith('career ') || k == 'timeline' || k == 'work history') {
+      final unparsed = <String>[];
+      for (final b in _bullets(body)) {
+        final c = parseCareerLine(b);
+        c == null ? unparsed.add(b) : career.add(c);
+      }
+      if (unparsed.isNotEmpty) sections.add(DossierSection(t, unparsed.map((u) => '- $u').join('\n')));
       continue;
     }
     if (k.startsWith('carrot') || k == 'wants') {
@@ -191,7 +267,14 @@ Dossier parseDossier(String md) {
     }
   }
   changes.sort((a, b) => b.date.compareTo(a.date));
+  // Newest first; a current role leads.
+  career.sort((a, b) {
+    if (a.current != b.current) return a.current ? -1 : 1;
+    return b.fromYear.compareTo(a.fromYear);
+  });
   return Dossier(
+    career: career,
+    summary: header['summary'] ?? header['headline'] ?? '',
     photo: _holdPath(header['photo'] ?? ''),
     stylus: header['stylus'] ?? '',
     updated: header['updated'] ?? (changes.isEmpty ? '' : changes.first.date),

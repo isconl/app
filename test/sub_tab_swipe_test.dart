@@ -145,7 +145,7 @@ void main() {
   }
 
   group('BI26092605: Sub-tab swipe and navigation in Shell', () {
-    testWidgets('swiping on Channels moves Inbox -> Deck -> Teams -> Tools and stays on Channels', (tester) async {
+    testWidgets('swiping on Channels moves Inbox -> iSocial -> QBeau -> xCover -> Tools and stays on Channels', (tester) async {
       final services = (await tester.runAsync(() => buildTestServices()))!;
 
       // Pre-seed stores so views render immediately
@@ -197,20 +197,24 @@ void main() {
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(tileColor('QBeau'), C.greenBg);
 
-      // Left 3: Teams -> Tools
+      // Left 3: QBeau -> xCover
+      await swipe(-500);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(tileColor('xCover'), C.greenBg);
+
+      // Left 4: xCover -> Tools
+      await swipe(-500);
+      expect(tileColor('Tools'), C.greenBg);
+
+      // Left 5: past Tools (the last sub-tab) bounces and never jumps bottom tab
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(tileColor('Tools'), C.greenBg);
 
-      // Left 4: past Tools (the last sub-tab) bounces and never jumps bottom tab
-      await swipe(-500);
-      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('Tools'), C.greenBg);
-
-      // Back right: Tools -> Teams
+      // Back right: Tools -> xCover
       await swipe(500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('QBeau'), C.greenBg);
+      expect(tileColor('xCover'), C.greenBg);
 
       await tester.pump(const Duration(seconds: 11));
     });

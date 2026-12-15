@@ -42,13 +42,13 @@ void main() {
     await pump(0);
     expect(find.byType(SvgPicture), findsNothing);
     Color? colourOf(String initial) => t.widget<Text>(find.text(initial)).style?.color;
-    for (final i in ['I', 'W', 'L', 'S']) {
+    for (final i in ['C', 'W', 'L', 'S']) {
       expect(colourOf(i), C.text3, reason: '$i at rest');
       expect(t.widget<Text>(find.text(i)).style?.fontWeight, FontWeight.w800);
     }
     await pump(1);
     await t.pump();
-    expect(colourOf('I'), C.greenBright, reason: 'Channels selected');
+    expect(colourOf('C'), C.greenBright, reason: 'Channels selected');
     expect(colourOf('W'), C.text3);
   });
 }

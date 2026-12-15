@@ -96,6 +96,10 @@ class DossierBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DossierHeader(name: name, person: person, dossier: d, fetchedAt: fetchedAt),
+        if (d.career.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          CareerTimeline(steps: d.career),
+        ],
         if (d.glance.isNotEmpty) ...[
           const SizedBox(height: 10),
           Panel(
@@ -370,8 +374,9 @@ class _LinkRow extends StatelessWidget {
 }
 
 class _Photo extends StatelessWidget {
-  const _Photo({required this.path, required this.name});
+  const _Photo({required this.path, required this.name, this.size = 64});
   final String path, name;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -379,18 +384,18 @@ class _Photo extends StatelessWidget {
         ? '?'
         : name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
     final fallback = Container(
-      width: 64,
-      height: 64,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: C.greenBg2, shape: BoxShape.circle),
-      child: Text(initials, style: T.title.copyWith(color: C.greenBright)),
+      child: Text(initials, style: T.title.copyWith(color: C.greenBright, fontSize: size * 0.34)),
     );
     if (path.isEmpty) return fallback;
     final media = HoldMediaApi(AppScope.of(context).api);
     return ClipOval(
       child: SizedBox(
-        width: 64,
-        height: 64,
+        width: size,
+        height: size,
         child: CachedNetworkImage(
           key: const Key('dossier-photo'),
           imageUrl: media.thumbUrl(path),
@@ -419,53 +424,68 @@ class DossierHeader extends StatelessWidget {
     final role = fmt.s(person['ROLE']);
     final circle = fmt.s(person['CIRCLE']);
     final last = fmt.s(person['lastTouch']);
+    final summary = d?.summary ?? '';
+    // BI26121506 (Sconl, 15 Dec 2026: "more elegant and more beautiful"): a centred hero, the photo in a soft ring,
+    // the name large, then role, a one-line summary and the chips.
     return Container(
       key: const Key('dossier-header'),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Sz.rCard),
         border: Border.all(color: C.border),
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [C.green.withValues(alpha: 0.10), C.surface],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [C.green.withValues(alpha: 0.12), C.surface, C.surface],
+          stops: const [0, 0.55, 1],
         ),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          _Photo(path: d?.photo ?? '', name: name),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: T.title),
-                if (role.isNotEmpty && role != '-') ...[
-                  const SizedBox(height: 2),
-                  Text(role, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text2)),
-                ],
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    if (circle.isNotEmpty && circle != '-') _chip(circle, C.greenBright),
-                    _chip(last.isEmpty ? 'no touch yet' : 'touched ${fmt.ago(last)}', C.text3),
-                    if (d != null && d.revision.isNotEmpty) _chip('rev ${d.revision.split(' (').first}', C.text3),
-                    if (d != null && d.revision.isEmpty && d.updated.isNotEmpty) _chip('updated ${d.updated}', C.text3),
-                  ],
+          const Positioned(top: 0, right: 0, child: Icon(Icons.lock_outline_rounded, size: 15, color: C.text3)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(colors: [C.greenBright, C.cyan, C.violet, C.greenBright]),
                 ),
-                if (fetchedAt != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'On this phone since ${fmt.ago(fetchedAt!.toIso8601String())}',
-                    style: T.tiny.copyWith(color: C.text3),
-                  ),
-                ],
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: C.surface),
+                  child: _Photo(path: d?.photo ?? '', name: name, size: 84),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(name, textAlign: TextAlign.center, style: T.title.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+              if (role.isNotEmpty && role != '-') ...[
+                const SizedBox(height: 4),
+                Text(role, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body2.copyWith(color: C.text2)),
               ],
-            ),
+              if (summary.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(summary, key: const Key('dossier-summary'), textAlign: TextAlign.center, style: T.small.copyWith(color: C.text3, height: 1.45, fontStyle: FontStyle.italic)),
+              ],
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (circle.isNotEmpty && circle != '-') _chip(circle, C.greenBright),
+                  _chip(last.isEmpty ? 'no touch yet' : 'touched ${fmt.ago(last)}', C.text3),
+                  if (d != null && d.revision.isNotEmpty) _chip('rev ${d.revision.split(' (').first}', C.text3),
+                  if (d != null && d.revision.isEmpty && d.updated.isNotEmpty) _chip('updated ${d.updated}', C.text3),
+                ],
+              ),
+              if (fetchedAt != null) ...[
+                const SizedBox(height: 6),
+                Text('On this phone since ${fmt.ago(fetchedAt!.toIso8601String())}', style: T.tiny.copyWith(color: C.text3)),
+              ],
+            ],
           ),
-          const Icon(Icons.lock_outline_rounded, size: 16, color: C.text3),
         ],
       ),
     );
@@ -519,4 +539,115 @@ class EvidenceChips extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// BI26121506 (Sconl, 15 Dec 2026: "a timeline of their careers, presented aesthetically"): years on a rail at the
+/// left, a marker per role on a thin line, the current role lit and marked NOW, the organisation and place beneath.
+class CareerTimeline extends StatelessWidget {
+  const CareerTimeline({super.key, required this.steps});
+  final List<CareerStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('dossier-career'),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      decoration: BoxDecoration(
+        color: C.panel,
+        borderRadius: BorderRadius.circular(Sz.rCard),
+        border: Border.all(color: C.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Icon(Icons.timeline_rounded, size: 15, color: C.greenBright),
+            const SizedBox(width: 6),
+            Text('CAREER', style: T.monoSmall.copyWith(fontSize: 10, color: C.text2, letterSpacing: 1.2)),
+            const Spacer(),
+            Text('${steps.length} ${steps.length == 1 ? 'role' : 'roles'}', style: T.tiny.copyWith(color: C.text3)),
+          ]),
+          const SizedBox(height: 14),
+          for (var i = 0; i < steps.length; i++) _step(steps[i], first: i == 0, last: i == steps.length - 1),
+        ],
+      ),
+    );
+  }
+
+  Widget _step(CareerStep s, {required bool first, required bool last}) {
+    final lit = s.current;
+    final years = s.fromYear == s.toYear ? s.fromYear : '${s.fromYear}\n${s.toYear}';
+    return IntrinsicHeight(
+      key: Key('career-${s.fromYear}-${s.role}'),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 40,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(
+                years,
+                textAlign: TextAlign.right,
+                style: T.monoSmall.copyWith(fontSize: 10.5, height: 1.35, color: lit ? C.greenBright : C.text3),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 28,
+            child: Column(children: [
+              Container(width: 1.5, height: 4, color: first ? Colors.transparent : C.border),
+              Container(
+                width: lit ? 12 : 9,
+                height: lit ? 12 : 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: lit ? C.green : C.surface,
+                  border: Border.all(color: lit ? C.greenBright : C.borderMid, width: 1.5),
+                  boxShadow: lit ? [BoxShadow(color: C.greenGlow, blurRadius: 8)] : null,
+                ),
+              ),
+              Expanded(child: Container(width: 1.5, color: last ? Colors.transparent : C.border)),
+            ]),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Text(s.role, style: T.body2.copyWith(color: C.text, fontWeight: lit ? FontWeight.w700 : FontWeight.w600))),
+                    if (lit)
+                      Container(
+                        margin: const EdgeInsets.only(left: 6, top: 1),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: C.greenBg, borderRadius: BorderRadius.circular(6)),
+                        child: Text('NOW', style: T.monoSmall.copyWith(fontSize: 8.5, letterSpacing: 0.9, color: C.greenBright)),
+                      ),
+                  ]),
+                  if (s.org.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(s.org, style: T.small.copyWith(color: C.text2)),
+                  ],
+                  if (s.place.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      const Icon(Icons.place_outlined, size: 11, color: C.text3),
+                      const SizedBox(width: 3),
+                      Flexible(child: Text(s.place, style: T.tiny.copyWith(color: C.text3))),
+                    ]),
+                  ],
+                  if (s.note.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(s.note, style: T.tiny.copyWith(color: C.text3, height: 1.4)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
