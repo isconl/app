@@ -142,7 +142,7 @@ void main() {
     });
 
     test('sidebar rail personal group includes QFloat and not Ledger', () {
-      final personalGroup = navGroups.firstWhere((g) => g.label == 'Life');
+      final personalGroup = navGroups.firstWhere((g) => g.label == 'Personal');
       final labels = personalGroup.items.map((item) => item.label).toList();
 
       expect(labels, contains('QFloat'));

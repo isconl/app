@@ -43,10 +43,23 @@ void main() {
     ));
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    expect(find.text('7.3'), findsOneWidget);
+    expect(find.text('+2.3'), findsWidgets);
     expect(find.text('Shipped the release.'), findsOneWidget);
     expect(find.text('No reason recorded for this day.'), findsOneWidget, reason: 'stress has a value but no reason');
     expect(find.text('claude'), findsOneWidget);
     expect(find.text('high confidence'), findsOneWidget);
+  });
+
+  test('the -5..+5 scale: 5 is zero, stress inverted, the average subtracts stress', () {
+    expect(centred('mood', 5), 0);
+    expect(centred('mood', 10), 5);
+    expect(centred('mood', 0), -5);
+    expect(centred('stress', 8), -3);
+    expect(dayValue({'mood': 8, 'stress': 8}, 'avg'), 0);
+  });
+
+  test('patterns speak to him', () {
+    expect(toSecondPerson('He sleeps late when he works past nine; his focus drops.'), 'You sleep late when you work past nine; your focus drops.');
+    expect(shortTitle('Late nights after long client days cost the morning'), 'Late nights after long client…');
   });
 }

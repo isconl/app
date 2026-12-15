@@ -7,7 +7,7 @@ void main() {
   const groups = {
     'Hub': ['Home', 'iSignal', 'QProw', 'xKeel', 'Alerts'],
     'Channels': ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools'],
-    'Life': ['Rhythm', 'iSpark', 'QFloat', 'xHold', 'Codex'],
+    'Personal': ['Rhythm', 'iSpark', 'QFloat', 'xHold', 'Codex'],
     'Work': ['Docket', 'iArc', 'QTide', 'QDeck', 'xSlate', 'Teams'],
     'Systems': ['Settings', 'Accounts', 'OpSec', 'Vitals'],
   };
@@ -33,7 +33,7 @@ void main() {
     });
   }
 
-  test('the bottom bar letters are H C L W S', () {
-    expect(bottomNavItems().map((i) => i.initial), ['H', 'C', 'L', 'W', 'S']);
+  test('the bottom bar letters are H C P W S', () {
+    expect(bottomNavItems().map((i) => i.initial), ['H', 'C', 'P', 'W', 'S']);
   });
 }

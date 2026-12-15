@@ -41,7 +41,7 @@ void main() {
     expect(navGroups.map((g) => g.label), [
       'Hub',
       'Inbox',
-      'Life',
+      'Personal',
       'Circle',
       'Projects & Spaces',
       'Systems',

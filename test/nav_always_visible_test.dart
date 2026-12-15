@@ -180,7 +180,7 @@ void main() {
     }
     navVisible('Hub');
 
-    for (final t in ['Channels', 'Life', 'Work', 'Systems']) {
+    for (final t in ['Channels', 'Personal', 'Work', 'Systems']) {
       await tester.tap(find.bySemanticsLabel(t).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -188,7 +188,7 @@ void main() {
     }
     // Life, QFloat (the note was taken there), with the logo's fan opened then a tab switched: nav, sub-tabs and the
     // space rail all still on screen.
-    await tester.tap(find.bySemanticsLabel('Life').first);
+    await tester.tap(find.bySemanticsLabel('Personal').first);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('QFloat').first);
     await tester.pump(const Duration(milliseconds: 600));

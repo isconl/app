@@ -378,7 +378,7 @@ void main() {
       expect(find.text('DOCKET'), findsOneWidget); // Work's first sub-tab is Docket (BI26112931)
 
       // Tap Personal in bottom nav
-      await tester.tap(find.bySemanticsLabel('Life'));
+      await tester.tap(find.bySemanticsLabel('Personal'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

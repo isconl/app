@@ -33,7 +33,7 @@ class RhythmView extends StatefulWidget {
   /// Switches the Personal tab to another sub-tab (Study 1, Holdings 2, Journal 3).
   final void Function(int sub)? onOpenSub;
 
-  static const tabLabels = ['Overview', 'Habits', 'Focus', 'Insights', 'Activity'];
+  static const tabLabels = ['Overview', 'Insights', 'Habits', 'Focus', 'Activity'];
 
   /// BI26101816: the search finds a habit by title, focus word, minimum version or anchor and opens the Habits tab.
   static List<SpaceHit> hitsFor(BuildContext context) => [
@@ -115,10 +115,11 @@ class _RhythmViewState extends State<RhythmView> {
       hits: RhythmView.hitsFor,
       controller: _tabs,
       tabs: [
+        // BI26121514 (Sconl, 15 Dec 2026): Insights right after Overview on the rail.
         SpaceTab('Overview', _body((m) => _today(context, m))),
+        SpaceTab('Insights', _body((m) => _insights(context, m)), icon: Icons.insights_rounded),
         SpaceTab('Habits', _body((m) => _habitsTab(context, m))),
         SpaceTab('Focus', _body((m) => FocusPanel(habits: m.habits))),
-        SpaceTab('Insights', _body((m) => _insights(context, m)), icon: Icons.insights_rounded),
         SpaceTab('Activity', _body((m) => _activity(context, m)), icon: Icons.history_rounded),
       ],
     );
@@ -165,7 +166,7 @@ class _RhythmViewState extends State<RhythmView> {
             sub: m.due.isEmpty ? 'nothing due today' : (left.isEmpty ? 'all kept' : '${left.length} to go'),
           ),
           second: DashStat(label: 'consistency, 30 days', value: m.consistency.toDouble(), format: (v) => '${v.round()}%',
-              icon: Icons.insights_rounded, color: C.cyan, onTap: () => _tabs.select(3)),
+              icon: Icons.insights_rounded, color: C.cyan, onTap: () => _tabs.select(1)),
         ),
         side: [
           DashStat(
@@ -174,7 +175,7 @@ class _RhythmViewState extends State<RhythmView> {
             format: (v) => '${v.round()} d',
             icon: Icons.local_fire_department_rounded,
             color: C.amber,
-            onTap: () => _tabs.select(3),
+            onTap: () => _tabs.select(1),
           ),
           DashStat(
             label: 'Slept last night',
@@ -186,17 +187,24 @@ class _RhythmViewState extends State<RhythmView> {
         ],
         tri: [
           DashStat(label: 'read today, min', value: (ev.studySecs ~/ 60).toDouble(), color: C.greenBright),
-          DashStat(label: 'focused, min', value: (ev.focusSecs ~/ 60).toDouble(), color: C.cyan, onTap: () => _tabs.select(2)),
+          DashStat(label: 'focused, min', value: (ev.focusSecs ~/ 60).toDouble(), color: C.cyan, onTap: () => _tabs.select(3)),
           DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
         ],
         blocks: [
           // BI26121325 (Sconl, 13 Dec 2026): the mental state card takes the fortnight's place above My day.
           const DashBlock(
-            title: 'Mental state',
-            caption: 'Mood, energy and stress, read from the notes.',
+            title: 'Mind',
+            caption: 'Mood, energy, stress, focus and rest from your notes; zero is your neutral. Tap the chart for the full view.',
             accent: C.violet,
             section: 'Mind',
             child: _MoodBlock(),
+          ),
+          // BI26121514: worth, connection and agency on their own card.
+          const DashBlock(
+            title: 'Worth',
+            caption: 'Worth, connection and agency, on the same scale.',
+            accent: Color(0xFFD9C15C),
+            child: _MoodBlock(self: true),
           ),
           DashBlock(
             section: 'Today',
@@ -210,8 +218,8 @@ class _RhythmViewState extends State<RhythmView> {
               left: left,
               ev: ev,
               focusRunning: focus != null,
-              onFocus: () => _tabs.select(2),
-              onHabits: () => _tabs.select(1),
+              onFocus: () => _tabs.select(3),
+              onHabits: () => _tabs.select(2),
             ),
           ),
         ],
@@ -434,10 +442,16 @@ class _RhythmViewState extends State<RhythmView> {
         blocks: [
           // BI26121219: the mental state lines first, from the daily notes analysis.
           const DashBlock(
-            title: 'Mental state',
-            caption: 'Mood, energy, stress, focus and rest, read from your notes each day. Tap a name to hide its line.',
+            title: 'Mind',
+            caption: 'Read from your notes each day; tap a card to bring its line forward, the chart for the full view.',
             accent: Color(0xFF3FB950),
             child: _MoodBlock(),
+          ),
+          const DashBlock(
+            title: 'Worth',
+            caption: 'Worth, connection and agency.',
+            accent: Color(0xFFD9C15C),
+            child: _MoodBlock(self: true),
           ),
           DashBlock(
             title: 'Kept each day, 30 days',
@@ -962,9 +976,11 @@ List<double> _keptByWeekday(_Model m, {int days = 84}) {
   return [for (var w = 0; w < 7; w++) due[w] == 0 ? 0.0 : kept[w] / due[w] * 100];
 }
 
-/// BI26121219: the mental state card, reading the notes analysis when it has answered.
+/// BI26121219: the Mind card (BI26121514: the Worth card with [self]), reading the notes analysis when it has answered.
+/// Smooth lines, no points; a tap on the chart opens the full view (no separate button).
 class _MoodBlock extends StatelessWidget {
-  const _MoodBlock();
+  const _MoodBlock({this.self = false});
+  final bool self;
 
   @override
   Widget build(BuildContext context) {
@@ -972,22 +988,15 @@ class _MoodBlock extends StatelessWidget {
     if (!snap.hasData && !snap.loading) snap.refresh();
     return ListenableBuilder(
       listenable: snap,
-      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MentalStateChart(
-          rows: fmt.lm(fmt.m(snap.value)['days']),
-          unavailable: !snap.hasData,
-        ),
-        // BI26121394: the full view, with every dimension, its reasons and the patterns.
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            key: const Key('open-mind-view'),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Mental state', child: MindView()))),
-            icon: const Icon(Icons.insights_rounded, size: 16),
-            label: const Text('Open the full view'),
-          ),
-        ),
-      ]),
+      builder: (context, _) => MindChart(
+        key: Key(self ? 'rhythm-worth' : 'rhythm-mind'),
+        keyPrefix: self ? 'worth' : 'mood',
+        rows: fmt.lm(fmt.m(snap.value)['days']),
+        aspects: self ? mindSelfAspects : mindStateAspects,
+        compact: true,
+        unavailable: !snap.hasData,
+        onOpen: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Mind', child: MindView()))),
+      ),
     );
   }
 }

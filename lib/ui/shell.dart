@@ -373,7 +373,7 @@ class _ShellState extends State<Shell> {
 
   // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
   // BI26121501 (Sconl, 14 Dec 2026): Command is Hub (H) and Inbox is Channels (C).
-  static const _tabLabels = ['Hub', 'Channels', 'Work', 'Life', 'Systems'];
+  static const _tabLabels = ['Hub', 'Channels', 'Work', 'Personal', 'Systems'];
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -932,7 +932,8 @@ List<PillNavItem> bottomNavItems({Widget? alerts}) => [
       const PillNavItem(icon: Icons.bolt_rounded, label: 'Hub', initial: 'H'),
       const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'C', svgAsset: 'assets/icons/nav/channels.svg'),
       // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
-      const PillNavItem(icon: Icons.person_rounded, label: 'Life', initial: 'L', svgAsset: 'assets/icons/nav/personal.svg'),
+      // Sconl, 15 Dec 2026: Life is named Personal (BI26121514).
+      const PillNavItem(icon: Icons.person_rounded, label: 'Personal', initial: 'P', svgAsset: 'assets/icons/nav/personal.svg'),
       const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
       PillNavItem(icon: Icons.settings_rounded, label: 'Systems', initial: 'S', svgAsset: 'assets/icons/nav/systems.svg', badge: alerts),
     ];
@@ -1101,7 +1102,7 @@ class MenuSheet extends StatelessWidget {
           _item(ctx, Icons.apartment_rounded, 'Corporate',
               () => go(const CorporateView(), 'Corporate')),
           // ── PERSONAL ─────────────────────────────────────────
-          const SectionLabel('Life'),
+          const SectionLabel('Personal'),
           _item(ctx, Icons.local_fire_department_rounded, 'Rhythm',
               () => go(const RhythmView(), 'Rhythm')),
           _item(ctx, Icons.school_rounded, 'iSpark',
@@ -1292,6 +1293,21 @@ class SecondaryScreen extends StatelessWidget {
         ),
       ),
       body: child,
+      // BI26121514 (Sconl, 15 Dec 2026: "let us have the bottom nav bar visible in all views including this one"): a
+      // view opened on top of the shell keeps the bar; a tap closes the stack and opens that tab.
+      bottomNavigationBar: GlobalFab.instance.shellUp
+          ? SafeArea(
+              top: false,
+              child: PillNavBar(
+                index: -1,
+                onSelect: (slot) {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  ShellJump.instance.go(navTabOfSlot[slot], 0);
+                },
+                items: bottomNavItems(),
+              ),
+            )
+          : null,
     );
   }
 }
@@ -1324,7 +1340,7 @@ class SecondaryScreen extends StatelessWidget {
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),
     'rhythm' => (const RhythmView(), 'Rhythm'),
-    'mind' || 'mood' || 'mental-state' => (const MindView(), 'Mental state'),
+    'mind' || 'mood' || 'mental-state' => (const MindView(), 'Mind'),
     'study' || 'learning' => (const LearningView(), 'iSpark'),
     'ledger-tools' || 'flot-tools' || 'float-tools' => (const LedgerToolsScreen(), 'QFloat tools'),
     'holdings' || 'finance' || 'ledger' || 'flot' || 'float' =>(const FinanceView(), 'QFloat'),

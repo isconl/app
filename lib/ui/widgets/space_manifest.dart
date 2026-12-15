@@ -25,7 +25,7 @@ const Map<String, List<String>> spaceDestinations = {
   'corporate': ['Overview', 'Entities', 'Work', 'People', 'Activity'],
   'projects-product': ['Overview', 'Building', 'Shipped', 'Platforms', 'Activity'],
   // BI26121102 (Sconl, 11 Dec 2026): the Year moves into Activity, and its slot goes to Insights, the habit analytics.
-  'rhythm': ['Overview', 'Habits', 'Focus', 'Insights', 'Activity'],
+  'rhythm': ['Overview', 'Insights', 'Habits', 'Focus', 'Activity'],
   'study': ['Overview', 'Campus', 'Tracks', 'Notes', 'Activity'],
   'ledger': ['Overview', 'Transactions', 'Plan', 'Assets', 'Activity'],
   'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Activity'],
