@@ -49,6 +49,7 @@ import 'views/practice.dart';
 import 'views/projects.dart';
 import 'views/product_pane.dart';
 import 'views/rhythm.dart';
+import 'views/mind_view.dart';
 import 'views/settings.dart';
 import 'nav_menu.dart';
 import 'status_chip.dart';
@@ -1323,6 +1324,7 @@ class SecondaryScreen extends StatelessWidget {
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),
     'rhythm' => (const RhythmView(), 'Rhythm'),
+    'mind' || 'mood' || 'mental-state' => (const MindView(), 'Mental state'),
     'study' || 'learning' => (const LearningView(), 'iSpark'),
     'ledger-tools' || 'flot-tools' || 'float-tools' => (const LedgerToolsScreen(), 'QFloat tools'),
     'holdings' || 'finance' || 'ledger' || 'flot' || 'float' =>(const FinanceView(), 'QFloat'),

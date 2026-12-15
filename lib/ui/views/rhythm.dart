@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'mind_view.dart';
+import '../shell.dart' show SecondaryScreen;
 
 import '../../app_scope.dart';
 import '../../services/focus_session.dart';
@@ -970,10 +972,22 @@ class _MoodBlock extends StatelessWidget {
     if (!snap.hasData && !snap.loading) snap.refresh();
     return ListenableBuilder(
       listenable: snap,
-      builder: (context, _) => MentalStateChart(
-        rows: fmt.lm(fmt.m(snap.value)['days']),
-        unavailable: !snap.hasData,
-      ),
+      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MentalStateChart(
+          rows: fmt.lm(fmt.m(snap.value)['days']),
+          unavailable: !snap.hasData,
+        ),
+        // BI26121394: the full view, with every dimension, its reasons and the patterns.
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const Key('open-mind-view'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Mental state', child: MindView()))),
+            icon: const Icon(Icons.insights_rounded, size: 16),
+            label: const Text('Open the full view'),
+          ),
+        ),
+      ]),
     );
   }
 }

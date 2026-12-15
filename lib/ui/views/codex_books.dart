@@ -37,8 +37,11 @@ class CodexChapter {
 }
 
 class CodexBook {
-  const CodexBook({required this.id, required this.title, this.subtitle = '', this.chapters = const []});
+  const CodexBook({required this.id, required this.title, this.subtitle = '', this.chapters = const [], this.plan = ''});
   final String id, title, subtitle;
+
+  /// The book's own plan (its _book.md), shown as its About page.
+  final String plan;
   final List<CodexChapter> chapters;
   int get written => chapters.where((c) => c.readable).length;
 
@@ -48,10 +51,16 @@ class CodexBook {
             id: fmt.s(b['id']),
             title: fmt.s(b['title']),
             subtitle: fmt.s(b['subtitle']),
+            plan: fmt.s(b['plan']),
             chapters: [for (final c in fmt.lm(b['chapters'])) CodexChapter.from(c)]..sort((a, b) => a.n.compareTo(b.n)),
           ),
       ];
 }
+
+final _gapRe = RegExp(r'`?\[gap:\s*([^\]]*)\]`?', caseSensitive: false);
+
+/// Every gap in a chapter's text, in order, for the tap-to-note list. Pure, so it is tested.
+List<String> chapterGaps(String raw) => [for (final m in _gapRe.allMatches(raw)) m.group(1)!.trim()].where((g) => g.isNotEmpty).toList();
 
 /// A chapter's markdown without its front matter, with every "[gap: ...]" line made a callout the reader draws
 /// quietly. Pure, so it is tested.
@@ -62,8 +71,10 @@ String chapterBody(String raw) {
     if (end > 0) t = t.substring(t.indexOf('\n', end + 1) + 1);
   }
   return t.split('\n').map((l) {
-    final m = RegExp(r'^\s*\[gap:\s*(.*?)\]\s*$', caseSensitive: false).firstMatch(l);
-    return m == null ? l : '> *Waiting for your memory:* ${m.group(1)}';
+    final m = RegExp(r'^\s*`?\[gap:\s*(.*?)\]`?\s*$', caseSensitive: false).firstMatch(l);
+    if (m != null) return '> *Waiting for your memory:* ${m.group(1)}';
+    // A gap inside a sentence reads as a quiet aside; the list under the chapter makes each one tappable.
+    return l.replaceAllMapped(_gapRe, (g) => '*(waiting for your memory: ${g.group(1)!.trim()})*');
   }).join('\n').trim();
 }
 
@@ -205,10 +216,47 @@ class BookScreen extends StatelessWidget {
           children: [
             Text(book.title, style: T.headline),
             if (book.subtitle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(book.subtitle, style: T.body2.copyWith(color: C.text3, fontStyle: FontStyle.italic))),
+            if (book.plan.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('codex-about'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookAbout(book: book))),
+                  icon: Icon(Icons.info_outline_rounded, size: 16, color: color),
+                  label: Text('About this book', style: T.small.copyWith(color: color)),
+                ),
+              ),
             const SizedBox(height: 14),
             Container(height: 1, color: C.border),
             ...rows,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The book's plan, read like a chapter.
+class BookAbout extends StatelessWidget {
+  const BookAbout({super.key, required this.book});
+  final CodexBook book;
+
+  @override
+  Widget build(BuildContext context) {
+    final snap = AppScope.of(context).store.detail('codex-ch', book.plan, '/api/codex/chapter?file=${Uri.encodeQueryComponent(book.plan)}');
+    return Scaffold(
+      appBar: AppBar(title: Text('About ${book.title}', style: T.body2)),
+      body: Veiled(
+        hint: false,
+        child: SnapshotView(
+          snapshot: snap,
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 96),
+          builder: (context, data) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: VeilValue(child: Markdown(chapterBody(fmt.s(fmt.m(data)['text'])), key: const Key('codex-about-body'), variant: MarkdownVariant.reading)),
+            ),
+          ),
         ),
       ),
     );
@@ -273,6 +321,30 @@ class CodexReader extends StatelessWidget {
                 child: VeilValue(child: Markdown(chapterBody(fmt.s(fmt.m(data)['text'])), variant: MarkdownVariant.reading)),
               ),
             ),
+            // Coordinator, 15 Dec 2026: each [GAP: ...] is a prompt he can tap to answer with a note.
+            if (chapterGaps(fmt.s(fmt.m(data)['text'])).isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text('WAITING FOR YOUR MEMORY', style: T.monoSmall.copyWith(fontSize: 10, color: C.callBook, letterSpacing: 1)),
+              const SizedBox(height: 8),
+              for (final (i, g) in chapterGaps(fmt.s(fmt.m(data)['text'])).indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    key: Key('codex-gap-$i'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => showNoteCard(context, spot: NoteSpot(space: 'Codex', title: book.title, where: 'Chapter ${chapter.n} · gap', quote: g)),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                      decoration: BoxDecoration(color: C.callBookBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.callBook.withValues(alpha: 0.3))),
+                      child: Row(children: [
+                        Expanded(child: VeilText(g, style: T.small.copyWith(color: C.text2, fontStyle: FontStyle.italic))),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.edit_note_rounded, size: 18, color: C.callBook),
+                      ]),
+                    ),
+                  ),
+                ),
+            ],
             if (next != null) ...[
               const SizedBox(height: 28),
               OutlinedButton.icon(

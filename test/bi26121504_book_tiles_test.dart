@@ -20,4 +20,17 @@ void main() {
     expect(find.text('The Squeeze'), findsOneWidget);
     expect(find.text('planned'), findsOneWidget);
   });
+
+  test('gaps: on their own line a callout, inside a sentence a quiet aside, and every one listed', () {
+    const raw = 'She left in [GAP: which year?] for Dubai.\n`[GAP: the name of the school]`\n';
+    expect(chapterGaps(raw), ['which year?', 'the name of the school']);
+    final body = chapterBody(raw);
+    expect(body, contains('*(waiting for your memory: which year?)*'));
+    expect(body, contains('> *Waiting for your memory:* the name of the school'));
+  });
+
+  test('a book carries its plan', () {
+    final b = CodexBook.listFrom({'books': [{'id': 'before-you-decide', 'title': 'Before You Decide', 'plan': 'before-you-decide/_book.md', 'chapters': []}]});
+    expect(b.single.plan, 'before-you-decide/_book.md');
+  });
 }

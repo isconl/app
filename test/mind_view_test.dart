@@ -1,0 +1,52 @@
+// BI26121394: the mental state view's bucket means, gaps and the day's reasons.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:isconl/ui/views/mind_view.dart';
+
+void main() {
+  final today = DateTime(2026, 12, 15);
+  Map<String, dynamic> day(int back, double mood, {Map<String, String>? why}) => {
+        'date': today.subtract(Duration(days: back)).toIso8601String().substring(0, 10),
+        'mood': mood,
+        'stress': 10 - mood,
+        if (why != null) 'why': why,
+      };
+
+  test('daily up to 28 days, then 3-day, weekly and 28-day means', () {
+    expect([7, 28, 84, 365, 3650].map(bucketDays), [1, 1, 3, 7, 28]);
+  });
+
+  test('a bucket is the mean of the days that have data; an empty bucket is a gap, never zero', () {
+    final rows = [day(0, 8), day(1, 6), day(2, 4), day(10, 5)];
+    final b = moodBuckets(rows, today, 84);
+    expect(b.length, 28);
+    expect(b.last.means['mood'], closeTo(6, 1e-9)); // today, yesterday, the day before
+    expect(b.last.n, 3);
+    expect(b[b.length - 2].means.containsKey('mood'), isFalse, reason: 'days 3 to 5 have nothing');
+    expect(b.where((x) => x.n > 0).length, 2);
+    expect(rangeMean(b, 'mood'), closeTo(23 / 4, 1e-9));
+  });
+
+  test('a 7-day range is one point per day, oldest first', () {
+    final b = moodBuckets([day(0, 9), day(6, 3)], today, 7);
+    expect(b.length, 7);
+    expect(b.first.means['mood'], 3);
+    expect(b.last.means['mood'], 9);
+    expect(bucketLabel(b.last), '15 Dec');
+  });
+
+  testWidgets('the day sheet shows each value with its reason, and says so when there is none', (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(builder: (context) => TextButton(onPressed: () => openMindDay(context, {...day(0, 7.25, why: {'mood': 'Shipped the release.'}), 'source': 'claude', 'confidence': 'high'}), child: const Text('open'))),
+      ),
+    ));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('7.3'), findsOneWidget);
+    expect(find.text('Shipped the release.'), findsOneWidget);
+    expect(find.text('No reason recorded for this day.'), findsOneWidget, reason: 'stress has a value but no reason');
+    expect(find.text('claude'), findsOneWidget);
+    expect(find.text('high confidence'), findsOneWidget);
+  });
+}

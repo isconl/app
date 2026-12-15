@@ -35,40 +35,25 @@ class DossierCard extends StatelessWidget {
       builder: (context, _) {
         final content = fmt.s(fmt.m(snap.value)['content']);
         if (content.isEmpty) {
-          // An honest blank: what a dossier will hold, and nothing invented in the meantime.
+          // Coordinator, 15 Dec 2026: no contact opens empty. With no dossier file, the people row itself is drawn in
+          // the dossier layout; while it loads, a small spinner sits under the header.
+          final card = dossierFromPerson(person);
           return Column(
             key: const Key('dossier-empty'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DossierHeader(name: name, person: person),
-              const SizedBox(height: 10),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (snap.loading) ...[const MiniSpinner(), const SizedBox(width: 10)],
-                        Expanded(
-                          child: Text(
-                            snap.loading ? 'Opening the dossier…' : 'No dossier written yet',
-                            style: T.body2.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        if (!snap.loading)
-                          TextButton(onPressed: () => snap.refresh(cold: true), child: const Text('Check again')),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'When it is written it shows what draws them and what presses on them, the read between the '
-                      'lines, the files linked from hold and every change, each claim marked observed or inferred. '
-                      'Once opened it stays on this phone.',
-                      style: T.small.copyWith(color: C.text3),
-                    ),
-                  ],
-                ),
-              ),
+              if (snap.loading) ...[
+                DossierHeader(name: name, person: person),
+                const SizedBox(height: 10),
+                const Center(child: MiniSpinner()),
+              ] else ...[
+                DossierBody(dossier: card, name: name, person: person),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: Text('From the contact card. A full dossier has not been written yet.', style: T.tiny.copyWith(color: C.text3))),
+                  TextButton(onPressed: () => snap.refresh(cold: true), child: const Text('Check again')),
+                ]),
+              ],
             ],
           );
         }
@@ -76,6 +61,34 @@ class DossierCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// The dossier a people row gives on its own: its fields as the At a glance card, nothing invented.
+Dossier dossierFromPerson(Map<String, dynamic> p) {
+  String v(String k) {
+    final x = fmt.s(p[k]).isNotEmpty ? fmt.s(p[k]) : fmt.s(p[k.toLowerCase()]);
+    return x == '-' ? '' : x;
+  }
+
+  final glance = <String>[
+    for (final (k, label) in const [
+      ('CIRCLE', 'Circle'),
+      ('GROUP', 'Group'),
+      ('ROLE', 'Role'),
+      ('MET', 'Met'),
+      ('CHANNEL', 'Channel'),
+      ('CADENCE', 'Keep in touch'),
+      ('NOTE', 'Note'),
+      ('REMEMBER', 'Remember'),
+    ])
+      if (v(k).isNotEmpty) '**$label:** ${v(k)}',
+  ];
+  final last = fmt.s(p['lastTouch']);
+  return parseDossier([
+    '## At a glance',
+    for (final g in glance) '- $g',
+    if (last.isNotEmpty) '- **Last touch:** $last',
+  ].join('\n'));
 }
 
 class DossierBody extends StatelessWidget {

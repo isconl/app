@@ -67,6 +67,12 @@ summary: Builds markets from nothing.
     expect(find.text('date not on record'), findsOneWidget);
   });
 
+  test('a contact with no dossier file gets one from its people row, nothing invented', () {
+    final d = dossierFromPerson({'NAME': 'Olive', 'CIRCLE': 'professional', 'GROUP': 'candidates', 'ROLE': '-', 'CHANNEL': 'WhatsApp', 'REMEMBER': 'prefers mornings', 'lastTouch': '2026-12-14'});
+    expect(d.glance, ['Circle: professional', 'Group: candidates', 'Channel: WhatsApp', 'Remember: prefers mornings', 'Last touch: 2026-12-14']);
+    expect(d.career, isEmpty);
+  });
+
   testWidgets('the timeline draws every role, the current one marked NOW', (t) async {
     final d = parseDossier('## Career\n- 2022 – present · Partner · Initech · Dubai\n- 2018 – 2022 · Manager · Globex\n');
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CareerTimeline(steps: d.career)))));
