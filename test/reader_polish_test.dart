@@ -72,6 +72,13 @@ void main() {
 
   testWidgets('speed and Aa both open one centred dialog holding the three speeds and the text controls', (t) async {
     final services = await pumpLesson(t);
+    // BI26121505: the buttons beside Listen are squircles, square and as tall as Listen.
+    for (final key in ['listen-speed', 'reader-aa', 'reader-changes']) {
+      final r = t.getRect(find.byKey(Key(key)));
+      expect((r.width - r.height).abs(), lessThan(1), reason: key);
+      final m = t.widget<Material>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(Material)).first);
+      expect(m.shape, isA<ContinuousRectangleBorder>(), reason: key);
+    }
     for (final key in ['listen-speed', 'reader-aa']) {
       await t.tap(find.byKey(Key(key)));
       await t.pumpAndSettle();

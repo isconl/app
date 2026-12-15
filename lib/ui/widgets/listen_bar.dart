@@ -277,23 +277,30 @@ class _ComfortButton extends StatelessWidget {
   final VoidCallback onTap;
   final Widget child;
 
+  /// BI26121505 (Sconl, 15 Dec 2026: "the buttons beside the listen button, I prefer them to be squircle"): a square
+  /// with continuous corners, the iOS app-icon curve, as tall as Listen.
+  static const size = 40.0;
+  static const shape = ContinuousRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(22)), side: BorderSide(color: C.border));
+
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: C.border),
-            borderRadius: BorderRadius.circular(20),
+      child: Material(
+        type: MaterialType.transparency,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: shape,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: child)),
           ),
-          child: child,
         ),
       ),
     );
