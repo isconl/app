@@ -7,6 +7,7 @@ import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
 import '../../data/mutations.dart' show MutationResult;
 import '../../data/note_entries.dart';
+import '../../data/note_time.dart';
 import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
 import '../note_spot.dart';
@@ -151,6 +152,7 @@ class _NoteCardState extends State<NoteCard> {
         unawaited(repo.pushOne(course: _course, file: _file).catchError((_) => MutationResult.queued()));
       }
     }
+    NoteTime.instance.pause();
     _controller.removeListener(_onChanged);
     _controller.dispose();
     _refocus?.cancel();
@@ -298,6 +300,9 @@ class _NoteCardState extends State<NoteCard> {
     if (_controller.text == _lastText) return;
     _continueBullets();
     _lastText = _controller.text;
+    // BI26121520: active writing time per page, for the notes analytics.
+    _applyField();
+    NoteTime.instance.tick(_currentId, _now(), db: widget.repository == null ? AppScope.maybeOf(context)?.db : null);
     setState(() => _state = NoteCardState.typing);
     _localTimer?.cancel();
     _sendTimer?.cancel();

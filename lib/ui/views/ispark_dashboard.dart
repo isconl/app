@@ -34,6 +34,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart' show MiniSpinner;
 import 'learning.dart' show LearningGroup;
 import '../widgets/activity_timeline.dart';
+import '../widgets/notes_analytics.dart' show NotesAnalyticsPanel;
 
 /// Builds [LearningStats] for the library snapshot [data], live.
 class LearningStatsBuilder extends StatefulWidget {
@@ -414,14 +415,17 @@ class IsparkDashboard extends StatelessWidget {
   Widget build(BuildContext context) => LearningStatsBuilder(
         data: data,
         showSources: true,
-        builder: (context, s, tracks, a) => IsparkCharts(stats: s, tracks: tracks, activity: a),
+        builder: (context, s, tracks, a) => IsparkCharts(stats: s, tracks: tracks, activity: a, notes: const NotesAnalyticsPanel()),
       );
 }
 
 /// The dashboard's charts for given numbers (no loading), so it can be drawn from a test.
 class IsparkCharts extends StatelessWidget {
-  const IsparkCharts({super.key, required this.stats, required this.tracks, required this.activity});
+  const IsparkCharts({super.key, required this.stats, required this.tracks, required this.activity, this.notes});
   final LearningStats stats;
+
+  /// BI26121520: the notes analytics, drawn under their own section head after At a glance.
+  final Widget? notes;
   final Map<String, TrackInfo> tracks;
   final LearningActivity activity;
 
@@ -437,6 +441,7 @@ class IsparkCharts extends StatelessWidget {
             // (At a glance, Rhythm, Progress) so the long page reads in parts.
             const _Section('At a glance', first: true),
             SpaceDashboard(glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
+            if (notes != null) ...[const _Section('Notes'), notes!],
             const _Section('Rhythm'),
             _last30(s),
             _pair(_DashPairs.after30(s)),
