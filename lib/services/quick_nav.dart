@@ -26,24 +26,41 @@ class QuickNavItem {
 const quickNavSkip = {'hub'};
 
 /// [days] is oldest first, each a map of `tab.open:<space>/<tab>` (or any key) to that day's count; the last is today.
+///
+/// BI26121520 (Sconl, 15 Dec 2026: "tracks the time spent in a view, not just the number of opens ... prioritize and
+/// rank based on actual time spent on a view"): [seconds] (same days, `tab.time:<space>/<tab>` seconds) now leads.
+/// Each minute on screen scores 1; each open adds only [openWeight], so a view opened in passing ranks below one he
+/// actually stays in. Without timers (older days) opens still rank.
 List<QuickNavItem> rankQuickNav(
   List<Map<String, int>> days, {
+  List<Map<String, int>> seconds = const [],
   int max = 8,
   double halfLifeDays = 7,
+  double openWeight = 0.25,
   Set<String> skip = quickNavSkip,
 }) {
   final score = <String, double>{};
-  for (var i = 0; i < days.length; i++) {
-    final age = days.length - 1 - i;
-    final weight = math.pow(0.5, age / halfLifeDays).toDouble();
-    days[i].forEach((k, v) {
-      if (!k.startsWith('tab.open:') || v <= 0) return;
-      final id = k.substring('tab.open:'.length);
+  void add(Map<String, int> day, String prefix, double weight, double per) {
+    day.forEach((k, v) {
+      if (!k.startsWith(prefix) || v <= 0) return;
+      final id = k.substring(prefix.length);
       final slash = id.indexOf('/');
       if (slash <= 0 || slash == id.length - 1) return;
       if (skip.contains(id.substring(0, slash))) return;
-      score[id] = (score[id] ?? 0) + v * weight;
+      score[id] = (score[id] ?? 0) + v * per * weight;
     });
+  }
+
+  final timed = seconds.any((d) => d.keys.any((k) => k.startsWith('tab.time:')));
+  for (var i = 0; i < days.length; i++) {
+    final age = days.length - 1 - i;
+    final weight = math.pow(0.5, age / halfLifeDays).toDouble();
+    add(days[i], 'tab.open:', weight, timed ? openWeight : 1);
+  }
+  for (var i = 0; i < seconds.length; i++) {
+    final age = seconds.length - 1 - i;
+    final weight = math.pow(0.5, age / halfLifeDays).toDouble();
+    add(seconds[i], 'tab.time:', weight, 1 / 60);
   }
   final ranked = score.entries.toList()
     ..sort((a, b) {

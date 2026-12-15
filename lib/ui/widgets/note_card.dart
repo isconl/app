@@ -258,6 +258,7 @@ class _NoteCardState extends State<NoteCard> {
       );
       _entries = [..._entries, e];
       _currentId = e.id;
+      NoteTime.instance.rename(NoteTime.pendingId, e.id);
       return;
     }
     final old = _entries[i];
@@ -300,9 +301,9 @@ class _NoteCardState extends State<NoteCard> {
     if (_controller.text == _lastText) return;
     _continueBullets();
     _lastText = _controller.text;
-    // BI26121520: active writing time per page, for the notes analytics.
-    _applyField();
-    NoteTime.instance.tick(_currentId, _now(), db: widget.repository == null ? AppScope.maybeOf(context)?.db : null);
+    // BI26121520: active writing time per page, for the notes analytics (a page not yet made times under a pending
+    // key, renamed when _applyField gives it its id).
+    NoteTime.instance.tick(_currentId ?? NoteTime.pendingId, _now(), db: widget.repository == null ? AppScope.maybeOf(context)?.db : null);
     setState(() => _state = NoteCardState.typing);
     _localTimer?.cancel();
     _sendTimer?.cancel();

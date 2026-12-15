@@ -1,4 +1,4 @@
-/// BI26121213: the hub's quick way into the views Sconl opens most, two rows, ranked from his own use on this phone
+/// BI26121213: the hub's quick way into (BI26121520: named Revisit, one word, ranked by time spent), the views Sconl opens most, two rows, ranked from his own use on this phone
 /// and his other phones (lib/services/quick_nav.dart). Offline by design: the counts live on the phone.
 library;
 
@@ -13,10 +13,13 @@ import 'space_header.dart';
 import 'space_manifest.dart';
 
 class QuickNavCard extends StatefulWidget {
-  const QuickNavCard({super.key, this.days, this.onOpen});
+  const QuickNavCard({super.key, this.days, this.seconds, this.onOpen});
 
   /// Tests supply the day counts (oldest first); the app reads 30 days of analytics.
   final Future<List<Map<String, int>>> Function()? days;
+
+  /// Tests supply the day timers (oldest first, seconds); the app reads them from the same 30 days.
+  final Future<List<Map<String, int>>> Function()? seconds;
   final void Function(QuickNavItem item)? onOpen;
 
   @override
@@ -27,15 +30,21 @@ class _QuickNavCardState extends State<QuickNavCard> {
   late final Future<List<QuickNavItem>> _items = _load();
 
   Future<List<QuickNavItem>> _load() async {
-    List<Map<String, int>> days;
+    List<Map<String, int>> days, secs;
     try {
-      days = widget.days != null
-          ? await widget.days!()
-          : [for (final d in (await Analytics.instance.window(30)).days) d.counts];
+      if (widget.days != null) {
+        days = await widget.days!();
+        secs = widget.seconds != null ? await widget.seconds!() : const [];
+      } else {
+        final w = (await Analytics.instance.window(30)).days;
+        days = [for (final d in w) d.counts];
+        secs = [for (final d in w) d.seconds];
+      }
     } catch (_) {
       days = const [];
+      secs = const [];
     }
-    final ranked = rankQuickNav(days);
+    final ranked = rankQuickNav(days, seconds: secs);
     // Fewer than five with history: top up with a sensible first set, never repeating one already there.
     if (ranked.length < 5) {
       for (final (space, tab) in quickNavStarters) {
@@ -68,7 +77,7 @@ class _QuickNavCardState extends State<QuickNavCard> {
             Row(children: [
               const Icon(Icons.bolt_rounded, size: 15, color: C.green),
               const SizedBox(width: 6),
-              Text('JUMP BACK IN', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
+              Text('REVISIT', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
             ]),
             const SizedBox(height: 10),
             for (var r = 0; r < rows.length; r++)

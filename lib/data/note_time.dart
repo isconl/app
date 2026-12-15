@@ -17,11 +17,14 @@ class NoteTime {
   static const key = 'notes.time.v1';
   static const idleCap = Duration(seconds: 45);
 
+  /// The key a new page's time is kept under until the page has an id.
+  static const pendingId = '_pending';
+
   final Map<String, int> _ms = {};
   bool _loaded = false;
   String? _lastId;
   DateTime? _lastAt;
-  Timer? _flush;
+  int _ticks = 0;
   AppDb? _db;
 
   Map<String, int> get all => Map.unmodifiable(_ms);
@@ -53,14 +56,18 @@ class NoteTime {
         final add = gap > idleCap ? idleCap : gap;
         _ms[entryId] = (_ms[entryId] ?? 0) + add.inMilliseconds;
       }
-    } else if (_lastAt != null && _lastId == null && now.difference(_lastAt!) <= idleCap) {
-      // The first keystroke of a new page: the page id did not exist until this keystroke made it.
-      _ms[entryId] = (_ms[entryId] ?? 0) + now.difference(_lastAt!).inMilliseconds;
     }
     _lastId = entryId;
     _lastAt = now;
-    _flush?.cancel();
-    _flush = Timer(const Duration(seconds: 3), save);
+    // Saved every 40 keystrokes and when the card closes; no timer, so nothing outlives the card.
+    if (++_ticks % 40 == 0) unawaited(save());
+  }
+
+  /// A pending page got its id: its time moves across.
+  void rename(String from, String to) {
+    final v = _ms.remove(from);
+    if (v != null) _ms[to] = (_ms[to] ?? 0) + v;
+    if (_lastId == from) _lastId = to;
   }
 
   /// The card closed: the next keystroke starts a fresh run.
@@ -72,6 +79,7 @@ class NoteTime {
 
   Future<void> save() async {
     final db = _db;
+    _ms.remove(pendingId);
     if (db == null || _ms.isEmpty) return;
     try {
       if (!_loaded) {
@@ -92,6 +100,5 @@ class NoteTime {
     _loaded = false;
     _lastId = null;
     _lastAt = null;
-    _flush?.cancel();
   }
 }

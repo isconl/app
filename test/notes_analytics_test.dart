@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/data/note_time.dart';
 import 'package:isconl/data/notes_analytics.dart';
+import 'package:isconl/services/quick_nav.dart';
 import 'package:isconl/ui/widgets/notes_analytics.dart';
 
 NotePoint p(String id, DateTime at, {int words = 10, String space = 'iSpark', String course = '', String distilled = '', int ms = 0}) =>
@@ -80,5 +81,17 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: NotesAnalytics(points: const [], now: now)))));
     await tester.pumpAndSettle();
     expect(find.text('No notes in this period'), findsWidgets);
+  });
+
+  test('Revisit ranks by time on screen, not opens', () {
+    final opens = [
+      {'tab.open:rhythm/Overview': 10, 'tab.open:study/Tracks': 1},
+    ];
+    final secs = [
+      {'tab.time:rhythm/Overview': 60, 'tab.time:study/Tracks': 1800},
+    ];
+    final r = rankQuickNav(opens, seconds: secs);
+    expect(r.first.tab, 'Tracks');
+    expect(rankQuickNav(opens).first.tab, 'Overview');
   });
 }
