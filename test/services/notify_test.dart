@@ -72,11 +72,13 @@ void main() {
   });
 
   group('BI26112929 notification switches', () {
-    test('everything starts on; a switch is kept and restored', () async {
+    test('everything starts on but the Read later nudge; a switch is kept and restored', () async {
       final kv = MemoryKv();
       final a = NotifyPrefs();
       await a.attach(kv);
-      expect(a.onCount, NotifyKind.values.length);
+      expect(a.onCount, NotifyKind.values.length - NotifyKind.offByDefault.length);
+      expect(a.allows(NotifyKind.readLaterEvening), isFalse);
+      await a.setReadLaterTime(21 * 60 + 30);
       await a.set(NotifyKind.weatherRain, false);
       await a.setBlockLead(10);
       await a.setUseLocation(false);
@@ -86,6 +88,8 @@ void main() {
       expect(b.allows(NotifyKind.timeBlocks), isTrue);
       expect(b.blockLeadMin, 10);
       expect(b.useLocation, isFalse);
+      expect(b.readLaterMin, 21 * 60 + 30);
+      expect(b.allows(NotifyKind.readLaterEvening), isFalse);
       await b.setAll(false);
       expect(b.onCount, 0);
     });

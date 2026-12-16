@@ -48,6 +48,7 @@ class AlertService {
   static const _blockSlots = 32;
   static const _morningId = 9600;
   static const _rainId = 9601;
+  static const _readLaterId = 9602;
 
   /// BI26112929: the per-kind switches. Every show and schedule below asks first.
   NotifyPrefs prefs = NotifyPrefs.instance;
@@ -71,6 +72,7 @@ class AlertService {
         if (p.startsWith(tripPayloadPrefix)) onTrip?.call(p.substring(tripPayloadPrefix.length));
         if (p.startsWith(slateRowPayloadPrefix)) onSlateRow?.call(p.substring(slateRowPayloadPrefix.length));
         if (p == blocksPayload || p == weatherPayload || p == focusPayload) onOpen?.call(p);
+        if (p == readLaterPayload) onReadLater?.call();
         // BI26121102 / BI26121320: a habit reminder. Done ticks the habit for its day, Missed books it as missed; a
         // tap on the body opens Rhythm.
         if (p.startsWith(habitPayloadPrefix) || p.startsWith(reminderPayloadPrefixConst)) {
@@ -374,6 +376,32 @@ class AlertService {
   }
 
   static const weatherPayload = 'weather';
+  static const readLaterPayload = 'read-later';
+
+  /// BI26102009: the optional evening Read later nudge. Off by default; one at a time; never in the night (the
+  /// lights-out hours), so a time set inside them simply does not fire.
+  Future<void> scheduleReadLaterNudge(({DateTime at, String title, String body})? n) async {
+    if (!_ready) return;
+    await _plugin.cancel(_readLaterId);
+    if (n == null || !_on(NotifyKind.readLaterEvening)) return;
+    if (LightsOut.instance.isNight(n.at.toLocal())) return;
+    await _plugin.zonedSchedule(
+      _readLaterId,
+      n.title,
+      n.body,
+      tz.TZDateTime.from(n.at.toUtc(), tz.UTC),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'isconl_read_later',
+          'Read later',
+          channelDescription: 'One evening note naming something saved to read',
+          importance: Importance.low,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: readLaterPayload,
+    );
+  }
 
   /// BI26112929: rain likely within two hours. Shown at once; the caller limits it to one every three hours.
   Future<void> showRainComing(String text, String place) async {
@@ -399,6 +427,9 @@ class AlertService {
 
   /// Opens the screen a block or weather notification belongs to.
   void Function(String payload)? onOpen;
+
+  /// BI26102009: a tap on the Read later nudge.
+  void Function()? onReadLater;
 
   /// BI26121102 / BI26121320: a habit reminder was answered: the habit id, its day (yyyy-mm-dd), and the answer:
   /// `done`, `missed`, or null for a tap on the body.

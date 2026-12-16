@@ -14,6 +14,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/reader.dart';
 import 'channel_subs.dart' show DeckBoardScreen, DeckDraftScreen;
+import 'learning.dart' show LessonScreen;
 
 /// Shown when the server does not serve /api/read-later yet (hub answered 404).
 const readLaterNotServed = EmptyState('Read later is not on the server yet',
@@ -93,7 +94,14 @@ class _ReadLaterButtonState extends State<ReadLaterButton> {
 Future<void> openReadLaterItem(BuildContext context, ReadLaterItem item, {void Function(String course, String file)? onOpenModule}) async {
   switch (item.source) {
     case 'module':
-      if (onOpenModule != null && item.course.isNotEmpty) onOpenModule(item.course, item.file);
+      if (item.course.isEmpty) return;
+      if (onOpenModule != null) {
+        onOpenModule(item.course, item.file);
+      } else {
+        // Opened from the notification, without the course list: the module still opens, at its saved place.
+        await Navigator.push<void>(
+            context, MaterialPageRoute(builder: (_) => LessonScreen(course: item.course, file: item.file, title: item.title, status: 'started')));
+      }
     case 'slate':
       await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => SlateDocScreen(docKey: item.ref, title: item.title)));
     case 'deck':

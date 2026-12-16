@@ -141,3 +141,16 @@ dynamic readLaterMarkLocal(dynamic current, {required String id, required bool r
   ];
   return _withItems(current, items);
 }
+
+/// BI26102009: the evening nudge. The next time at [minuteOfDay] (today if it is still ahead, else tomorrow), naming
+/// the newest unread item and how many more wait. Null when nothing unread is saved.
+({DateTime at, String title, String body})? readLaterNudge(dynamic data, DateTime now, int minuteOfDay) {
+  final unread = readLaterItems(data).where((i) => !i.read).toList();
+  if (unread.isEmpty) return null;
+  var at = DateTime(now.year, now.month, now.day, minuteOfDay ~/ 60, minuteOfDay % 60);
+  if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, minuteOfDay ~/ 60, minuteOfDay % 60);
+  final more = unread.length - 1;
+  final title = unread.length == 1 ? '1 thing saved to read' : '${unread.length} things saved to read';
+  final body = more == 0 ? unread.first.title : '${unread.first.title}, and $more more';
+  return (at: at, title: title, body: body);
+}

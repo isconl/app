@@ -23,7 +23,12 @@ enum NotifyKind {
   weatherRain('Rain coming', 'When rain is likely in the next two hours'),
   habits('Habit reminders', 'At the times set on each habit, asking whether it is done'),
   focus('Focus session', 'When a focus session reaches its planned end'),
-  reminders('Reminders', 'Things to do, repeating until checked off');
+  reminders('Reminders', 'Things to do, repeating until checked off'),
+  // BI26102009: off until Sconl turns it on.
+  readLaterEvening('Read later', 'One evening note naming something you saved to read');
+
+  /// Kinds that start off: a nudge nobody asked for is noise.
+  static const offByDefault = {NotifyKind.readLaterEvening};
 
   const NotifyKind(this.label, this.detail);
   final String label;
@@ -38,7 +43,10 @@ class NotifyPrefs extends ChangeNotifier {
   static const leads = [0, 5, 10, 15];
 
   ConsoleKeyValue? _store;
-  final Map<NotifyKind, bool> _on = {for (final k in NotifyKind.values) k: true};
+  final Map<NotifyKind, bool> _on = {for (final k in NotifyKind.values) k: !NotifyKind.offByDefault.contains(k)};
+
+  /// BI26102009: minute of the day the Read later nudge comes (20:00 by default).
+  int readLaterMin = 20 * 60;
 
   /// Minutes before a block starts that its notification comes.
   int blockLeadMin = 5;
@@ -80,6 +88,7 @@ class NotifyPrefs extends ChangeNotifier {
     if (j['blockLeadMin'] is int && leads.contains(j['blockLeadMin'])) blockLeadMin = j['blockLeadMin'] as int;
     if (j['weatherMorningMin'] is int) weatherMorningMin = (j['weatherMorningMin'] as int).clamp(0, 1439);
     if (j['useLocation'] is bool) useLocation = j['useLocation'] as bool;
+    if (j['readLaterMin'] is int) readLaterMin = (j['readLaterMin'] as int).clamp(0, 1439);
     if (j['rainThreshold'] is int) rainThreshold = (j['rainThreshold'] as int).clamp(10, 100);
   }
 
@@ -89,6 +98,7 @@ class NotifyPrefs extends ChangeNotifier {
         'weatherMorningMin': weatherMorningMin,
         'useLocation': useLocation,
         'rainThreshold': rainThreshold,
+        'readLaterMin': readLaterMin,
       };
 
   Future<void> set(NotifyKind k, bool v) async {
@@ -111,6 +121,11 @@ class NotifyPrefs extends ChangeNotifier {
 
   Future<void> setWeatherMorning(int minuteOfDay) async {
     weatherMorningMin = minuteOfDay.clamp(0, 1439);
+    await _save();
+  }
+
+  Future<void> setReadLaterTime(int minuteOfDay) async {
+    readLaterMin = minuteOfDay.clamp(0, 1439);
     await _save();
   }
 

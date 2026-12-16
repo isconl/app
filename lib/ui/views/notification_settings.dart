@@ -108,6 +108,27 @@ class NotificationSettingsView extends StatelessWidget {
               ),
             ]),
             _toggle(prefs, NotifyKind.weatherRain),
+            // BI26102009: the Read later nudge, off by default, at the hour Sconl picks.
+            _section('Reading'),
+            _toggle(prefs, NotifyKind.readLaterEvening, extra: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('read-later-time'),
+                  icon: const Icon(Icons.schedule_rounded, size: 16),
+                  label: Text('At ${_hm(prefs.readLaterMin)}'),
+                  onPressed: !prefs.allows(NotifyKind.readLaterEvening)
+                      ? null
+                      : () async {
+                          final t = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay(hour: prefs.readLaterMin ~/ 60, minute: prefs.readLaterMin % 60),
+                          );
+                          if (t != null) await prefs.setReadLaterTime(t.hour * 60 + t.minute);
+                        },
+                ),
+              ),
+            ]),
             _section('Agent'),
             _toggle(prefs, NotifyKind.agentAlerts),
             _toggle(prefs, NotifyKind.slateCloses),

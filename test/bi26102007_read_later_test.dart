@@ -92,4 +92,14 @@ void main() {
     expect(services.outbox.pending, 1);
     expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
   });
+
+  test('BI26102009: the nudge names the newest unread item, at the chosen hour, today or tomorrow', () {
+    final early = readLaterNudge(list, DateTime(2026, 12, 16, 18), 20 * 60)!;
+    expect(early.at, DateTime(2026, 12, 16, 20));
+    expect(early.title, '2 things saved to read');
+    expect(early.body, 'A page, and 1 more');
+    expect(readLaterNudge(list, DateTime(2026, 12, 16, 21), 20 * 60)!.at, DateTime(2026, 12, 17, 20));
+    final allRead = readLaterMarkLocal(readLaterMarkLocal(list, id: 'rl1', read: true), id: 'rl2', read: true);
+    expect(readLaterNudge(allRead, DateTime(2026, 12, 16, 18), 20 * 60), isNull);
+  });
 }

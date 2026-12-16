@@ -14,6 +14,7 @@ import 'package:geolocator/geolocator.dart';
 import '../app_scope.dart';
 import '../console/console_services.dart' show SnapshotKeyValue;
 import '../data/db.dart';
+import '../data/read_later.dart' show readLaterNudge;
 import '../util/day_blocks.dart';
 import '../util/fmt.dart' as fmt;
 import 'alerts.dart';
@@ -54,6 +55,17 @@ class NotifyCenter {
     unawaited(s.store.dayBlock.refresh());
     await _planBlocks();
     _planWeather();
+    // BI26102009: the Read later nudge follows the list.
+    s.mutations.readLater.addListener(_planReadLater);
+    _planReadLater();
+  }
+
+  void _planReadLater() {
+    final s = _s;
+    if (s == null) return;
+    final n = _prefs.allows(NotifyKind.readLaterEvening) ? readLaterNudge(s.mutations.readLater.value, DateTime.now(), _prefs.readLaterMin) : null;
+    unawaited(AlertService.instance.scheduleReadLaterNudge(n));
+    if (n != null && s.mutations.readLater.value == null) unawaited(s.mutations.readLater.hydrate());
   }
 
   void _onPrefs() {
@@ -61,6 +73,7 @@ class NotifyCenter {
     if (s == null) return;
     unawaited(_planBlocks());
     _planWeather();
+    _planReadLater();
     unawaited(replanDayClose(s));
     if (_prefs.useLocation != _lastUseLocation) {
       _lastUseLocation = _prefs.useLocation;

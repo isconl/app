@@ -40,6 +40,7 @@ import 'ui/adaptive_shell.dart';
 import 'ui/app_route.dart';
 import 'ui/shell.dart' show openNavRoute;
 import 'ui/login.dart';
+import 'ui/views/read_later.dart' show ReadLaterScreen;
 import 'ui/views/day_close.dart';
 import 'readiness/readiness_host.dart';
 import 'ui/widgets/journal_access.dart';
@@ -250,6 +251,11 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     AlertService.instance.onOpen = (payload) {
       final ctx = rootNavigatorKey.currentContext;
       if (ctx != null && ctx.mounted) openNavRoute(ctx, payload == AlertService.blocksPayload || payload == AlertService.focusPayload ? 'rhythm' : 'calendar');
+    };
+    // BI26102009: tapping the Read later nudge opens the list.
+    AlertService.instance.onReadLater = () {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const ReadLaterScreen()));
     };
     // BI26101529: tapping a slate-close notification opens the Slate tab.
     AlertService.instance.onSlateRow = (_) {
