@@ -855,6 +855,12 @@ class _NoteCardState extends State<NoteCard> {
     );
   }
 
+  void _focusAtEnd() {
+    _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    _focus.requestFocus();
+    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  }
+
   Widget _page() {
     final cur = _current;
     return KeyedSubtree(
@@ -894,6 +900,14 @@ class _NoteCardState extends State<NoteCard> {
             ),
           ),
           if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
+          // BI26121601 (Sconl, 16 Dec 2026): a tap anywhere below the text opens the keyboard at the end of the note,
+          // not only a tap on the first lines.
+          GestureDetector(
+            key: const Key('note-tap-area'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _focusAtEnd,
+            child: const SizedBox(height: 320),
+          ),
         ],
       ),
     );

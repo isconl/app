@@ -965,43 +965,15 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: services.sync,
-      builder: (context, _) {
-        final n = services.sync.newAlerts;
-        return PillNavBar(
-          index: navSlotOfTab[tab],
-          onSelect: (slot) => onTab(navTabOfSlot[slot]),
-          items: bottomNavItems(alerts: n > 0 ? _AlertCount(n) : null),
-        );
-      },
+    // BI26121601 (Sconl, 16 Dec 2026): the green alert count on the Systems tab is gone; alerts live in Hub · Alerts.
+    return PillNavBar(
+      index: navSlotOfTab[tab],
+      onSelect: (slot) => onTab(navTabOfSlot[slot]),
+      items: bottomNavItems(),
     );
   }
 }
 
-
-class _AlertCount extends StatelessWidget {
-  const _AlertCount(this.n);
-  final int n;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: C.green,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      constraints: const BoxConstraints(minWidth: 15),
-      child: Text(
-        n > 99 ? '99' : '$n',
-        textAlign: TextAlign.center,
-        style: T.monoSmall.copyWith(
-            color: C.textInverse, fontSize: 8.5, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-}
 
 /// Grouped navigation, mirroring the web sidebar exactly.
 class MenuSheet extends StatelessWidget {

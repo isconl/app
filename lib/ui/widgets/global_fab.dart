@@ -82,7 +82,7 @@ class GlobalFab extends ChangeNotifier {
   List<GlobalFabExtra> get extras {
     final ends = ScrollEnds.instance.button();
     final view = _viewButtons.values.toList()..sort((a, b) => a.$1.compareTo(b.$1));
-    return [if (ends != null) ends, ..._extras, for (final v in view) v.$2];
+    return [?ends, ..._extras, for (final v in view) v.$2];
   }
 
   /// True while the fan is open; the space rail steps aside then (BI26121212).
@@ -443,13 +443,18 @@ class ScrollEnds extends ChangeNotifier {
   ScrollPosition? _pos;
   bool _down = true;
 
+  // BI26121601 (Sconl, 16 Dec 2026: the button "does not scroll in some views"): there was a depth limit of 3, so a
+  // list inside a space's rail, a sub-tab and a page view never registered, and a list that had left the screen kept
+  // the button pointing at a dead position. Now any vertical list at any depth counts, a short inner list never takes
+  // over from a long one, and a position whose list is gone is dropped.
   void track(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical || n.depth > 3) return;
+    if (n.metrics.axis != Axis.vertical) return;
     final ctx = n.context;
     if (ctx == null) return;
     final state = Scrollable.maybeOf(ctx);
     final pos = state?.position;
-    if (pos == null || !pos.hasContentDimensions) return;
+    if (pos == null || !pos.hasContentDimensions || !pos.hasViewportDimension) return;
+    if (!identical(pos, _pos) && !_isLong(pos) && _live(_pos) && _long) return;
     final down = pos.pixels < (pos.maxScrollExtent / 2);
     final changed = !identical(pos, _pos) || down != _down;
     _pos = pos;
@@ -457,14 +462,24 @@ class ScrollEnds extends ChangeNotifier {
     if (changed) GlobalFab.instance.refresh();
   }
 
-  bool get _long {
-    final p = _pos;
-    if (p == null || !p.hasContentDimensions || !p.hasViewportDimension) return false;
+  static bool _live(ScrollPosition? p) {
+    if (p == null) return false;
+    final c = p.context;
+    return c is State && (c as State).mounted;
+  }
+
+  static bool _isLong(ScrollPosition p) {
     try {
-      return p.maxScrollExtent > p.viewportDimension * 1.5;
+      return p.hasContentDimensions && p.hasViewportDimension && p.maxScrollExtent > p.viewportDimension * 1.5;
     } catch (_) {
       return false;
     }
+  }
+
+  bool get _long {
+    final p = _pos;
+    if (!_live(p)) return false;
+    return _isLong(p!);
   }
 
   GlobalFabExtra? button() {
@@ -476,6 +491,7 @@ class ScrollEnds extends ChangeNotifier {
       onTap: () {
         final p = _pos;
         if (p == null || !_long) return;
+        GlobalFab.instance.refresh();
         final to = _down ? p.maxScrollExtent : p.minScrollExtent;
         final ms = (300 + (to - p.pixels).abs() / 20).clamp(300, 900).round();
         p.animateTo(to, duration: Duration(milliseconds: ms), curve: Curves.easeOutCubic);

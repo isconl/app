@@ -154,7 +154,7 @@ class SpaceOverview extends StatelessWidget {
                 DashStat(
                   label: 'Visits today',
                   value: u.todayOpens.toDouble(),
-                  icon: Icons.login_rounded,
+                  icon: Icons.door_front_door_outlined,
                   color: const Color(0xFF58A6FF),
                   sub: '${u.weekOpens} this week',
                   detail: (_) => DashBreakdown(items: u.tabOpens),

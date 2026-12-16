@@ -40,7 +40,7 @@ class ActivityEntry {
 
 /// The icon and colour a kind takes when an entry names none.
 (IconData, Color) activityLook(String kind) => switch (kind) {
-      'visit' => (Icons.login_rounded, const Color(0xFF58A6FF)),
+      'visit' => (Icons.door_front_door_outlined, const Color(0xFF58A6FF)),
       'time' => (Icons.timer_outlined, C.cyan),
       'change' => (Icons.edit_rounded, C.amber),
       'queued' => (Icons.cloud_upload_outlined, C.text3),
