@@ -87,7 +87,7 @@ class Markdown extends StatelessWidget {
         (_reading
             ? T.body.copyWith(
                 fontSize: 15.5, height: 1.72 + ReaderPrefs.instance.lineBoost, color: C.text, letterSpacing: 0.1)
-            : T.body2.copyWith(color: C.text, height: 1.55));
+            : T.prose.copyWith(color: C.text));
     final changeNotes = <ChangeNote>[];
     final blocks = _parseBlocks(source, changeNotes);
     final figures = _figuresOf(blocks);

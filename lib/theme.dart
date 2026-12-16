@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme_tokens.dart';
+import 'util/reader_prefs.dart';
 
 /// The app's colour, type and size names. The values come from theme_tokens.dart, which is generated
 /// from limelight's tokens.json (BL26100903); change a value there, not here. The names stay the same
@@ -112,7 +113,15 @@ class T {
   /// The small monospace status line: the app-bar status chip and the checkpoint card share it.
   static final statusMono = monoSmall.copyWith(fontSize: 11, color: C.text3);
 
-  static TextStyle w500(TextStyle s) => s.copyWith(fontWeight: FontWeight.w500);
+  /// BI26121606 (Sconl, 16 Dec 2026: body text "too small"): the one style for reading text outside the reader:
+  /// descriptions, reasons, summaries, dossier lines. It is the module reader's paragraph (16.5 at M) and line height
+  /// (1.65), and it follows his reader settings: the S/M/L/XL size and relaxed spacing.
+  static TextStyle get prose {
+    final p = ReaderPrefs.instance;
+    return body.copyWith(fontSize: 16.5 * ReaderPrefs.sizeScales[p.sizeStep] / ReaderPrefs.sizeScales[1], height: 1.65 + p.lineBoost, color: C.text2);
+  }
+
+    static TextStyle w500(TextStyle s) => s.copyWith(fontWeight: FontWeight.w500);
   static TextStyle w600(TextStyle s) => s.copyWith(fontWeight: FontWeight.w600);
   static TextStyle c(TextStyle s, Color color) => s.copyWith(color: color);
 }

@@ -133,9 +133,9 @@ class DossierBody extends StatelessWidget {
                           if (at > 0)
                             TextSpan(
                               text: '${line.substring(0, at)}  ',
-                              style: T.small.copyWith(color: C.text3, fontWeight: FontWeight.w600),
+                              style: T.prose.copyWith(color: C.text3, fontWeight: FontWeight.w600),
                             ),
-                          TextSpan(text: at > 0 ? line.substring(at + 2) : line, style: T.small),
+                          TextSpan(text: at > 0 ? line.substring(at + 2) : line, style: T.prose),
                         ])),
                         if (tags.isNotEmpty) EvidenceChips(tags),
                       ]);
@@ -263,7 +263,7 @@ class DossierBody extends StatelessWidget {
                               children: [
                                 if (d.changes[i].date.isNotEmpty)
                                   Text(d.changes[i].date, style: T.monoSmall.copyWith(color: C.greenBright)),
-                                Text(d.changes[i].text, style: T.small.copyWith(color: C.text2)),
+                                Text(d.changes[i].text, style: T.prose),
                               ],
                             ),
                           ),
@@ -335,7 +335,7 @@ class _List extends StatelessWidget {
                     child: Builder(builder: (context) {
                       final (line, tags) = splitEvidence(s);
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(line, style: T.small),
+                        Text(line, style: T.prose),
                         if (tags.isNotEmpty) EvidenceChips(tags),
                       ]);
                     }),
@@ -479,7 +479,7 @@ class DossierHeader extends StatelessWidget {
               ],
               if (summary.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(summary, key: const Key('dossier-summary'), textAlign: TextAlign.center, style: T.small.copyWith(color: C.text3, height: 1.45, fontStyle: FontStyle.italic)),
+                Text(summary, key: const Key('dossier-summary'), textAlign: TextAlign.center, style: T.prose.copyWith(color: C.text3, fontStyle: FontStyle.italic)),
               ],
               const SizedBox(height: 12),
               Wrap(

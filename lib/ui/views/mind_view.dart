@@ -757,7 +757,7 @@ class _MindInsightsState extends State<MindInsights> {
                               padding: const EdgeInsets.only(top: 10),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 if (fmt.s(p['text']).isNotEmpty)
-                                  VeilText(toSecondPerson(fmt.s(p['text'])), style: T.body.copyWith(color: C.text, height: 1.6)),
+                                  VeilText(toSecondPerson(fmt.s(p['text'])), style: T.prose.copyWith(color: C.text)),
                                 if (evidence.isNotEmpty) ...[
                                   const SizedBox(height: 12),
                                   Container(
@@ -771,7 +771,7 @@ class _MindInsightsState extends State<MindInsights> {
                                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Text('THE EVIDENCE', style: T.monoSmall.copyWith(fontSize: 9.5, color: accent, letterSpacing: 0.9)),
                                       const SizedBox(height: 4),
-                                      VeilText(toSecondPerson(evidence), style: T.body2.copyWith(color: C.text2, height: 1.55)),
+                                      VeilText(toSecondPerson(evidence), style: T.prose),
                                     ]),
                                   ),
                                 ],
@@ -932,7 +932,7 @@ void openMindDayOn(BuildContext context, DateTime day, Map<String, dynamic>? r) 
   _popup(context, key: const Key('mind-day-empty'), children: [
     Padding(padding: const EdgeInsets.only(right: 30), child: Text('${_wd(day)} ${_d(day)}', style: T.title)),
     const SizedBox(height: 10),
-    Text('No reading for this day yet. It is written once the day\'s notes have been read.', style: T.body.copyWith(color: C.text2, height: 1.55)),
+    Text('No reading for this day yet. It is written once the day\'s notes have been read.', style: T.prose),
   ]);
 }
 
@@ -977,7 +977,7 @@ void openMindDay(BuildContext context, Map<String, dynamic> r, {String? heading}
             const SizedBox(height: 6),
             Text(
               fmt.s(why[a.key]).isEmpty ? 'No reason recorded for this day.' : toSecondPerson(fmt.s(why[a.key])),
-              style: T.body.copyWith(color: fmt.s(why[a.key]).isEmpty ? C.text3 : C.text2, height: 1.55),
+              style: T.prose.copyWith(color: fmt.s(why[a.key]).isEmpty ? C.text3 : C.text2),
             ),
           ]),
         ),
@@ -1008,7 +1008,7 @@ void openMindDay(BuildContext context, Map<String, dynamic> r, {String? heading}
         margin: const EdgeInsets.only(top: 12),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
-        child: VeilText(toSecondPerson(fmt.s(r['summary'])), style: T.body.copyWith(color: C.text, height: 1.6)),
+        child: VeilText(toSecondPerson(fmt.s(r['summary'])), style: T.prose.copyWith(color: C.text)),
       ),
     group('How you felt', mindStateAspects),
     group('How you stood', mindSelfAspects),
