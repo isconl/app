@@ -328,6 +328,26 @@ class MainActivity : AudioServiceFragmentActivity() {
                     }
                 }
 
+                // BI26121604 (Sconl, 16 Dec 2026): texts with people, in and out, for his correspondence in Inbox and
+                // social. Only person-to-person numbers are returned (an address with letters is a business sender, and
+                // short codes are skipped); Dart then keeps only the numbers that belong to someone in his circle.
+                "readSmsThreads" -> {
+                    if (!smsGranted()) {
+                        result.success(mapOf("granted" to false, "messages" to emptyList<Any>()))
+                    } else {
+                        val since = (call.argument<Number>("since")?.toLong()) ?: 0L
+                        val limit = (call.argument<Number>("limit")?.toInt()) ?: 500
+                        Thread {
+                            try {
+                                val rows = readSmsThreads(since, limit)
+                                runOnUiThread { result.success(mapOf("granted" to true, "messages" to rows)) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("SMS", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -348,6 +368,36 @@ class MainActivity : AudioServiceFragmentActivity() {
      * sender again - two gates, because this one is an optimisation and that one
      * is the guarantee.
      */
+    /** BI26121604: person-to-person texts since a timestamp, oldest first, received (type 1) and sent (type 2). */
+    private fun readSmsThreads(since: Long, limit: Int): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        val cols = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE)
+        val where = "${Telephony.Sms.DATE} > ? AND ${Telephony.Sms.TYPE} IN (1, 2)"
+        contentResolver.query(
+            Telephony.Sms.CONTENT_URI, cols, where, arrayOf(since.toString()),
+            "${Telephony.Sms.DATE} ASC LIMIT ${limit.coerceIn(1, 2000)}"
+        )?.use { c ->
+            val iId = c.getColumnIndex(Telephony.Sms._ID)
+            val iAddr = c.getColumnIndex(Telephony.Sms.ADDRESS)
+            val iBody = c.getColumnIndex(Telephony.Sms.BODY)
+            val iDate = c.getColumnIndex(Telephony.Sms.DATE)
+            val iType = c.getColumnIndex(Telephony.Sms.TYPE)
+            while (c.moveToNext()) {
+                val addr = if (iAddr >= 0) c.getString(iAddr) ?: "" else ""
+                val digits = addr.filter { it.isDigit() }
+                if (addr.any { it.isLetter() } || digits.length < 9) continue
+                out.add(mapOf(
+                    "id" to (if (iId >= 0) c.getString(iId) else null),
+                    "address" to addr,
+                    "body" to (if (iBody >= 0) c.getString(iBody) else null),
+                    "date" to (if (iDate >= 0) c.getLong(iDate) else 0L),
+                    "type" to (if (iType >= 0) c.getInt(iType) else 1)
+                ))
+            }
+        }
+        return out
+    }
+
     private fun readSms(since: Long, limit: Int, senders: List<String> = listOf("MPESA", "M-PESA")): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
         val cols = arrayOf(

@@ -214,6 +214,7 @@ class _ShellState extends State<Shell> {
         await services.modules.check();
         await services.modules.prefetchAll();
         await services.sms.run();
+        await services.sms.correspondence.run();
       });
     });
   }

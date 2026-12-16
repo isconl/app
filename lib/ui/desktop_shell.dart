@@ -95,7 +95,10 @@ class _DesktopShellState extends State<DesktopShell> {
         // M-Pesa SMS ingestion is mobile-only; sms.run() is already a safe
         // no-op on web (see services/sms_ingest.dart) but skip it outright
         // here so the boot sequence documents the platform boundary too.
-        if (!kIsWeb) await services.sms.run();
+        if (!kIsWeb) {
+          await services.sms.run();
+          await services.sms.correspondence.run();
+        }
       });
     });
   }

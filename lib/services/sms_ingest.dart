@@ -12,6 +12,7 @@ import 'account_register.dart';
 import 'bank_sms.dart';
 import 'ledger_tools.dart' show LedgerAccount;
 import 'money_moves.dart';
+import 'sms_correspondence.dart';
 
 /// Automatic SMS ingestion.
 ///
@@ -42,9 +43,12 @@ import 'money_moves.dart';
 /// not parsed - and the app holds no SEND_SMS permission at all, so it cannot
 /// ever send a message in his name.
 class SmsIngest extends ChangeNotifier {
-  SmsIngest(this._apiProvider);
+  SmsIngest(this._apiProvider) : correspondence = SmsCorrespondence(_apiProvider);
 
   final ApiClient Function() _apiProvider;
+
+  /// BI26121604: his texts with people in the circle, into his correspondence. Runs after the money import.
+  final SmsCorrespondence correspondence;
 
   static const _channel = MethodChannel('isconl/platform');
   static const _markKey = 'isconl.sms.highwater';
