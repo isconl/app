@@ -26,6 +26,10 @@ class AppShareSink implements ShareSink {
   Future<bool> addJournal({required String body}) async => (await services.mutations.addJournal(body: body)).ok;
 
   @override
+  Future<bool> addReadLater({required String url, String title = ''}) async =>
+      (await services.mutations.saveReadLater(source: 'web', ref: url, title: title)).ok;
+
+  @override
   Future<String> keepFile(SharedFile f) async {
     final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'shared'));
     if (!await dir.exists()) await dir.create(recursive: true);
@@ -63,7 +67,8 @@ class ShareSheet extends StatefulWidget {
 }
 
 class _ShareSheetState extends State<ShareSheet> {
-  ShareDestination _dest = ShareDestination.inbox;
+  // BI26102007: a shared link starts on Read later; everything else on Inbox.
+  late ShareDestination _dest = destinationsFor(widget.item).first;
   final _note = TextEditingController();
   bool _busy = false;
   String? _message;

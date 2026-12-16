@@ -6,7 +6,8 @@ import 'platform.dart' show SharedFile;
 /// route yet that takes a file's bytes, so a shared photo or PDF is kept on this device (never lost) and its
 /// record is saved with the file's name, type and size, and the sheet says so plainly.
 
-enum ShareDestination { inbox, task, journal, files }
+/// BI26102007: readLater keeps a shared link in the Read later list.
+enum ShareDestination { inbox, task, journal, files, readLater }
 
 extension ShareDestinationLabel on ShareDestination {
   String get label => switch (this) {
@@ -14,6 +15,7 @@ extension ShareDestinationLabel on ShareDestination {
         ShareDestination.task => 'Task',
         ShareDestination.journal => 'Journal',
         ShareDestination.files => 'Files',
+        ShareDestination.readLater => 'Read later',
       };
 }
 
@@ -57,8 +59,13 @@ String sizeLabel(int bytes) {
 
 /// The destinations that make sense for [item]: a file has no use as a bare task or journal text, but each may
 /// carry its name, so all four stay, except that Files is for files only.
-List<ShareDestination> destinationsFor(ShareItem item) =>
-    [for (final d in ShareDestination.values) if (d != ShareDestination.files || item.hasFiles) d];
+/// BI26102007: a shared link may also go to Read later, and that is offered first, since a link is usually a page to
+/// read; text that is not a link and files never are.
+List<ShareDestination> destinationsFor(ShareItem item) => [
+      if (item.link != null) ShareDestination.readLater,
+      for (final d in ShareDestination.values)
+        if (d != ShareDestination.readLater && (d != ShareDestination.files || item.hasFiles)) d,
+    ];
 
 /// The text of the record for [item] with the reader's [note]: the note first, then what was shared.
 String composeBody(ShareItem item, String note) {
@@ -87,6 +94,9 @@ abstract class ShareSink {
   Future<bool> addInbox({required String body, String title});
   Future<bool> addTask({required String title});
   Future<bool> addJournal({required String body});
+
+  /// BI26102007: keep a web address in the Read later list.
+  Future<bool> addReadLater({required String url, String title = ''});
 
   /// Keeps a shared file somewhere that outlives the cache folder. Returns the new path.
   Future<String> keepFile(SharedFile f);
@@ -123,6 +133,10 @@ Future<ShareOutcome> saveShare(ShareSink sink, ShareItem item, ShareDestination 
       ok = await sink.addTask(title: composeTaskTitle(item, note));
     case ShareDestination.journal:
       ok = await sink.addJournal(body: body);
+    case ShareDestination.readLater:
+      final link = item.link;
+      if (link == null) return const ShareOutcome(false, 'Only a link can be kept to read later.');
+      ok = await sink.addReadLater(url: link.toString(), title: note.trim().isNotEmpty ? note.trim().split('\n').first : item.preview);
   }
   if (!ok) return const ShareOutcome(false, 'Could not save it. Try again.');
   final where = dest == ShareDestination.files ? 'Inbox' : dest.label;

@@ -19,6 +19,8 @@ class Sink implements ShareSink {
   @override
   Future<bool> addJournal({required String body}) async => ok;
   @override
+  Future<bool> addReadLater({required String url, String title = ''}) async => ok;
+  @override
   Future<String> keepFile(SharedFile f) async => f.path;
 }
 

@@ -34,6 +34,7 @@ import '../widgets/offline_banner.dart';
 import '../widgets/course_controls.dart';
 import '../widgets/listen_bar.dart';
 import '../widgets/space_header.dart';
+import 'read_later.dart' show ReadLaterButton, ReadLaterCard;
 import '../widgets/study_extras.dart';
 import '../widgets/track_grid.dart';
 import '../widgets/study_pick_card.dart';
@@ -210,6 +211,27 @@ class _LearningViewState extends State<LearningView> {
                   );
                 },
               ),
+              // BI26102007: what was saved for the evening, the first three, and the way to the whole list.
+              if (tab == 1) ReadLaterCard(onOpenModule: (courseId, lesson) {
+                final course = courses.firstWhere(
+                    (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
+                    orElse: () => const <String, dynamic>{});
+                final lessons = fmt.lm(course['lessons']);
+                final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
+                final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => LessonScreen(
+                      course: courseId,
+                      file: lesson,
+                      title: safeModuleTitle(stripEmoji(rawTitle), lesson),
+                      status: fmt.s(l['status']).isEmpty ? 'new' : fmt.s(l['status']),
+                      allLessons: lessons,
+                    ),
+                  ),
+                );
+              }),
               // BI26101109: spaced recall. Shows only when a question is due.
               if (tab == 1) RecallCard(onReopen: (t) {
                 final course = courses.firstWhere(
@@ -2418,6 +2440,8 @@ class _LessonScreenState extends State<LessonScreen> {
             // BI26111891 (Sconl, 18 Nov 2026): the module's status icon (opened, learning, done) takes the place of the
             // white offline pin. Its menu keeps what the old button did: whether the module is saved here, and Export.
             actions: [
+              // BI26102007: save this module to read later; it reopens where it was left (BI26100325 resume).
+              ReadLaterButton(source: 'module', ref: '${widget.course}/${widget.file}', title: heading),
               ModuleStatusAction(
                   status: _status,
                   trackColor: widget.trackColor,

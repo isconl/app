@@ -4,6 +4,7 @@ import '../api/client.dart';
 import '../util/fmt.dart' as fmt;
 import 'db.dart';
 import 'outbox.dart';
+import 'read_later.dart';
 import 'store.dart';
 import 'sync.dart';
 
@@ -883,5 +884,38 @@ class Mutations {
     if (d['ok'] == true && d['applied'] == true) return r;
     final why2 = (d['errors'] is List ? (d['errors'] as List).map((e) => fmt.s(e)).join(' ') : '').trim();
     return MutationResult.failed(why2.isNotEmpty ? why2 : (fmt.s(d['error']).isNotEmpty ? fmt.s(d['error']) : 'It did not apply.'));
+  }
+
+  // ---------- read later (BI26102007) ----------
+
+  Snapshot get readLater => _store.detail(readLaterKind, readLaterId, readLaterPath);
+
+  /// Save a module, slate doc, deck item or web page to read later. The list shows it at once; offline it waits in the
+  /// outbox and lands on reconnect. Saving the same thing twice is safe (hub keeps one).
+  Future<MutationResult> saveReadLater({required String source, required String ref, required String title, String place = ''}) {
+    return _write(
+      path: readLaterPath,
+      body: {'source': source, 'ref': ref, 'title': title, if (place.isNotEmpty) 'place': place},
+      label: 'Read later · ${fmt.truncate(title.isEmpty ? ref : title, 40)}',
+      view: 'read-later',
+      refresh: readLater,
+      optimisticFirst: true,
+      optimistic: () => readLater.patchLocal((c) => readLaterAddLocal(c, source: source, ref: ref, title: title, place: place)),
+    );
+  }
+
+  /// Mark a saved item read, or unread again. An item saved offline and not yet on the server cannot be marked; the
+  /// screen says it is waiting to sync.
+  Future<MutationResult> markReadLater({required String id, bool read = true}) {
+    if (id.startsWith('queued-')) return Future.value(MutationResult.failed('This one is still waiting to sync.'));
+    return _write(
+      path: '$readLaterPath/read',
+      body: {'id': id, 'read': read},
+      label: read ? 'Read later · mark read' : 'Read later · mark unread',
+      view: 'read-later',
+      refresh: readLater,
+      optimisticFirst: true,
+      optimistic: () => readLater.patchLocal((c) => readLaterMarkLocal(c, id: id, read: read)),
+    );
   }
 }

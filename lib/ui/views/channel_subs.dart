@@ -15,6 +15,7 @@ import 'github.dart';
 import 'jira.dart';
 import 'social.dart';
 import '../widgets/tenant_link.dart';
+import 'read_later.dart' show ReadLaterButton;
 
 /// BI26092637: the Channels sub-tabs come from `/api/nav`, never from a list in
 /// the app. Mobile shows Inbox (landing), Deck, Teams and Tools; the nav views
@@ -400,7 +401,8 @@ class _DeckBoardScreenState extends State<DeckBoardScreen> {
     final snap = services.store.detail('deckboard', widget.id, '/api/deck/board/${Uri.encodeComponent(widget.id)}/items');
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(title: Text(widget.title, overflow: TextOverflow.ellipsis)),
+      // BI26102007: a board can be saved to read later.
+      appBar: AppBar(title: Text(widget.title, overflow: TextOverflow.ellipsis), actions: [ReadLaterButton(source: 'deck', ref: 'board:${widget.id}', title: widget.title)]),
       body: SnapshotView(
         snapshot: snap,
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 56),
@@ -463,7 +465,8 @@ class DeckDraftScreen extends StatelessWidget {
     final snap = services.store.detail('deckdraft', id, '/api/deck/drafts/${Uri.encodeComponent(id)}');
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(title: Text(title, overflow: TextOverflow.ellipsis)),
+      // BI26102007: a draft can be saved to read later.
+      appBar: AppBar(title: Text(title, overflow: TextOverflow.ellipsis), actions: [ReadLaterButton(source: 'deck', ref: 'draft:$id', title: title)]),
       body: SnapshotView(
         snapshot: snap,
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 56),

@@ -26,6 +26,12 @@ class FakeSink implements ShareSink {
   }
 
   @override
+  Future<bool> addReadLater({required String url, String title = ''}) async {
+    calls.add('later:$title|$url');
+    return ok;
+  }
+
+  @override
   Future<String> keepFile(SharedFile f) async {
     calls.add('keep:${f.name}');
     return '/kept/${f.name}';
@@ -47,7 +53,7 @@ void main() {
 
   test('Files is offered for files only', () {
     expect(destinationsFor(const ShareItem.text('hi')), [ShareDestination.inbox, ShareDestination.task, ShareDestination.journal]);
-    expect(destinationsFor(const ShareItem.files([photo])), ShareDestination.values);
+    expect(destinationsFor(const ShareItem.files([photo])), [ShareDestination.inbox, ShareDestination.task, ShareDestination.journal, ShareDestination.files]);
   });
 
   test('the body is the note first, then what was shared', () {
@@ -101,5 +107,14 @@ void main() {
     expect(s.calls, ['journal:for tonight\n\nhttps://a.io']);
     expect(done, 1);
     expect(find.byKey(const Key('share-message')), findsOneWidget);
+  });
+
+  test('BI26102007: a shared link offers Read later first and saves it there', () async {
+    final s = FakeSink();
+    expect(destinationsFor(const ShareItem.text('https://a.io/x')).first, ShareDestination.readLater);
+    expect(destinationsFor(const ShareItem.text('hi')), isNot(contains(ShareDestination.readLater)));
+    final r = await saveShare(s, const ShareItem.text('https://a.io/x'), ShareDestination.readLater, '');
+    expect(r.ok, isTrue);
+    expect(s.calls, ['later:a.io|https://a.io/x']);
   });
 }
