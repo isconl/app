@@ -19,10 +19,10 @@ List<Map<String, dynamic>> nav(List<(String, String)> flow) => [
 
 void main() {
   group('BI26121501: the Channels sub-tabs are fixed in the app', () {
-    test('Inbox, iSocial, QBeau, xCover, Tools, whatever the nav says', () {
+    test('Inbox, iSocial, QTide, xCove, whatever the nav says (BI26121518)', () {
       for (final v in [null, nav([('inbox', 'Inbox'), ('canvas', 'Canvas'), ('teams', 'Teams'), ('jira', 'Kanban')]), nav([('teams', 'Teams'), ('inbox', 'Inbox')])]) {
-        expect(channelPlan(v).map((p) => p.kind), [ChannelKind.inbox, ChannelKind.circle, ChannelKind.beau, ChannelKind.cove, ChannelKind.tools]);
-        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools']);
+        expect(channelPlan(v).map((p) => p.kind), [ChannelKind.inbox, ChannelKind.circle, ChannelKind.tide, ChannelKind.cove]);
+        expect(channelPlan(v).map((p) => p.label), ['Inbox', 'iSocial', 'QTide', 'xCove']);
       }
       expect(toolViewsIn(nav([('inbox', 'Inbox'), ('tools', 'Tools')])), ['jira', 'social', 'github'], reason: 'with no individual tool items, all three are on offer');
     });

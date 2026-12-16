@@ -113,7 +113,8 @@ const _commandSubs = [
   _SubTab('iSignal',   CalendarView()),
   _SubTab('QProw',     ProjectsView(cat: 'product')),
   _SubTab('xKeel',     ProjectsView(cat: 'platform')),
-  _SubTab('Alerts',    NotificationsView()),
+  // BI26121518 (Sconl, 15 Dec 2026): the last Hub tab is Alertx.
+  _SubTab('Alertx',    NotificationsView()),
 ];
 
 // Channels & Personal subs are constructed dynamically (need onNavigate callback).
@@ -135,10 +136,11 @@ List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
   // and Teams came from Channels.
   _SubTab('Docket',     CorporateView(onOpenSub: openSub)),
   _SubTab('iArc',       PracticeView(onOpenSub: openSub)),
-  const _SubTab('QTide', ProductPane.tide()),
+  // BI26121518 (Sconl, 15 Dec 2026): QTide moved to Channels; Teams folds into Docket's engagements and entities
+  // (still in the menu); its slot is toolx, the tools that were in Channels (Jira, social, GitHub).
   const _SubTab('QDeck', DeckChannelView()),
   const _SubTab('xSlate', SlateView()),
-  const _SubTab('Teams', TeamsView()),
+  _SubTab('toolx', ToolsView(views: toolViewsIn(null))),
 ];
 
 // BN26090606: target confirmed by Sconl -- Settings, Files, Ops, Security.
@@ -325,6 +327,7 @@ class _ShellState extends State<Shell> {
             ChannelKind.inbox => InboxView(onOpenView: _openChannelView),
             ChannelKind.circle => const ISocialView(),
             ChannelKind.beau => const ProductPane.beau(),
+            ChannelKind.tide => const ProductPane.tide(),
             ChannelKind.cove => const CoverPane(),
             ChannelKind.deck => const DeckChannelView(),
             ChannelKind.teams => const TeamsView(),
@@ -337,7 +340,14 @@ class _ShellState extends State<Shell> {
   /// Opens the Channels sub-tab that holds [view] (a nav view slug), selecting the tool inside Tools.
   void _openChannelView(String view) {
     // BI26121501: QDeck and Teams live in Work now.
-    final work = switch (view) { 'teams' => 'Teams', 'canvas' || 'deck' => 'QDeck', _ => null };
+    // BI26121518: the tools (Jira, social, GitHub) live in Work as toolx; Teams folds into Docket.
+    if (toolViews.contains(view)) ToolsPrefs.instance.select(view, db: AppScope.of(context).db);
+    final work = switch (view) {
+      'teams' => 'Docket',
+      'canvas' || 'deck' => 'QDeck',
+      'jira' || 'social' || 'github' => 'toolx',
+      _ => null,
+    };
     if (work != null) {
       final i = _projectsSubsFor(_switchSub).indexWhere((x) => x.label == work);
       _subControllers[2].dispose();
@@ -350,8 +360,7 @@ class _ShellState extends State<Shell> {
     }
     final plan = channelPlan(AppScope.of(context).store.nav.value);
     final kind = switch (view) {
-      'jira' || 'social' || 'github' => ChannelKind.tools,
-      'beau' => ChannelKind.beau,
+      'tide' || 'hitch' => ChannelKind.tide,
       _ => ChannelKind.inbox,
     };
     if (toolViews.contains(view)) ToolsPrefs.instance.select(view, db: AppScope.of(context).db);
@@ -1050,8 +1059,8 @@ class MenuSheet extends StatelessWidget {
               () => go(const SlateView(), 'xSlate')),
           _item(ctx, Icons.explore_rounded, 'Compass',
               () => go(const PlanningView(), 'Compass')),
-          _item(ctx, Icons.notifications_rounded, 'Alerts',
-              () => go(const NotificationsView(), 'Alerts')),
+          _item(ctx, Icons.notifications_rounded, 'Alertx',
+              () => go(const NotificationsView(), 'Alertx')),
           // BI26121501: QVela left the Hub sub-tabs; it stays here.
           _item(ctx, Icons.language_rounded, 'QVela',
               () => go(const QVelaView(), 'QVela')),
@@ -1306,7 +1315,7 @@ class SecondaryScreen extends StatelessWidget {
     'tasks' || 'slate' => (const SlateView(), 'xSlate'),
     'planning' || 'plans' => (const PlanningView(), 'Compass'),
     'calendar' || 'events' => (const CalendarView(), 'iSignal'),
-    'notifications' || 'alerts' => (const NotificationsView(), 'Alerts'),
+    'notifications' || 'alerts' => (const NotificationsView(), 'Alertx'),
     'channels' => (const ChannelsHomeView(), 'Channels'),
     'teams' => (const TeamsView(), 'Teams'),
     'vela' || 'qvela' => (const QVelaView(), 'QVela'),

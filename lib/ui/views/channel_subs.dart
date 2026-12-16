@@ -23,7 +23,7 @@ import '../widgets/tenant_link.dart';
 /// BI26111597: circle is iSocial (people, isconl's social engine) and cove is QCove (every chat's home).
 /// BI26121501 (Sconl, 14 Dec 2026): Channels is Inbox, iSocial, QBeau (every kind of relationship), xCover, Tools.
 /// QDeck and Teams moved to Work; their kinds stay so older nav payloads still parse.
-enum ChannelKind { inbox, circle, beau, cove, deck, teams, tools }
+enum ChannelKind { inbox, circle, beau, tide, cove, deck, teams, tools }
 
 class ChannelSub {
   const ChannelSub(this.kind, this.label);
@@ -36,12 +36,13 @@ const toolViews = ['jira', 'social', 'github'];
 /// The Channels sub-tabs, fixed in the app since BI26121501 (Sconl, 14 Dec 2026): Inbox, iSocial, QBeau, xCover, Tools.
 /// The nav payload no longer reorders them or adds QDeck and Teams (they live in Work now); it only decides which tools
 /// Tools offers ([toolViewsIn]).
+/// BI26121518 (Sconl, 15 Dec 2026): Inbox, iSocial, QTide, xCove. QTide takes QBeau's place (the product being pushed),
+/// cove is written cove again (RENAMES, 23 Oct 2026), and Tools moved to Work as toolx.
 const channelOrder = [
   ChannelSub(ChannelKind.inbox, 'Inbox'),
   ChannelSub(ChannelKind.circle, 'iSocial'),
-  ChannelSub(ChannelKind.beau, 'QBeau'),
-  ChannelSub(ChannelKind.cove, 'xCover'),
-  ChannelSub(ChannelKind.tools, 'Tools'),
+  ChannelSub(ChannelKind.tide, 'QTide'),
+  ChannelSub(ChannelKind.cove, 'xCove'),
 ];
 
 List<ChannelSub> channelPlan(dynamic navValue) => channelOrder;

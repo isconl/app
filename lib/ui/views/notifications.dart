@@ -91,7 +91,7 @@ class _NotificationsViewState extends State<NotificationsView> {
             // and settings in grey, search in green.
             SpaceViewLabel(
               space: 'Hub',
-              destination: 'Alerts',
+              destination: 'Alertx',
               search: Row(mainAxisSize: MainAxisSize.min, children: [
                 SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
                 const SizedBox(width: 8),

@@ -60,7 +60,7 @@ final List<NavGroup> navGroups = [
     NavItem('tasks', Icons.task_alt_rounded, 'xSlate', () => const SlateView()),
     NavItem('planning', Icons.explore_rounded, 'Compass', () => const PlanningView()),
     NavItem('ideas', Icons.lightbulb_rounded, 'Ideas', () => const IdeasView()),
-    NavItem('notifications', Icons.notifications_rounded, 'Alerts', () => const NotificationsView()),
+    NavItem('notifications', Icons.notifications_rounded, 'Alertx', () => const NotificationsView()),
   ]),
   NavGroup('Inbox', [
     NavItem('inbox', Icons.inbox_rounded, 'Inbox', () => const InboxView()),

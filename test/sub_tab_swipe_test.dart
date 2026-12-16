@@ -145,7 +145,7 @@ void main() {
   }
 
   group('BI26092605: Sub-tab swipe and navigation in Shell', () {
-    testWidgets('swiping on Channels moves Inbox -> iSocial -> QBeau -> xCover -> Tools and stays on Channels', (tester) async {
+    testWidgets('swiping on Channels moves Inbox -> iSocial -> QTide -> xCove and stays on Channels', (tester) async {
       final services = (await tester.runAsync(() => buildTestServices()))!;
 
       // Pre-seed stores so views render immediately
@@ -168,8 +168,8 @@ void main() {
       // Landing sub-tab is Inbox (index 0, uppercase section title; BI26092606)
       expect(find.text('INBOX'), findsOneWidget);
       expect(find.text('iSocial'), findsOneWidget);
-      expect(find.text('QBeau'), findsOneWidget);
-      expect(find.text('Tools'), findsOneWidget);
+      expect(find.text('QTide'), findsOneWidget);
+      expect(find.text('xCove'), findsOneWidget);
 
       final pageViewFinder = find.byKey(const ValueKey('tab_sub_pageview_1'));
       expect(pageViewFinder, findsOneWidget);
@@ -195,26 +195,22 @@ void main() {
       // Left 2: Deck -> Teams
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('QBeau'), C.greenBg);
+      expect(tileColor('QTide'), C.greenBg);
 
-      // Left 3: QBeau -> xCover
+      // Left 3: QTide -> xCove
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('xCover'), C.greenBg);
+      expect(tileColor('xCove'), C.greenBg);
 
-      // Left 4: xCover -> Tools
-      await swipe(-500);
-      expect(tileColor('Tools'), C.greenBg);
-
-      // Left 5: past Tools (the last sub-tab) bounces and never jumps bottom tab
+      // Left 4: past xCove (the last sub-tab) bounces and never jumps bottom tab
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('Tools'), C.greenBg);
+      expect(tileColor('xCove'), C.greenBg);
 
-      // Back right: Tools -> xCover
+      // Back right: xCove -> QTide
       await swipe(500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('xCover'), C.greenBg);
+      expect(tileColor('QTide'), C.greenBg);
 
       await tester.pump(const Duration(seconds: 11));
     });
@@ -235,13 +231,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Tap Teams
-      await tester.tap(find.text('QBeau'));
+      await tester.tap(find.text('QTide'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       final kanbanTileFinder = find.ancestor(
-        of: find.text('QBeau'),
+        of: find.text('QTide'),
         matching: find.byType(AnimatedContainer),
       );
       final kanbanBox = tester.widget<AnimatedContainer>(kanbanTileFinder.first);
@@ -266,7 +262,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Navigate to Teams (sub 2)
-      await tester.tap(find.text('QBeau'));
+      await tester.tap(find.text('QTide'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -318,7 +314,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Tap Teams (sub 2)
-      await tester.tap(find.text('QBeau'));
+      await tester.tap(find.text('QTide'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
