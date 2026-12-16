@@ -9,7 +9,7 @@ void main() {
         'date': today.subtract(Duration(days: back)).toIso8601String().substring(0, 10),
         'mood': mood,
         'stress': 10 - mood,
-        if (why != null) 'why': why,
+        'why': ?why,
       };
 
   test('daily up to 28 days, then 3-day, weekly and 28-day means', () {
@@ -81,5 +81,17 @@ void main() {
     final (best, worst) = bestAndWorst(rows, today, 30);
     expect(best!['date'], '2026-12-13');
     expect(worst!['date'], '2026-12-11');
+  });
+
+  test('BI26121523: the watch\'s sleep joins a day\'s reading on the 0..10 scale', () {
+    expect(sleepScore(180), 0);
+    expect(sleepScore(480), 10);
+    expect(sleepScore(390), 7);
+    final rows = withSleep([
+      {'date': '2026-12-15', 'calm': 6},
+      {'date': '2026-12-14', 'calm': 4},
+    ], {'2026-12-15': 450, '2026-12-14': null});
+    expect(rows[0]['sleep'], 9);
+    expect(rows[1].containsKey('sleep'), isFalse);
   });
 }

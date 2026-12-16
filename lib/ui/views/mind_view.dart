@@ -28,22 +28,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../app_scope.dart';
+import '../../services/habit_center.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/privacy_veil.dart';
 import '../widgets/rhythm_charts.dart' show MoodAspect, moodAspects, moodRanges;
 
-/// The eight dimensions: the first five keep the colours the Rhythm card already uses.
+/// BI26121523 (Sconl, 15 Dec 2026: the watch's data "contributing to the mental state graph"): last night's sleep from
+/// the watch (Health Connect), as a line beside the read ones and a part of the average on the days it exists.
+const sleepAspect = MoodAspect('sleep', 'Sleep', Color(0xFF8C7CF0));
+
+/// Sleep minutes on the 0..10 scale the readings use: 3 hours or less is 0, 8 hours or more is 10.
+double sleepScore(int minutes) => ((minutes / 60 - 3) * 2).clamp(0, 10).toDouble();
+
+/// The mood rows with the watch's sleep for that day added as `sleep`, where the day has a reading of each.
+List<Map<String, dynamic>> withSleep(List<Map<String, dynamic>> rows, Map<String, int?> sleepByDay) => [
+      for (final r in rows)
+        if (sleepByDay[fmt.s(r['date'])] case final int m when m > 0) {...r, 'sleep': sleepScore(m)} else r,
+    ];
+
+/// The dimensions: the first five keep the colours the Rhythm card already uses, then the self lines and sleep.
 const mindAspects = <MoodAspect>[
   ...moodAspects,
+  sleepAspect,
   MoodAspect('agency', 'Agency', Color(0xFF4FB0A5)),
   MoodAspect('connection', 'Connection', Color(0xFFD98A4F)),
   MoodAspect('worth', 'Worth', Color(0xFFD9C15C)),
 ];
 
 /// The state lines (Rhythm's Mind card) and the self lines (its Worth card).
-const mindStateAspects = <MoodAspect>[...moodAspects];
+const mindStateAspects = <MoodAspect>[...moodAspects, sleepAspect];
 const mindSelfAspects = <MoodAspect>[
   MoodAspect('worth', 'Worth', Color(0xFFD9C15C)),
   MoodAspect('connection', 'Connection', Color(0xFFD98A4F)),
@@ -646,7 +661,9 @@ class _MindInsightsState extends State<MindInsights> {
         listenable: snap,
         builder: (context, _) {
           final data = fmt.m(snap.value);
-          final rows = fmt.lm(data['days']);
+          final rows = withSleep(fmt.lm(data['days']), {
+            for (final e in HabitCenter.instance.evidence.entries) e.key: e.value.sleepMin,
+          });
           final today = widget.today ?? DateTime.now();
           final patterns = fmt.lm(data['patterns']);
           final days = [...rows]..sort((a, b) => fmt.s(b['date']).compareTo(fmt.s(a['date'])));

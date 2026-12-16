@@ -1012,7 +1012,7 @@ class _MoodBlock extends StatelessWidget {
       builder: (context, _) => MindChart(
         key: const Key('rhythm-mind'),
         keyPrefix: 'mood',
-        rows: fmt.lm(fmt.m(snap.value)['days']),
+        rows: withSleep(fmt.lm(fmt.m(snap.value)['days']), {for (final e in HabitCenter.instance.evidence.entries) e.key: e.value.sleepMin}),
         compact: true,
         showCards: false,
         unavailable: !snap.hasData,
