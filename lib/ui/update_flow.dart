@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../services/updater.dart';
 import '../util/fmt.dart' as fmt;
@@ -39,7 +40,7 @@ Future<void> offerUpdateIfNewer(BuildContext? Function() contextOf, UpdateServic
   if (context == null || !context.mounted) return;
   _offered.add(latest);
   final size = fmt.s(updater.available?['sizeLabel']);
-  final go = await showModalBottomSheet<bool>(
+  final go = await showCenteredCard<bool>(
     context: context,
     showDragHandle: true,
     backgroundColor: C.panel,

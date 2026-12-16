@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 import '../privacy_veil.dart';
 
 import '../../../theme.dart';
@@ -106,7 +107,7 @@ class DashBlock {
 }
 
 /// Opens [builder] in a bottom sheet titled [title].
-Future<void> showDashDetail(BuildContext context, String title, WidgetBuilder builder) => showModalBottomSheet<void>(
+Future<void> showDashDetail(BuildContext context, String title, WidgetBuilder builder) => showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.bgRaised,

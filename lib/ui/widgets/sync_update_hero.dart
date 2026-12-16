@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../data/sync.dart';
@@ -182,7 +183,7 @@ class _SyncUpdateHeroState extends State<SyncUpdateHero> {
 /// Back up now, Restore from the server, and when each last ran.
 Future<void> showBackupSheet(BuildContext context, RestoreService restore) {
   final services = AppScope.of(context);
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     showDragHandle: true,
     backgroundColor: C.bgRaised,

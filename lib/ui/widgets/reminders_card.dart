@@ -1,7 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
+import '../../app_scope.dart';
 import '../../services/reminders.dart';
 import '../../theme.dart';
+import '../../util/fmt.dart' as fmt;
+
+/// BI26121602 (Sconl, 16 Dec 2026: "the reminders should actually load... ensure all reminders are distilled and
+/// populated in my isignal"): the server's reminders, raised by pulse's sweep every ten minutes (tasks due or overdue,
+/// calendar events today and tomorrow, key dates coming up), shown beside the phone's own until each is seen.
+const serverReminderSources = {'tasks', 'calendar', 'dates', 'reminders'};
+
+/// The unseen server reminders in a notifications answer, newest first. Pure, so it is tested.
+List<Map<String, dynamic>> serverReminders(dynamic notificationsAnswer) {
+  final items = fmt.lm(fmt.m(notificationsAnswer)['notifications']);
+  final out = [
+    for (final n in items)
+      if (fmt.s(n['STATUS']).toLowerCase() == 'new' && serverReminderSources.contains(fmt.s(n['SOURCE']).toLowerCase())) n,
+  ];
+  out.sort((a, b) => fmt.s(b['TS']).compareTo(fmt.s(a['TS'])));
+  return out;
+}
 
 /// BI26121322: today's reminders on iSignal, each a chip with a check circle (never a time block). A reminder with a
 /// checklist (the weekly leverage review) opens its items to tick. "Manage" lists every reminder with its on/off
@@ -13,12 +32,16 @@ class RemindersCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = ReminderStore.instance;
+    final services = AppScope.maybeOf(context);
+    final notes = services?.store.notifications;
+    if (notes != null && !notes.hasData && !notes.loading) notes.refresh();
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, ?notes]),
       builder: (context, _) {
         final t = now ?? DateTime.now();
         final day = DateTime(t.year, t.month, t.day);
         final list = store.today(t);
+        final server = notes == null ? const <Map<String, dynamic>>[] : serverReminders(notes.value);
         return Container(
           key: const Key('reminders-card'),
           padding: const EdgeInsets.fromLTRB(14, 8, 6, 10),
@@ -38,7 +61,7 @@ class RemindersCard extends StatelessWidget {
                 child: const Text('Manage'),
               ),
             ]),
-            if (list.isEmpty)
+            if (list.isEmpty && server.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('Nothing to remember today.', style: T.small.copyWith(color: C.text3)),
@@ -46,7 +69,18 @@ class RemindersCard extends StatelessWidget {
             else
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final r in list) ReminderChip(item: r, day: day),
+                for (final n in server.take(30))
+                  InputChip(
+                    key: Key('server-reminder-${fmt.s(n['ID'])}'),
+                    avatar: Icon(fmt.s(n['SEVERITY']).toLowerCase() == 'high' ? Icons.notification_important_rounded : Icons.notifications_none_rounded,
+                        size: 18, color: fmt.s(n['SEVERITY']).toLowerCase() == 'high' ? C.amber : C.cyan),
+                    label: Text(fmt.s(n['TITLE']), style: T.small.copyWith(color: C.text)),
+                    tooltip: fmt.s(n['BODY']).isEmpty ? null : fmt.s(n['BODY']),
+                    onPressed: services == null ? null : () => services.mutations.markSeen(ids: [fmt.s(n['ID'])]),
+                  ),
               ]),
+            if (server.length > 30)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text('and ${server.length - 30} more in Alerts', style: T.tiny.copyWith(color: C.text3))),
           ]),
         );
       },
@@ -80,7 +114,7 @@ class ReminderChip extends StatelessWidget {
   }
 }
 
-Future<void> showReminderChecklist(BuildContext context, ReminderItem item, DateTime day) => showModalBottomSheet<void>(
+Future<void> showReminderChecklist(BuildContext context, ReminderItem item, DateTime day) => showCenteredCard<void>(
       context: context,
       showDragHandle: true,
       backgroundColor: C.bgRaised,
@@ -107,7 +141,7 @@ Future<void> showReminderChecklist(BuildContext context, ReminderItem item, Date
     );
 
 /// Every reminder with its switch, and a way to add one. Reachable from iSignal and from the calendar.
-Future<void> showRemindersSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showRemindersSheet(BuildContext context) => showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

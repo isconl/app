@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../api/client.dart';
 import '../../app_scope.dart';
@@ -14,7 +15,7 @@ import 'hold_gallery.dart';
 /// player's controls; swiping moves to the next video.
 Future<void> showHoldVideos(BuildContext context) {
   final media = HoldMediaApi(AppScope.of(context).api);
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.panel,

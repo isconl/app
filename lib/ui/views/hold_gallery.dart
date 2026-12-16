@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 import 'package:flutter/services.dart';
 
 import '../../api/client.dart';
@@ -147,7 +148,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
     final topTags = (tags.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(24).toList();
     final q = TextEditingController(text: _filter.query);
     var f = _filter;
-    await showModalBottomSheet<void>(
+    await showCenteredCard<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.bgRaised,
@@ -317,7 +318,7 @@ class _HoldGalleryTabState extends State<HoldGalleryTab> {
 
   Future<void> _quickActions(HoldMediaItem item) async {
     HapticFeedback.mediumImpact();
-    await showModalBottomSheet<void>(
+    await showCenteredCard<void>(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
@@ -606,7 +607,7 @@ class _HoldMediaViewerState extends State<HoldMediaViewer> {
 
   void _info() {
     final i = _item;
-    showModalBottomSheet<void>(
+    showCenteredCard<void>(
       context: context,
       backgroundColor: C.panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),

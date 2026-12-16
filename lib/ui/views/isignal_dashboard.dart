@@ -46,6 +46,17 @@ class SignalNumbers {
 
   int get freeDays30 => next30.where((v) => v == 0).length;
 
+  /// BI26121602: the busiest of the next seven days (0 is today) and its event count.
+  int get busiestWeekOffset {
+    var at = 0;
+    for (var i = 1; i < next30.length && i < 7; i++) {
+      if (next30[i] > next30[at]) at = i;
+    }
+    return at;
+  }
+
+  int get busiestWeekCount => next30.isEmpty ? 0 : next30[busiestWeekOffset].round();
+
   /// The next timed event today that has not started, or null.
   Map<String, dynamic>? nextToday(DateTime now) {
     final hm = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
@@ -153,13 +164,16 @@ class ISignalDashboard extends StatelessWidget {
                   sub: '${n.month} in the next 30',
                   onTap: onOpenTab == null ? null : () => onOpenTab!('Equicycle'),
                 ),
+                // BI26121602 (Sconl, 16 Dec 2026): the busiest day this week, named, with its event count, in place of the
+                // free days card.
                 DashStat(
-                  label: 'Free days this week',
-                  value: n.freeThisWeek.toDouble(),
-                  format: (v) => '${v.round()} / 7',
-                  icon: Icons.event_available_rounded,
-                  color: C.greenBright,
-                  sub: '${n.freeDays30} free in the next 30',
+                  label: n.busiestWeekCount == 0 ? 'Busiest day' : 'Busiest: ${busiestDayName(now, n.busiestWeekOffset)}',
+                  value: n.busiestWeekCount.toDouble(),
+                  format: (v) => n.busiestWeekCount == 0 ? '-' : '${v.round()} ${v.round() == 1 ? 'event' : 'events'}',
+                  icon: Icons.local_fire_department_rounded,
+                  color: C.amber,
+                  sub: n.busiestWeekCount == 0 ? 'a clear week' : 'busiest of the next 7 days',
+                  onTap: onOpenTab == null ? null : () => onOpenTab!('Equicycle'),
                 ),
               ],
               // BI26121211 (Sconl, 12 Dec 2026): all three tiles are weather, with icons and colour by value.
@@ -298,4 +312,12 @@ class _Forward extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Transform.flip(flipX: true, child: DashBars(values: values.reversed.toList(), color: const Color(0xFF58A6FF)));
+}
+
+/// "Today", "Tomorrow" or the weekday name for [offset] days after [now]. Pure, so it is tested.
+String busiestDayName(DateTime now, int offset) {
+  if (offset == 0) return 'Today';
+  if (offset == 1) return 'Tomorrow';
+  final d = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+  return const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d.weekday - 1];
 }

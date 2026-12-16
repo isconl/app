@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../services/activity_timer.dart';
@@ -57,7 +58,7 @@ class _ActivityTimerCardState extends State<ActivityTimerCard> {
     final label = TextEditingController();
     var work = true;
     var engagement = timerEngagements.first;
-    final go = await showModalBottomSheet<bool>(
+    final go = await showCenteredCard<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

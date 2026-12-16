@@ -62,6 +62,9 @@ class NoteAttachments extends ChangeNotifier {
 
   static bool isImage(String path) => RegExp(r'\.(jpe?g|png|webp|gif|heic)$', caseSensitive: false).hasMatch(path);
 
+  /// BI26121602: a voice note recorded in the composer (and any audio file attached).
+  static bool isAudio(String path) => RegExp(r'\.(m4a|aac|mp3|wav|ogg|opus)$', caseSensitive: false).hasMatch(path);
+
   /// Keeps [bytes] on the phone and queues them for hold. Returns the hold path the note keeps.
   Future<String> add(Uint8List bytes, String name, {DateTime? at}) async {
     final when = at ?? DateTime.now();

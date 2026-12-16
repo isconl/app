@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../data/store.dart';
@@ -126,7 +127,7 @@ void openLeadDossier(BuildContext context, Map<String, dynamic> l) {
       );
   final fit = [for (final f in (l['fit'] is List ? l['fit'] as List : const [])) '$f'];
   final touches = fmt.lm(l['touches']);
-  showModalBottomSheet<void>(
+  showCenteredCard<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

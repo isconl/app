@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../data/app_errors.dart';
@@ -28,7 +29,7 @@ Map<String, List<Map<String, dynamic>>> groupWaiting(List<Map<String, dynamic>> 
 
 Future<void> showSyncSheet(BuildContext context) {
   final services = AppScope.of(context);
-  return showModalBottomSheet<void>(
+  return showCenteredCard<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

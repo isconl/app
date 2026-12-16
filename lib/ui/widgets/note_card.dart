@@ -5,6 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback, SystemChannels;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'dart:io' show File;
 
 import '../../app_scope.dart';
 import '../../data/lesson_notes.dart';
@@ -16,6 +19,7 @@ import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
 import '../note_spot.dart';
 import '../views/study_notes_view.dart';
+import 'centered_card.dart';
 import 'note_attachments_strip.dart';
 import 'rich_note_controller.dart';
 
@@ -389,6 +393,53 @@ class _NoteCardState extends State<NoteCard> {
     await _saveLocal();
   }
 
+  /// BI26121602 (Sconl, 16 Dec 2026: "one more button, for audio notes, placed beside the attachment button"): records
+  /// a voice note on the phone (AAC, mono), then keeps and sends it like any attachment, through hold.
+  Future<void> _recordVoice() async {
+    HapticFeedback.selectionClick();
+    final rec = AudioRecorder();
+    try {
+      if (!await rec.hasPermission()) {
+        if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('The microphone is off for iSconl. Turn it on in Android settings.')));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final name = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      final file = '${dir.path}/$name';
+      await rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 44100, numChannels: 1), path: file);
+      if (!mounted) return;
+      final keep = await showCenteredCard<bool>(context: context, builder: (ctx) => const _VoiceRecorderCard());
+      final out = await rec.stop();
+      if (keep != true || out == null) {
+        try { await File(out ?? file).delete(); } catch (_) {}
+        return;
+      }
+      final bytes = await File(out).readAsBytes();
+      if (!mounted || bytes.isEmpty) return;
+      final path = await NoteAttachments.instance.add(bytes, name, at: _now());
+      if (!mounted) return;
+      setState(() {
+        _applyField();
+        var i = _entries.indexWhere((e) => e.id == _currentId);
+        if (i < 0) {
+          if (_controller.text.trim().isEmpty) _setField('Voice note');
+          _applyField();
+          i = _entries.indexWhere((e) => e.id == _currentId);
+        }
+        if (i >= 0) {
+          final e = _entries[i];
+          _entries = [..._entries]..[i] = e.copyWith(attachments: [...e.attachments, path]);
+        }
+      });
+      await _saveLocal();
+      try { await File(out).delete(); } catch (_) {}
+    } catch (_) {
+      try { await rec.stop(); } catch (_) {}
+    } finally {
+      await rec.dispose();
+    }
+  }
+
   void _removeAttachment(String path) {
     final i = _entries.indexWhere((e) => e.id == _currentId);
     if (i < 0) return;
@@ -514,13 +565,20 @@ class _NoteCardState extends State<NoteCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _spot.heading,
-                  key: const Key('note-heading'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: T.body.copyWith(color: C.text, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.1),
-                ),
+                // BI26121602 (Sconl, 16 Dec 2026): the page chevrons sit up here, beside the heading.
+                Row(children: [
+                  Flexible(
+                    child: Text(
+                      _spot.heading,
+                      key: const Key('note-heading'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.body.copyWith(color: C.text, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  _pager(),
+                ]),
                 const SizedBox(height: 3),
                 Text(
                   stamp,
@@ -782,7 +840,9 @@ class _NoteCardState extends State<NoteCard> {
           squircle(key: const Key('note-camera'), tip: 'Take a photo', icon: Icons.photo_camera_outlined, onTap: () => _attach(camera: true), tint: C.amber),
           const SizedBox(width: 6),
           squircle(key: const Key('note-attach'), tip: 'Attach a file', icon: Icons.attach_file_rounded, onTap: () => _attach(camera: false), tint: C.violet),
-          Expanded(child: Center(child: _pager())),
+          const SizedBox(width: 6),
+          squircle(key: const Key('note-voice'), tip: 'Record a voice note', icon: Icons.mic_none_rounded, onTap: _recordVoice, tint: C.cyan),
+          const Spacer(),
           squircle(
             key: const Key('note-save'),
             tip: 'Save and close',
@@ -899,6 +959,65 @@ class _NoteCardState extends State<NoteCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The recording card: a pulsing dot and a running clock, Cancel and Keep. Pops true to keep the recording.
+class _VoiceRecorderCard extends StatefulWidget {
+  const _VoiceRecorderCard();
+
+  @override
+  State<_VoiceRecorderCard> createState() => _VoiceRecorderCardState();
+}
+
+class _VoiceRecorderCardState extends State<_VoiceRecorderCard> {
+  final _start = DateTime.now();
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = DateTime.now().difference(_start);
+    final clock = '${e.inMinutes}:${(e.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Padding(
+      key: const Key('note-voice-card'),
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        AnimatedOpacity(
+          opacity: e.inMilliseconds ~/ 500 % 2 == 0 ? 1 : 0.35,
+          duration: const Duration(milliseconds: 400),
+          child: Container(width: 14, height: 14, decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle)),
+        ),
+        const SizedBox(height: 12),
+        Text(clock, style: T.headline.copyWith(fontSize: 34, fontFeatures: const [FontFeature.tabularFigures()])),
+        const SizedBox(height: 4),
+        Text('Recording a voice note', style: T.small.copyWith(color: C.text3)),
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: TextButton(key: const Key('note-voice-cancel'), onPressed: () => Navigator.pop(context, false), child: const Text('Cancel'))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton(
+              key: const Key('note-voice-keep'),
+              style: FilledButton.styleFrom(backgroundColor: C.green, foregroundColor: C.textInverse),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Keep'),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
 }

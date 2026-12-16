@@ -2,7 +2,11 @@
 
 import 'dart:typed_data';
 
+import 'dart:io' show File;
+
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../services/note_attachments.dart';
 import '../../theme.dart';
@@ -47,6 +51,7 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = NoteAttachments.isImage(path);
+    if (NoteAttachments.isAudio(path)) return _VoiceTile(path: path, size: size, onRemove: onRemove);
     final pending = NoteAttachments.instance.pending(path);
     final tile = ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -118,6 +123,96 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// BI26121602: a voice note in a note: a play button and its length. One note plays at a time.
+class _VoiceTile extends StatefulWidget {
+  const _VoiceTile({required this.path, required this.size, this.onRemove});
+  final String path;
+  final double size;
+  final void Function(String path)? onRemove;
+
+  @override
+  State<_VoiceTile> createState() => _VoiceTileState();
+}
+
+class _VoiceTileState extends State<_VoiceTile> {
+  static AudioPlayer? _shared;
+  static String? _playing;
+  bool _busy = false;
+
+  Future<void> _toggle() async {
+    if (_busy) return;
+    final p = _shared ??= AudioPlayer();
+    if (_playing == widget.path && p.playing) {
+      await p.pause();
+      setState(() {});
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final bytes = await NoteAttachments.instance.bytesOf(widget.path);
+      if (bytes == null) return;
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/play_${widget.path.split('/').last}');
+      if (!await f.exists()) await f.writeAsBytes(bytes, flush: true);
+      await p.setFilePath(f.path);
+      _playing = widget.path;
+      p.play();
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _shared;
+    return StreamBuilder<PlayerState>(
+      stream: p?.playerStateStream,
+      builder: (context, snap) {
+        final on = _playing == widget.path && (snap.data?.playing ?? false) && snap.data?.processingState != ProcessingState.completed;
+        return Stack(children: [
+          Container(
+            width: widget.size * 2.4,
+            height: widget.size,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(color: C.surface, border: Border.all(color: C.border), borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              InkWell(
+                key: Key('note-voice-play-${widget.path.split('/').last}'),
+                customBorder: const CircleBorder(),
+                onTap: _toggle,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: C.cyan.withValues(alpha: 0.14), shape: BoxShape.circle),
+                  child: _busy
+                      ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2, color: C.cyan))
+                      : Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18, color: C.cyan),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Voice note', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text))),
+            ]),
+          ),
+          if (widget.onRemove != null)
+            Positioned(
+              right: 2,
+              top: 2,
+              child: InkWell(
+                onTap: () => widget.onRemove!(widget.path),
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(color: C.bg.withValues(alpha: 0.85), shape: BoxShape.circle),
+                  child: const Icon(Icons.close_rounded, size: 12, color: C.text),
+                ),
+              ),
+            ),
+        ]);
+      },
     );
   }
 }

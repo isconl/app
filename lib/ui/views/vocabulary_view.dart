@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../console/console_mode.dart' show ConsoleKeyValue;
@@ -287,7 +288,7 @@ class _WordTile extends StatelessWidget {
       );
 }
 
-Future<void> _showWord(BuildContext context, VocabWord w) => showModalBottomSheet<void>(
+Future<void> _showWord(BuildContext context, VocabWord w) => showCenteredCard<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
