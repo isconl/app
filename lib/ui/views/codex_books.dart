@@ -78,6 +78,11 @@ String chapterBody(String raw) {
   }).join('\n').trim();
 }
 
+/// BI26121632: shown when the server does not serve the books route yet, so the phone has nothing to read.
+const codexNotServed = EmptyState('Books not on the server yet',
+    'The autobiography and the memoir are written, but this server does not serve them yet. They appear here once it does; the app checks again every few hours.',
+    icon: Icons.cloud_off_rounded, key: Key('codex-not-served'));
+
 /// The Books tab of Codex: each book with its chapters.
 class CodexBooksView extends StatelessWidget {
   const CodexBooksView({super.key});
@@ -86,10 +91,12 @@ class CodexBooksView extends StatelessWidget {
   Widget build(BuildContext context) {
     final snap = AppScope.of(context).store.detail('codex', 'index', '/api/codex');
     return Veiled(
-      child: SnapshotView(
+      child: ListenableBuilder(listenable: snap, builder: (context, _) => SnapshotView(
         snapshot: snap,
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-        empty: const EmptyState('No books yet', 'The autobiography and the memoir appear here as they are written.', icon: Icons.auto_stories_rounded),
+        // BI26121632: "No books yet" showed while books existed, because the live server did not serve /api/codex yet
+        // (hub answered 404, so the snapshot is notServed with no value). Say that, not that there are no books.
+        empty: snap.notServed ? codexNotServed : const EmptyState('No books yet', 'The autobiography and the memoir appear here as they are written.', icon: Icons.auto_stories_rounded),
         builder: (context, data) {
           final books = CodexBook.listFrom(data);
           if (books.isEmpty) {
@@ -99,7 +106,7 @@ class CodexBooksView extends StatelessWidget {
             for (var i = 0; i < books.length; i++) BookTile(book: books[i], color: bookColor(i)),
           ]);
         },
-      ),
+      )),
     );
   }
 }

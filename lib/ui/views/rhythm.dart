@@ -470,7 +470,15 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'last week', value: weekAll[10], format: (v) => '${v.round()}%', color: C.cyan),
           DashStat(label: 'best streak', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
         ],
-        blocks: [
+      ),
+      // BI26121640 / BI26121641 (Sconl's note nhp4kxnvsar, 16 Dec 2026): the Wellbeing card sits above In depth, right
+      // under the glance, rather than after the habit charts.
+      const SizedBox(height: 14),
+      DashSection(wellbeingName),
+      MindInsights(today: m.now),
+      const SizedBox(height: 6),
+      const DashSection('In depth'),
+      for (final b in <DashBlock>[
           DashBlock(
             title: 'Kept each day, 30 days',
             caption: 'Share of the day\'s due habits kept.',
@@ -484,11 +492,7 @@ class _RhythmViewState extends State<RhythmView> {
             child: WeekdayBars(shares: _keptByWeekday(m)),
           ),
           DashBlock(title: 'Last 12 weeks', caption: 'Share of due days kept each week, all habits.', child: DashBars(values: weekAll, format: (v) => '${v.round()}%')),
-        ],
-      ),
-      const SizedBox(height: 14),
-      DashSection(wellbeingName),
-      MindInsights(today: m.now),
+      ]) DashLargeCard(block: b),
       const SectionLabel('Each habit'),
       for (final s in stats) _HabitInsight(stats: s),
     ]);
