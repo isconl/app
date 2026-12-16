@@ -57,10 +57,8 @@ class _ReadLaterButtonState extends State<ReadLaterButton> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    final snap = AppScope.of(context).mutations.readLater;
-    snap.hydrate().then((_) {
-      if (mounted && snap.value == null && !snap.notServed) snap.refresh();
-    });
+    // The phone's copy is enough to show whether this one is saved; the Campus card and the list refresh it.
+    AppScope.of(context).mutations.readLater.hydrate();
   }
 
   @override
