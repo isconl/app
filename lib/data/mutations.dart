@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'learning_progress.dart';
 import 'analytics.dart';
 import '../api/client.dart';
@@ -892,7 +893,14 @@ class Mutations {
 
   /// Save a module, slate doc, deck item or web page to read later. The list shows it at once; offline it waits in the
   /// outbox and lands on reconnect. Saving the same thing twice is safe (hub keeps one).
-  Future<MutationResult> saveReadLater({required String source, required String ref, required String title, String place = ''}) {
+  Future<MutationResult> saveReadLater({required String source, required String ref, required String title, String place = ''}) async {
+    // BI26102008: keep the text on the phone too, so the saved item opens with no signal. Online only; a failure here
+    // never stops the save.
+    final t = readLaterCacheTarget(source, ref);
+    if (t != null && online) {
+      final snap = _store.detail(t.kind, t.id, t.path);
+      unawaited(snap.hydrate().then((_) => snap.value == null ? snap.refresh() : Future.value(true)).catchError((_) => false));
+    }
     return _write(
       path: readLaterPath,
       body: {'source': source, 'ref': ref, 'title': title, if (place.isNotEmpty) 'place': place},

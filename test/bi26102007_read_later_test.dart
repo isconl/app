@@ -102,4 +102,13 @@ void main() {
     final allRead = readLaterMarkLocal(readLaterMarkLocal(list, id: 'rl1', read: true), id: 'rl2', read: true);
     expect(readLaterNudge(allRead, DateTime(2026, 12, 16, 18), 20 * 60), isNull);
   });
+
+  test('BI26102008: a saved module, slate doc or deck item is kept under the key its reader opens', () {
+    expect(readLaterCacheTarget('module', 'c1/03 heart.md')!.path, '/api/learning/lesson?course=c1&file=03%20heart.md');
+    expect(readLaterCacheTarget('module', 'c1/03 heart.md')!.id, 'c1/03 heart.md');
+    expect(readLaterCacheTarget('slate', 'ESTATE.md')!.kind, 'slatedoc');
+    expect(readLaterCacheTarget('deck', 'board:b1')!.path, '/api/deck/board/b1/items');
+    expect(readLaterCacheTarget('deck', 'draft:d1')!.kind, 'deckdraft');
+    expect(readLaterCacheTarget('web', 'https://a.io'), isNull);
+  });
 }

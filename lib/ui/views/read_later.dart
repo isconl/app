@@ -258,7 +258,8 @@ class SlateDocScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final snap = AppScope.of(context).store.detail('slatedoc', docKey, '/api/slate/docs/${Uri.encodeComponent(docKey)}');
+    final t = readLaterCacheTarget('slate', docKey)!;
+    final snap = AppScope.of(context).store.detail(t.kind, t.id, t.path);
     return Scaffold(
       backgroundColor: C.bg,
       appBar: AppBar(

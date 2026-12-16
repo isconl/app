@@ -154,3 +154,24 @@ dynamic readLaterMarkLocal(dynamic current, {required String id, required bool r
   final body = more == 0 ? unread.first.title : '${unread.first.title}, and $more more';
   return (at: at, title: title, body: body);
 }
+
+/// BI26102008: where a saved item's text is kept on the phone, so it opens with no signal. The same snapshot keys the
+/// readers use, so the reader finds the copy. A web page has none: it opens in the browser.
+({String kind, String id, String path})? readLaterCacheTarget(String source, String ref) {
+  switch (source) {
+    case 'module':
+      final i = ref.indexOf('/');
+      if (i <= 0) return null;
+      final course = ref.substring(0, i), file = ref.substring(i + 1);
+      return (kind: 'lesson', id: ref, path: '/api/learning/lesson?course=${Uri.encodeComponent(course)}&file=${Uri.encodeComponent(file)}');
+    case 'slate':
+      return (kind: 'slatedoc', id: ref, path: '/api/slate/docs/${Uri.encodeComponent(ref)}');
+    case 'deck':
+      final board = ref.startsWith('board:');
+      final id = ref.contains(':') ? ref.substring(ref.indexOf(':') + 1) : ref;
+      return board
+          ? (kind: 'deckboard', id: id, path: '/api/deck/board/${Uri.encodeComponent(id)}/items')
+          : (kind: 'deckdraft', id: id, path: '/api/deck/drafts/${Uri.encodeComponent(id)}');
+  }
+  return null;
+}
