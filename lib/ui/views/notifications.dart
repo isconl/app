@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/parity3b_widgets.dart';
+import '../widgets/space_header.dart' show SpaceSearchButton, SpaceSquircle, SpaceViewLabel;
 import 'notification_settings.dart';
 
 /// BI26112929: the Alerts space, rebuilt. A header says how much needs you and by how much (high, medium, low),
@@ -55,6 +56,10 @@ class _NotificationsViewState extends State<NotificationsView> {
   String? _source;
   final Set<String> _open = {};
 
+  /// BI26121603: the search squircle in the label row opens a filter line over the titles and bodies.
+  bool _searching = false;
+  String _query = '';
+
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
@@ -69,6 +74,7 @@ class _NotificationsViewState extends State<NotificationsView> {
         final items = all
             .where((n) => !_newOnly || isNew(n))
             .where((n) => _source == null || fmt.s(n['SOURCE']) == _source)
+            .where((n) => _query.isEmpty || '${fmt.s(n['TITLE'])} ${fmt.s(n['BODY'])} ${fmt.s(n['SOURCE'])}'.toLowerCase().contains(_query.toLowerCase()))
             .toList();
         final groups = groupNotices(items, DateTime.now());
 
@@ -81,17 +87,51 @@ class _NotificationsViewState extends State<NotificationsView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(
-              fresh: fresh,
-              onSettings: () => openNotificationSettings(context),
-              onMarkAll: fresh.isEmpty
-                  ? null
-                  : () async {
+            // BI26121603 (Sconl, 16 Dec 2026): the label with every action beside it, on one row: sweep, mark all seen
+            // and settings in grey, search in green.
+            SpaceViewLabel(
+              space: 'Hub',
+              destination: 'Alerts',
+              search: Row(mainAxisSize: MainAxisSize.min, children: [
+                SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
+                const SizedBox(width: 8),
+                if (fresh.isNotEmpty) ...[
+                  SpaceSquircle(
+                    key: const ValueKey('notices-mark-all'),
+                    icon: Icons.done_all_rounded,
+                    tip: 'Mark all seen',
+                    onTap: () async {
                       final res = await services.mutations.markSeen(all: true);
                       if (!context.mounted) return;
                       if (!res.ok) toast(context, res.error!, error: true);
                     },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                SpaceSquircle(
+                  key: const ValueKey('notices-settings'),
+                  icon: Icons.tune_rounded,
+                  tip: 'Notification settings',
+                  onTap: () => openNotificationSettings(context),
+                ),
+                const SizedBox(width: 8),
+                SpaceSearchButton(hint: 'Search alerts', onTap: () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _query = '';
+                })),
+              ]),
             ),
+            if (_searching)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  key: const Key('notices-search'),
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search_rounded, size: 18), hintText: 'Search alerts'),
+                ),
+              ),
+            _Header(fresh: fresh),
             const SizedBox(height: 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -106,10 +146,6 @@ class _NotificationsViewState extends State<NotificationsView> {
                     const SizedBox(width: 6),
                   ],
                 ],
-                const SizedBox(width: 6),
-                SweepButton(onDone: () async {
-                  await services.store.notifications.refresh();
-                }),
               ]),
             ),
             const SizedBox(height: 8),
@@ -154,10 +190,8 @@ class _NotificationsViewState extends State<NotificationsView> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.fresh, required this.onSettings, required this.onMarkAll});
+  const _Header({required this.fresh});
   final List<Map<String, dynamic>> fresh;
-  final VoidCallback onSettings;
-  final VoidCallback? onMarkAll;
 
   @override
   Widget build(BuildContext context) {
@@ -196,19 +230,6 @@ class _Header extends StatelessWidget {
               ]),
             ),
           ]),
-        ),
-        if (onMarkAll != null)
-          IconButton(
-            key: const ValueKey('notices-mark-all'),
-            tooltip: 'Mark all seen',
-            icon: const Icon(Icons.done_all_rounded, size: 20),
-            onPressed: onMarkAll,
-          ),
-        IconButton(
-          key: const ValueKey('notices-settings'),
-          tooltip: 'Notification settings',
-          icon: const Icon(Icons.tune_rounded, size: 20),
-          onPressed: onSettings,
         ),
       ]),
     );

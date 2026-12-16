@@ -99,8 +99,8 @@ void main() {
     expect(find.text('earlier thought'), findsNothing, reason: 'a fresh page, not another box under the last one');
     final field = t.widget<TextField>(find.byKey(const Key('note-field')));
     expect(field.focusNode!.hasFocus, isTrue, reason: 'BI26121215: Add opens the page with the keyboard up');
-    expect(t.getCenter(find.byKey(const Key('note-page'))).dy, t.getCenter(find.byKey(const Key('note-save'))).dy,
-        reason: 'BI26121215: the page strip sits in the one action row');
+    expect(t.getCenter(find.byKey(const Key('note-page'))).dy, closeTo(t.getCenter(find.byKey(const Key('note-heading'))).dy, 12),
+        reason: 'BI26121602: the page chevrons sit beside the heading');
     await t.enterText(find.byKey(const Key('note-field')), 'later thought');
     await t.pump(const Duration(seconds: 1));
     expect(find.text('2 words'), findsOneWidget);

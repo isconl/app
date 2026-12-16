@@ -5,6 +5,8 @@ import '../../app_scope.dart';
 import '../../services/parity3b.dart';
 import '../../theme.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
+import 'common.dart' show toast;
+import 'space_header.dart' show SpaceSquircle;
 
 Parity3bApi _defaultApi(BuildContext context) => HubParity3bApi(AppScope.of(context).api);
 
@@ -257,9 +259,12 @@ class _ThemeOfDayLineState extends State<ThemeOfDayLine> {
 
 /// Sweep: runs the agent's notification check and says what it found.
 class SweepButton extends StatefulWidget {
-  const SweepButton({super.key, this.api, this.onDone});
+  const SweepButton({super.key, this.api, this.onDone, this.squircle = false});
   final Parity3bApi? api;
   final Future<void> Function()? onDone;
+
+  /// BI26121603: a grey squircle for a view's label row instead of a text button.
+  final bool squircle;
 
   @override
   State<SweepButton> createState() => _SweepButtonState();
@@ -269,24 +274,33 @@ class _SweepButtonState extends State<SweepButton> {
   bool _busy = false;
 
   Future<void> _run() async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final api = widget.api ?? _defaultApi(context);
     setState(() => _busy = true);
     try {
       final raised = await api.sweep();
       await widget.onDone?.call();
-      messenger?.showSnackBar(SnackBar(content: Text(sweepMessage(raised))));
+      if (mounted) toast(context, sweepMessage(raised));
     } catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) toast(context, '$e', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => TextButton(
+  Widget build(BuildContext context) {
+    if (widget.squircle) {
+      return KeyedSubtree(
         key: const Key('sweep-button'),
-        onPressed: _busy ? null : _run,
-        child: Text(_busy ? 'Checking...' : 'Sweep'),
+        child: _busy
+            ? const SizedBox(width: 42, height: 42, child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)))
+            : SpaceSquircle(icon: Icons.radar_rounded, tip: 'Sweep now', onTap: _run),
       );
+    }
+    return TextButton(
+      key: const Key('sweep-button'),
+      onPressed: _busy ? null : _run,
+      child: Text(_busy ? 'Checking...' : 'Sweep'),
+    );
+  }
 }

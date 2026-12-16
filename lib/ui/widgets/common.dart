@@ -500,17 +500,25 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
 }
 
 void toast(BuildContext context, String message, {bool error = false}) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Row(
-      children: [
-        Icon(error ? Icons.error_outline_rounded : Icons.check_circle_rounded,
-            size: 16, color: error ? C.red : C.green),
-        const SizedBox(width: 10),
-        Expanded(child: Text(message)),
-      ],
-    ),
-    duration: const Duration(seconds: 3),
-  ));
+  // BI26121603: the app's one alert: a tinted icon disc, the message, and the shared floating style from the theme.
+  final tone = error ? C.red : C.greenBright;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(color: tone.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(error ? Icons.error_outline_rounded : Icons.check_rounded, size: 16, color: tone),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message)),
+        ],
+      ),
+      duration: Duration(seconds: error ? 5 : 3),
+    ));
 }
 
 /// Labelled text field with the dashboard's input styling.

@@ -176,13 +176,18 @@ ThemeData buildTheme() {
       foregroundColor: C.textInverse,
     ),
     dividerTheme: const DividerThemeData(color: C.border, thickness: 1, space: 1),
+    // BI26121603 (Sconl, 16 Dec 2026): one alert style for the whole app, floating clear of the floating buttons
+    // (they stand about 88 px high on the right), rounded and in the app's own panel colours.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: C.surface,
-      contentTextStyle: T.body2.copyWith(color: C.text),
+      backgroundColor: C.panelHover,
+      contentTextStyle: T.body2.copyWith(color: C.text, height: 1.35),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Sz.rMd),
-        side: const BorderSide(color: C.border),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
+      elevation: 6,
+      actionTextColor: C.greenBright,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: C.borderMid),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
