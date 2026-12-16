@@ -62,7 +62,8 @@ void main() {
     expect(toSecondPerson('He sleeps late when he works past nine; his focus drops.'), 'You sleep late when you work past nine; your focus drops.');
     expect(fiveWords('Late nights after long client days cost the morning'), 'Late nights after long client');
     expect(fiveWords('Rest keeps you, work lifts'), 'Rest keeps you, work lifts');
-    expect(fiveWords('Sleep first, then the deck.'), 'Sleep first, then the');
+    expect(fiveWords('Sleep first, then the deck.'), 'Sleep first, then the deck');
+    expect(fiveWords('Sleep comes first, then the deck.'), 'Sleep comes first, then the');
   });
 
   test('BI26121605: a card is the latest day and its change from the day before', () {
