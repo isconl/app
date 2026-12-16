@@ -147,7 +147,7 @@ class DashSection extends StatelessWidget {
 }
 
 class SpaceDashboard extends StatelessWidget {
-  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri});
+  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri, this.beforeBlocks});
 
   /// BI26121325 (Sconl, 13 Dec 2026: "I love how the ispark overview is organized with labels for the sections such
   /// as at a glance, progress, rhythm... Have this applied to all overview views"): the head above the grid. Null
@@ -168,6 +168,9 @@ class SpaceDashboard extends StatelessWidget {
 
   /// BI26121329: something between the square and the three-stat strip (iSignal's key dates, above the weather).
   final Widget? beforeTri;
+
+  /// BI26121640: something between the stats and the blocks, above their "In depth" head (Rhythm's Wellbeing card).
+  final Widget? beforeBlocks;
 
   @override
   Widget build(BuildContext context) {
@@ -205,6 +208,7 @@ class SpaceDashboard extends StatelessWidget {
         if (beforeTri != null) ...[rise(beforeTri!), const SizedBox(height: Sz.gap)],
         rise(DashTriStrip(stats: tri)),
         const SizedBox(height: 16),
+        if (beforeBlocks != null) ...[rise(beforeBlocks!), const SizedBox(height: 14)],
         if (glance != null && blocks.isNotEmpty && !anyNamed) const DashSection('In depth'),
         for (final b in blocks) ...[
           if (b.section != null) DashSection(b.section!),

@@ -384,7 +384,8 @@ class _SnapshotViewState extends State<SnapshotView> {
       builder: (context, _) {
         final snap = widget.snapshot;
         return RefreshIndicator(
-          onRefresh: () => snap.refresh(),
+          // BI26121632: a pull always asks the server, even for a space it did not serve at the last check.
+          onRefresh: () => snap.refresh(cold: snap.notServed),
           color: C.green,
           backgroundColor: C.surface,
           child: snap.value == null
@@ -401,6 +402,12 @@ class _SnapshotViewState extends State<SnapshotView> {
                       )
                     else if (snap.error != null && snap.error != 'offline')
                       ErrorRetry(snap.error!, onRetry: () => snap.refresh())
+                    else if (snap.notServed)
+                      // BI26121632: a server that lacks the route is not an empty shelf; Codex said "No books yet"
+                      // for two days while the books sat on the server.
+                      const EmptyState('Not on this server yet',
+                          'Your server needs an update before this can load. Pull down to check again.',
+                          icon: Icons.cloud_off_rounded)
                     else
                       widget.empty ??
                           const EmptyState('Nothing here yet',

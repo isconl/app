@@ -470,6 +470,11 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'last week', value: weekAll[10], format: (v) => '${v.round()}%', color: C.cyan),
           DashStat(label: 'best streak', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
         ],
+        // BI26121640 (Sconl, 16 Dec 2026): Wellbeing comes before In depth.
+        beforeBlocks: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DashSection(wellbeingName),
+          MindInsights(today: m.now),
+        ]),
         blocks: [
           DashBlock(
             title: 'Kept each day, 30 days',
@@ -486,9 +491,6 @@ class _RhythmViewState extends State<RhythmView> {
           DashBlock(title: 'Last 12 weeks', caption: 'Share of due days kept each week, all habits.', child: DashBars(values: weekAll, format: (v) => '${v.round()}%')),
         ],
       ),
-      const SizedBox(height: 14),
-      DashSection(wellbeingName),
-      MindInsights(today: m.now),
       const SectionLabel('Each habit'),
       for (final s in stats) _HabitInsight(stats: s),
     ]);

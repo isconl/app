@@ -6,6 +6,7 @@ import 'package:isconl/app_scope.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/views/channel_subs.dart';
 import 'package:isconl/ui/views/inbox.dart';
+import 'package:isconl/ui/views/mind_view.dart' show MindInsights;
 import 'package:isconl/ui/views/rhythm.dart';
 import 'package:isconl/ui/views/settings.dart';
 import 'package:isconl/ui/views/teams.dart';
@@ -67,6 +68,21 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await t.pump(const Duration(seconds: 1));
     expect(t.widget<Text>(find.byKey(const Key('streak-h1'))).data, startsWith('streak 3d'));
+    await end(t);
+  });
+
+  testWidgets('BI26121640: on Insights the Wellbeing card sits above In depth, at phone width', (t) async {
+    await pump(t, const RhythmView());
+    t.view.physicalSize = const Size(400, 4200);
+    await t.tap(find.byKey(const Key('rhythm-tab-insights')));
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await t.pump(const Duration(seconds: 1));
+    final wellbeing = t.getTopLeft(find.byType(MindInsights)).dy;
+    final inDepth = t.getTopLeft(find.text('In depth')).dy;
+    expect(wellbeing, greaterThan(t.getTopLeft(find.text('At a glance').last).dy));
+    expect(wellbeing, lessThan(inDepth));
+    expect(inDepth, lessThan(t.getTopLeft(find.text('Kept each day, 30 days')).dy));
     await end(t);
   });
 
