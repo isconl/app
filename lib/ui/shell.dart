@@ -1351,7 +1351,7 @@ class SecondaryScreen extends StatelessWidget {
     'platforms' => (const ProjectsView(cat: 'platform'), 'Platforms'),
     'corporate' => (const CorporateView(), 'Corporate'),
     'rhythm' => (const RhythmView(), 'Rhythm'),
-    'mind' || 'mood' || 'mental-state' => (const MindView(), 'Mind'),
+    'wellbeing' || 'mind' || 'mood' || 'mental-state' => (const MindView(), wellbeingName),
     'study' || 'learning' => (const LearningView(), 'iSpark'),
     'ledger-tools' || 'flot-tools' || 'float-tools' => (const LedgerToolsScreen(), 'QFloat tools'),
     'holdings' || 'finance' || 'ledger' || 'flot' || 'float' =>(const FinanceView(), 'QFloat'),

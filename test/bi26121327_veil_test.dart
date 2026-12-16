@@ -14,7 +14,7 @@ void main() {
         home: Scaffold(body: Veiled(child: Column(children: [Text('Balance'), VeilText('KES 12,500')]))),
       );
 
-  testWidgets('only the value is blurred until revealed, and it veils again after 60 s', (t) async {
+  testWidgets('only the value is blurred until revealed, and it veils again after 180 s', (t) async {
     await t.pumpWidget(host());
     expect(find.byKey(const Key('veil-blur')), findsOneWidget);
     expect(find.ancestor(of: find.text('Balance'), matching: find.byKey(const Key('veil-blur'))), findsNothing);

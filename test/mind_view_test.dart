@@ -60,6 +60,25 @@ void main() {
 
   test('patterns speak to him', () {
     expect(toSecondPerson('He sleeps late when he works past nine; his focus drops.'), 'You sleep late when you work past nine; your focus drops.');
-    expect(shortTitle('Late nights after long client days cost the morning'), 'Late nights after long client…');
+    expect(fiveWords('Late nights after long client days cost the morning'), 'Late nights after long client');
+    expect(fiveWords('Rest keeps you, work lifts'), 'Rest keeps you, work lifts');
+    expect(fiveWords('Sleep first, then the deck.'), 'Sleep first, then the');
+  });
+
+  test('BI26121605: a card is the latest day and its change from the day before', () {
+    final rows = [day(0, 8), day(1, 6), day(5, 2)];
+    final (v, d) = latestWithChange(rows, 'mood', today);
+    expect(v, 3); // 8 on the 0..10 scale
+    expect(d, 2); // from +1 yesterday
+    final (v2, d2) = latestWithChange([day(3, 7)], 'mood', today);
+    expect(v2, 2);
+    expect(d2, isNull);
+  });
+
+  test('BI26121605: best and worst days of the month by the average', () {
+    final rows = [day(0, 6), day(2, 9), day(4, 2), day(40, 10)];
+    final (best, worst) = bestAndWorst(rows, today, 30);
+    expect(best!['date'], '2026-12-13');
+    expect(worst!['date'], '2026-12-11');
   });
 }

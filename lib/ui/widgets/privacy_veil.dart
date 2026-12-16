@@ -23,7 +23,7 @@ class PrivacyVeil extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) veil();
   }
 
-  static const revealFor = Duration(seconds: 60);
+  static const revealFor = Duration(seconds: 180); // BI26121605: three times as long (was 60 s)
 
   bool _revealed = false;
   bool get revealed => _revealed;

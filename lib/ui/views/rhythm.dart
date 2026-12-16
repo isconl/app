@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'mind_view.dart';
-import '../shell.dart' show SecondaryScreen;
 
 import '../../app_scope.dart';
 import '../../services/focus_session.dart';
@@ -192,20 +191,14 @@ class _RhythmViewState extends State<RhythmView> {
           DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
         ],
         blocks: [
-          // BI26121325 (Sconl, 13 Dec 2026): the mental state card takes the fortnight's place above My day.
-          const DashBlock(
-            title: 'Mind',
-            caption: 'Mood, energy, stress, focus and rest from your notes; zero is your neutral. Tap the chart for the full view.',
+          // BI26121605 (Sconl, 16 Dec 2026): one combined graph, the Average its focus and no key; a tap on it opens
+          // Insights, where everything else lives.
+          DashBlock(
+            title: wellbeingName,
+            caption: 'Every line from your notes on one graph; zero is your neutral. Tap the graph for Insights.',
             accent: C.violet,
-            section: 'Mind',
-            child: _MoodBlock(),
-          ),
-          // BI26121514: worth, connection and agency on their own card.
-          const DashBlock(
-            title: 'Worth',
-            caption: 'Worth, connection and agency, on the same scale.',
-            accent: Color(0xFFD9C15C),
-            child: _MoodBlock(self: true),
+            section: wellbeingName,
+            child: _MoodBlock(onOpen: () => _tabs.select(1)),
           ),
           // BI26121515: lights out as a habit: a night is kept when the app stays quiet from lights out to wake.
           const DashBlock(
@@ -416,51 +409,68 @@ class _RhythmViewState extends State<RhythmView> {
 
   // ---------- Insights ----------
 
+  /// BI26121605: Insights holds everything inline: the stats, the Wellbeing graph, its patterns and days, then the
+  /// habit record. Only a chosen day pops up.
   Widget _insights(BuildContext context, _Model m) {
+    final snap = AppScope.of(context).store.moodMetrics;
+    if (!snap.hasData && !snap.loading) snap.refresh();
+    return ListenableBuilder(listenable: snap, builder: (context, _) => _insightsBody(context, m, fmt.lm(fmt.m(snap.value)['days'])));
+  }
+
+  Widget _insightsBody(BuildContext context, _Model m, List<Map<String, dynamic>> moodRows) {
     final stats = [for (final h in m.active) m.stats[fmt.s(h['id'])]!];
     if (stats.isEmpty) {
-      return const EmptyState('No habits to read yet', 'Add habits on the Habits tab; the record builds from the first day.', icon: Icons.insights_rounded);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MindInsights(today: m.now),
+        const SizedBox(height: 12),
+        const EmptyState('No habits to read yet', 'Add habits on the Habits tab; the record builds from the first day.', icon: Icons.insights_rounded),
+      ]);
     }
-    final ranked = [...stats]..sort((a, b) => (a.rate30 ?? 2).compareTo(b.rate30 ?? 2));
-    final weakest = ranked.firstWhere((s) => s.rate30 != null, orElse: () => ranked.first);
-    final strongest = ranked.lastWhere((s) => s.rate30 != null, orElse: () => ranked.last);
+    final (well, wellDelta) = latestWithChange(moodRows, 'avg', m.now);
+    final (best, worst) = bestAndWorst(moodRows, m.now, 30);
     final weekAll = <double>[
       for (var w = 0; w < 12; w++) stats.fold<double>(0, (a, s) => a + s.weeks[w]) / stats.length * 100,
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SpaceDashboard(
         key: const Key('rhythm-insights'),
+        // BI26121605 (Sconl, 16 Dec 2026): the square is your state (the average of every line), with the best and worst
+        // days of the month beside it; a tap on either explains why. Labels kept short enough never to be cut.
         hero: DashHero(
-          main: DashStat(label: 'Consistency, 30 days', value: m.consistency.toDouble(), format: (v) => '${v.round()}%', icon: Icons.insights_rounded,
-              color: m.consistency >= 80 ? C.greenBright : (m.consistency >= 50 ? C.amber : C.red),
-              sub: 'due days kept, all habits'),
-          second: DashStat(label: 'habits active', value: stats.length.toDouble(), icon: Icons.repeat_rounded, color: C.cyan),
+          main: DashStat(
+            label: wellbeingName,
+            value: well ?? 0,
+            format: (v) => well == null ? '-' : signed(v),
+            icon: Icons.favorite_rounded,
+            color: well == null ? C.text3 : (well >= 0 ? C.greenBright : C.amber),
+            sub: well == null ? 'no reading yet' : (wellDelta == null ? 'latest day' : '${signed(wellDelta)} on the day before'),
+          ),
+          second: DashStat(label: 'habits kept', value: m.consistency.toDouble(), format: (v) => '${v.round()}%', icon: Icons.insights_rounded, color: C.cyan),
         ),
         side: [
-          DashStat(label: 'Holding best: ${strongest.title}', value: (strongest.rate30 ?? 0) * 100, format: (v) => '${v.round()}%',
-              icon: Icons.trending_up_rounded, color: C.greenBright),
-          DashStat(label: 'Slipping: ${weakest.title}', value: (weakest.rate30 ?? 0) * 100, format: (v) => '${v.round()}%',
-              icon: Icons.trending_down_rounded, color: C.amber),
+          DashStat(
+            label: best == null ? 'Best day' : 'Best · ${_short(best)}',
+            value: best == null ? 0 : (dayValue(best, 'avg') ?? 0),
+            format: (v) => best == null ? '-' : signed(v),
+            icon: Icons.wb_sunny_rounded,
+            color: C.greenBright,
+            onTap: best == null ? null : () => openMindDay(context, best, heading: 'Best day, last 30 days'),
+          ),
+          DashStat(
+            label: worst == null ? 'Worst day' : 'Worst · ${_short(worst)}',
+            value: worst == null ? 0 : (dayValue(worst, 'avg') ?? 0),
+            format: (v) => worst == null ? '-' : signed(v),
+            icon: Icons.nights_stay_rounded,
+            color: C.amber,
+            onTap: worst == null ? null : () => openMindDay(context, worst, heading: 'Hardest day, last 30 days'),
+          ),
         ],
         tri: [
           DashStat(label: 'this week', value: weekAll.last, format: (v) => '${v.round()}%'),
           DashStat(label: 'last week', value: weekAll[10], format: (v) => '${v.round()}%', color: C.cyan),
-          DashStat(label: 'best streak, any', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
+          DashStat(label: 'best streak', value: stats.fold<int>(0, (a, s) => s.best > a ? s.best : a).toDouble(), format: (v) => '${v.round()} d', color: C.amber),
         ],
         blocks: [
-          // BI26121219: the mental state lines first, from the daily notes analysis.
-          const DashBlock(
-            title: 'Mind',
-            caption: 'Read from your notes each day; tap a card to bring its line forward, the chart for the full view.',
-            accent: Color(0xFF3FB950),
-            child: _MoodBlock(),
-          ),
-          const DashBlock(
-            title: 'Worth',
-            caption: 'Worth, connection and agency.',
-            accent: Color(0xFFD9C15C),
-            child: _MoodBlock(self: true),
-          ),
           DashBlock(
             title: 'Kept each day, 30 days',
             caption: 'Share of the day\'s due habits kept.',
@@ -476,6 +486,9 @@ class _RhythmViewState extends State<RhythmView> {
           DashBlock(title: 'Last 12 weeks', caption: 'Share of due days kept each week, all habits.', child: DashBars(values: weekAll, format: (v) => '${v.round()}%')),
         ],
       ),
+      const SizedBox(height: 14),
+      DashSection(wellbeingName),
+      MindInsights(today: m.now),
       const SectionLabel('Each habit'),
       for (final s in stats) _HabitInsight(stats: s),
     ]);
@@ -984,11 +997,11 @@ List<double> _keptByWeekday(_Model m, {int days = 84}) {
   return [for (var w = 0; w < 7; w++) due[w] == 0 ? 0.0 : kept[w] / due[w] * 100];
 }
 
-/// BI26121219: the Mind card (BI26121514: the Worth card with [self]), reading the notes analysis when it has answered.
-/// Smooth lines, no points; a tap on the chart opens the full view (no separate button).
+/// BI26121605: the overview's one Wellbeing graph: every line, the Average in front, no key. A tap on the graph opens
+/// Insights; Yesterday and Today open that day's card.
 class _MoodBlock extends StatelessWidget {
-  const _MoodBlock({this.self = false});
-  final bool self;
+  const _MoodBlock({required this.onOpen});
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -997,16 +1010,23 @@ class _MoodBlock extends StatelessWidget {
     return ListenableBuilder(
       listenable: snap,
       builder: (context, _) => MindChart(
-        key: Key(self ? 'rhythm-worth' : 'rhythm-mind'),
-        keyPrefix: self ? 'worth' : 'mood',
+        key: const Key('rhythm-mind'),
+        keyPrefix: 'mood',
         rows: fmt.lm(fmt.m(snap.value)['days']),
-        aspects: self ? mindSelfAspects : mindStateAspects,
         compact: true,
+        showCards: false,
         unavailable: !snap.hasData,
-        onOpen: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Mind', child: MindView()))),
+        onOpen: onOpen,
+        onDay: (d, r) => openMindDayOn(context, d, r),
       ),
     );
   }
+}
+
+/// A day as "Mon 14", short enough for a stat label.
+String _short(Map<String, dynamic> r) {
+  final d = DateTime.tryParse(fmt.s(r['date']));
+  return d == null ? fmt.s(r['date']) : '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1]} ${d.day}';
 }
 
 

@@ -10,6 +10,12 @@
 /// - pinch (phone) or scroll and drag (web and desktop) to zoom, from ten years down to single days, with a reset;
 /// - patterns open one at a time, speak to him ("You ...") and show their evidence; days open as a pop-up card.
 ///
+/// BI26121605 (Sconl, 16 Dec 2026), v2: the feature is called **Wellbeing** (one word for mood, energy, stress, focus,
+/// rest, agency, connection and worth). Rhythm's overview shows one combined graph with the Average as its focus and no
+/// key; Insights holds everything inline (stats, graph, patterns, days) and only a chosen day pops up. Cards show the
+/// day's actual value in white and the change from the day before in yellow. Yesterday and Today buttons sit under
+/// every graph, Today at the right edge in primary green. Pattern titles are exactly five words, spoken to "you".
+///
 /// Reads `GET /api/personal/mood` (vault personal/mood.json): `days` of up to eight dimensions (0 to 10 as stored) with
 /// `why`, `summary`, `source`, `confidence`; top-level `patterns` [{id, title, text, days, evidence?}] and `method`.
 /// Private, under the veil; offline from the last snapshot.
@@ -173,10 +179,58 @@ String toSecondPerson(String s) {
   return t;
 }
 
-/// A pattern title kept to at most five words.
-String shortTitle(String s) {
-  final w = s.trim().split(RegExp(r'\s+'));
-  return w.length <= 5 ? s.trim() : '${w.take(5).join(' ')}…';
+/// The feature's name wherever it is printed (BI26121605).
+const wellbeingName = 'Wellbeing';
+
+/// A pattern title as exactly its first five words, no ellipsis and no trailing punctuation (Sconl, 16 Dec 2026:
+/// "limit them at exactly five words long"). Shorter titles stay as they are. Pure, so it is tested.
+String fiveWords(String s) {
+  final w = s.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+  final t = w.take(5).join(' ');
+  return t.replaceAll(RegExp(r'[\s,;:.\-–—]+$'), '');
+}
+
+/// The row for [day], or null.
+Map<String, dynamic>? rowOn(List<Map<String, dynamic>> rows, DateTime day) {
+  final k = fmt.isoDate(day);
+  for (final r in rows) {
+    final d = DateTime.tryParse(fmt.s(r['date']));
+    if (d != null && fmt.isoDate(d) == k) return r;
+  }
+  return null;
+}
+
+/// The latest reading of [key] on or before [today] and its change from the reading before it, both on the -5..+5
+/// scale. Pure, so it is tested.
+(double?, double?) latestWithChange(List<Map<String, dynamic>> rows, String key, DateTime today, {List<MoodAspect> aspects = mindAspects}) {
+  final end = fmt.isoDate(today);
+  final sorted = [for (final r in rows) if (fmt.s(r['date']).compareTo(end) <= 0 && fmt.s(r['date']).length >= 10) r]
+    ..sort((a, b) => fmt.s(b['date']).compareTo(fmt.s(a['date'])));
+  final vs = <double>[];
+  for (final r in sorted) {
+    final v = dayValue(r, key, aspects: aspects);
+    if (v != null) vs.add(v);
+    if (vs.length == 2) break;
+  }
+  if (vs.isEmpty) return (null, null);
+  return (vs.first, vs.length < 2 ? null : vs.first - vs[1]);
+}
+
+/// The best and worst days by Average over the [days] days ending [today]. Pure, so it is tested.
+(Map<String, dynamic>?, Map<String, dynamic>?) bestAndWorst(List<Map<String, dynamic>> rows, DateTime today, int days) {
+  final end = DateTime(today.year, today.month, today.day);
+  final start = end.subtract(Duration(days: days - 1));
+  Map<String, dynamic>? best, worst;
+  double? hi, lo;
+  for (final r in rows) {
+    final d = DateTime.tryParse(fmt.s(r['date']));
+    if (d == null || d.isBefore(start) || d.isAfter(end)) continue;
+    final v = dayValue(r, mindAverage.key);
+    if (v == null) continue;
+    if (hi == null || v > hi) (hi, best) = (v, r);
+    if (lo == null || v < lo) (lo, worst) = (v, r);
+  }
+  return (best, worst);
 }
 
 // ── the shared chart ─────────────────────────────────────────────────────────
@@ -194,6 +248,8 @@ class MindChart extends StatefulWidget {
     this.unavailable = false,
     this.onBucket,
     this.keyPrefix = 'mind',
+    this.showCards = true,
+    this.onDay,
   });
 
   final List<Map<String, dynamic>> rows;
@@ -206,6 +262,12 @@ class MindChart extends StatefulWidget {
   final bool unavailable;
   final void Function(MoodBucket b)? onBucket;
   final String keyPrefix;
+
+  /// BI26121605: the overview's combined graph has no key; the colour and label on the cards do that job in Insights.
+  final bool showCards;
+
+  /// BI26121605: Yesterday and Today under the graph; the day's row is null when it has no reading yet.
+  final void Function(DateTime day, Map<String, dynamic>? row)? onDay;
 
   @override
   State<MindChart> createState() => _MindChartState();
@@ -250,7 +312,6 @@ class _MindChartState extends State<MindChart> {
     final today = widget.today ?? DateTime.now();
     final size = bucketDays(_visibleDays(_scale));
     final buckets = moodBuckets(widget.rows, today, _days, aspects: widget.aspects, size: size);
-    final previous = moodBuckets(widget.rows, today.subtract(Duration(days: _days)), _days, aspects: widget.aspects);
     final empty = buckets.every((b) => b.n == 0);
     final chart = SizedBox(
       height: widget.compact ? 180 : 240,
@@ -268,8 +329,7 @@ class _MindChartState extends State<MindChart> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _rangeRow(),
       const SizedBox(height: 10),
-      _cards(buckets, previous),
-      const SizedBox(height: 10),
+      if (widget.showCards) ...[_cards(today), const SizedBox(height: 10)],
       if (widget.compact && widget.onOpen != null)
         // The whole chart opens the full view (no separate button), Sconl 15 Dec 2026.
         GestureDetector(key: Key('${widget.keyPrefix}-open'), behavior: HitTestBehavior.opaque, onTap: widget.onOpen, child: AbsorbPointer(child: chart))
@@ -295,6 +355,30 @@ class _MindChartState extends State<MindChart> {
               ),
           ]),
         ),
+      if (widget.onDay != null) ...[const SizedBox(height: 8), _dayButtons(today)],
+    ]);
+  }
+
+  /// Yesterday in secondary grey, Today in primary green at the right edge, under the thumb (Sconl, 16 Dec 2026).
+  Widget _dayButtons(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final y = t.subtract(const Duration(days: 1));
+    const shape = StadiumBorder();
+    return Row(children: [
+      const Spacer(),
+      FilledButton.tonal(
+        key: Key('${widget.keyPrefix}-yesterday'),
+        style: FilledButton.styleFrom(backgroundColor: C.surface, foregroundColor: C.text2, shape: shape, visualDensity: VisualDensity.compact),
+        onPressed: () => widget.onDay!(y, rowOn(widget.rows, y)),
+        child: const Text('Yesterday'),
+      ),
+      const SizedBox(width: 8),
+      FilledButton(
+        key: Key('${widget.keyPrefix}-today'),
+        style: FilledButton.styleFrom(backgroundColor: C.green, foregroundColor: C.textInverse, shape: shape, visualDensity: VisualDensity.compact),
+        onPressed: () => widget.onDay!(t, rowOn(widget.rows, t)),
+        child: const Text('Today'),
+      ),
     ]);
   }
 
@@ -332,7 +416,9 @@ class _MindChartState extends State<MindChart> {
 
   List<MoodAspect> get _all => [mindAverage, ...widget.aspects];
 
-  Widget _cards(List<MoodBucket> now, List<MoodBucket> before) {
+  /// The key: each card's label in its own colour, the day's actual value in white and the change from the day before
+  /// in yellow (Sconl, 16 Dec 2026). Tap a card to bring its line forward.
+  Widget _cards(DateTime today) {
     return LayoutBuilder(builder: (context, c) {
       final per = c.maxWidth >= 520 ? 5 : (widget.aspects.length <= 3 ? 4 : 3);
       final w = (c.maxWidth - 8 * (per - 1)) / per;
@@ -341,9 +427,7 @@ class _MindChartState extends State<MindChart> {
           SizedBox(
             width: w,
             child: Builder(builder: (context) {
-              final m = rangeCentred(now, a.key, aspects: widget.aspects);
-              final p = rangeCentred(before, a.key, aspects: widget.aspects);
-              final delta = m == null || p == null ? null : m - p;
+              final (m, delta) = latestWithChange(widget.rows, a.key, today, aspects: widget.aspects);
               final on = _focus == a.key;
               return Material(
                 color: a.color.withValues(alpha: on ? 0.16 : 0.06),
@@ -361,23 +445,16 @@ class _MindChartState extends State<MindChart> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Row(children: [
-                        Container(width: 8, height: 3, decoration: BoxDecoration(color: a.color, borderRadius: BorderRadius.circular(2))),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(a.label.toUpperCase(),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: T.monoSmall.copyWith(fontSize: 9, color: a.color, letterSpacing: 0.7)),
-                        ),
-                      ]),
+                      Text(a.label.toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
+                          style: T.monoSmall.copyWith(fontSize: 9.5, color: a.color, letterSpacing: 0.6)),
                       const SizedBox(height: 2),
                       Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        VeilText(m == null ? '-' : signed(m),
-                            style: T.title.copyWith(fontWeight: FontWeight.w700, color: m != null && m < 0 ? C.amber : C.text)),
+                        VeilText(m == null ? '-' : signed(m), style: T.title.copyWith(fontWeight: FontWeight.w700, color: C.text)),
                         if (delta != null) ...[
                           const SizedBox(width: 5),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 2),
-                            child: VeilText(signed(delta), style: T.tiny.copyWith(color: delta >= 0 ? C.greenBright : C.amber)),
+                            child: VeilText(signed(delta), style: T.tiny.copyWith(color: C.amber, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ]),
@@ -419,7 +496,8 @@ class _MindChartState extends State<MindChart> {
         isCurved: true,
         curveSmoothness: 0.35,
         preventCurveOverShooting: true,
-        color: focus ? a.color : a.color.withValues(alpha: avg ? 0.45 : 0.28),
+        // BI26121605: with one line chosen, the rest fall further back.
+        color: focus ? a.color : a.color.withValues(alpha: _focus == mindAverage.key ? (avg ? 0.45 : 0.28) : (avg ? 0.22 : 0.10)),
         barWidth: focus ? (avg ? 3.2 : 2.8) : (avg ? 2.0 : 1.3),
         isStrokeCapRound: true,
         dotData: const FlDotData(show: false),
@@ -544,15 +622,17 @@ class _MindChartState extends State<MindChart> {
 
 // ── the full view ────────────────────────────────────────────────────────────
 
-class MindView extends StatefulWidget {
-  const MindView({super.key, this.today});
+/// The Wellbeing body as a column, so Rhythm's Insights can hold it inline (BI26121605): the graph with its key and
+/// day buttons, the patterns, the days and the honest line about method. [MindView] wraps it in a scroll view.
+class MindInsights extends StatefulWidget {
+  const MindInsights({super.key, this.today});
   final DateTime? today;
 
   @override
-  State<MindView> createState() => _MindViewState();
+  State<MindInsights> createState() => _MindInsightsState();
 }
 
-class _MindViewState extends State<MindView> {
+class _MindInsightsState extends State<MindInsights> {
   bool _method = false;
   bool _pastDays = false;
   final Set<String> _open = {};
@@ -572,17 +652,18 @@ class _MindViewState extends State<MindView> {
           final days = [...rows]..sort((a, b) => fmt.s(b['date']).compareTo(fmt.s(a['date'])));
           final recent = days.take(7).toList();
           final older = days.skip(7).toList();
-          return ListView(
+          return Column(
             key: const Key('mind-view'),
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Panel(
-                padding: const EdgeInsets.fromLTRB(10, 12, 12, 8),
+                padding: const EdgeInsets.fromLTRB(10, 12, 12, 10),
                 child: MindChart(
                   rows: rows,
                   today: today,
                   unavailable: !snap.hasData,
                   onBucket: (b) => _openBucket(context, b),
+                  onDay: (d, r) => openMindDayOn(context, d, r),
                 ),
               ),
               if (patterns.isNotEmpty) ...[
@@ -593,11 +674,14 @@ class _MindViewState extends State<MindView> {
               Wrap(spacing: 8, runSpacing: 8, children: [for (final r in recent) _dayTile(context, r)]),
               if (older.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  key: const Key('mind-past-days'),
-                  onPressed: () => setState(() => _pastDays = !_pastDays),
-                  icon: Icon(_pastDays ? Icons.expand_less_rounded : Icons.history_rounded, size: 16),
-                  label: Text(_pastDays ? 'Hide past days' : 'Past days (${older.length})'),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('mind-past-days'),
+                    onPressed: () => setState(() => _pastDays = !_pastDays),
+                    icon: Icon(_pastDays ? Icons.expand_less_rounded : Icons.history_rounded, size: 16),
+                    label: Text(_pastDays ? 'Hide past days' : 'Past days (${older.length})'),
+                  ),
                 ),
                 if (_pastDays) Wrap(spacing: 8, runSpacing: 8, children: [for (final r in older.take(120)) _dayTile(context, r)]),
               ],
@@ -609,12 +693,12 @@ class _MindViewState extends State<MindView> {
                   Row(children: [
                     Expanded(
                       child: Text('A record from your notes and work times, not a diagnosis. Zero is your neutral; stress is drawn upside down.',
-                          style: T.tiny.copyWith(color: C.text3)),
+                          style: T.small.copyWith(color: C.text3, height: 1.5)),
                     ),
                     Icon(_method ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 16, color: C.text3),
                   ]),
                   if (_method && fmt.s(data['method']).isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 6), child: Text(fmt.s(data['method']), style: T.tiny.copyWith(color: C.text3, height: 1.5))),
+                    Padding(padding: const EdgeInsets.only(top: 6), child: Text(fmt.s(data['method']), style: T.small.copyWith(color: C.text3, height: 1.55))),
                 ]),
               ),
             ],
@@ -624,60 +708,88 @@ class _MindViewState extends State<MindView> {
     );
   }
 
-  /// One pattern, collapsed to its title until tapped; open, it speaks to him and shows its evidence.
+  /// One pattern: a five-word title beside a soft accent, the reading spoken to you, and the evidence set apart as a
+  /// quiet quote (BI26121605: "improve the aesthetic... how the patterns explanations are also rendered").
   Widget _pattern(Map<String, dynamic> p) {
     final id = fmt.s(p['id']);
     final open = _open.contains(id);
     final daysList = p['days'] is List ? (p['days'] as List).map((e) => '$e').toList() : const <String>[];
     final evidence = fmt.s(p['evidence']).isNotEmpty ? fmt.s(p['evidence']) : fmt.s(p['rationale']);
     final dims = p['dimensions'] is List ? (p['dimensions'] as List).map((e) => '$e').toList() : const <String>[];
+    final accent = dims.isEmpty
+        ? C.violet
+        : mindAspects.firstWhere((a) => a.key == dims.first.toLowerCase() || a.label.toLowerCase() == dims.first.toLowerCase(),
+            orElse: () => const MoodAspect('x', 'x', C.violet)).color;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Panel(
-        key: Key('mind-pattern-$id'),
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        onTap: () => setState(() => open ? _open.remove(id) : _open.add(id)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(color: C.violet.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.auto_graph_rounded, size: 15, color: C.violet),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(shortTitle(toSecondPerson(fmt.s(p['title']))), style: T.w600(T.body2))),
-            if (daysList.isNotEmpty) Text('${daysList.length} d', style: T.tiny.copyWith(color: C.text3)),
-            const SizedBox(width: 4),
-            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: C.text3),
-          ]),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: !open
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10, left: 36),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (fmt.s(p['text']).isNotEmpty)
-                        VeilText(toSecondPerson(fmt.s(p['text'])), style: T.small.copyWith(color: C.text, height: 1.5)),
-                      if (evidence.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text('WHY WE SAY SO', style: T.monoSmall.copyWith(fontSize: 9, color: C.text3, letterSpacing: 0.8)),
-                        const SizedBox(height: 3),
-                        VeilText(toSecondPerson(evidence), style: T.small.copyWith(color: C.text2, height: 1.45)),
-                      ],
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        if (daysList.isNotEmpty) _chip('seen on ${daysList.length} days', C.cyan),
-                        if (daysList.isNotEmpty) _chip('latest ${daysList.reduce((a, b) => a.compareTo(b) > 0 ? a : b)}', C.text3),
-                        for (final d in dims) _chip(d, C.violet),
-                        if (fmt.s(p['confidence']).isNotEmpty) _chip('${fmt.s(p['confidence'])} confidence', C.text3),
-                      ]),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: C.panel,
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: open ? accent.withValues(alpha: 0.45) : C.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('mind-pattern-$id'),
+          onTap: () => setState(() => open ? _open.remove(id) : _open.add(id)),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(width: 4, color: accent.withValues(alpha: open ? 0.9 : 0.5)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(fiveWords(toSecondPerson(fmt.s(p['title']))), style: T.body.copyWith(fontWeight: FontWeight.w700, color: C.text))),
+                      if (daysList.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                          child: Text('${daysList.length} days', style: T.tiny.copyWith(color: accent, fontWeight: FontWeight.w600)),
+                        ),
+                      const SizedBox(width: 2),
+                      Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: C.text3),
                     ]),
-                  ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: !open
+                          ? const SizedBox(width: double.infinity)
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                if (fmt.s(p['text']).isNotEmpty)
+                                  VeilText(toSecondPerson(fmt.s(p['text'])), style: T.body.copyWith(color: C.text, height: 1.6)),
+                                if (evidence.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.06),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border(left: BorderSide(color: accent.withValues(alpha: 0.6), width: 2)),
+                                    ),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text('THE EVIDENCE', style: T.monoSmall.copyWith(fontSize: 9.5, color: accent, letterSpacing: 0.9)),
+                                      const SizedBox(height: 4),
+                                      VeilText(toSecondPerson(evidence), style: T.body2.copyWith(color: C.text2, height: 1.55)),
+                                    ]),
+                                  ),
+                                ],
+                                const SizedBox(height: 10),
+                                Wrap(spacing: 6, runSpacing: 6, children: [
+                                  if (daysList.isNotEmpty) _chip('latest ${daysList.reduce((a, b) => a.compareTo(b) > 0 ? a : b)}', C.text3),
+                                  for (final d in dims) _chip(d, accent),
+                                  if (fmt.s(p['confidence']).isNotEmpty) _chip('${fmt.s(p['confidence'])} confidence', C.text3),
+                                ]),
+                              ]),
+                            ),
+                    ),
+                  ]),
+                ),
+              ),
+            ]),
           ),
-        ]),
+        ),
       ),
     );
   }
@@ -686,41 +798,37 @@ class _MindViewState extends State<MindView> {
   Widget _dayTile(BuildContext context, Map<String, dynamic> r) {
     final d = DateTime.tryParse(fmt.s(r['date']));
     final avg = dayValue(r, mindAverage.key);
-    return LayoutBuilder(builder: (context, c) {
-      final w = MediaQuery.of(context).size.width >= 700 ? 200.0 : (MediaQuery.of(context).size.width - 28 - 8) / 2;
-      return SizedBox(
-        width: w,
-        child: Panel(
-          key: Key('mind-day-${fmt.s(r['date'])}'),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          onTap: () => openMindDay(context, r),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(d == null ? fmt.s(r['date']) : '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1]} ${_d(d)}',
-                    style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
-              ),
-              if (avg != null)
-                VeilText(signed(avg), style: T.monoSmall.copyWith(color: avg < 0 ? C.amber : C.greenBright, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 6),
-            for (final a in moodAspects.take(3))
-              if (dayValue(r, a.key) != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Row(children: [
-                    SizedBox(width: 44, child: Text(a.label, style: T.tiny.copyWith(color: C.text3, fontSize: 9.5))),
-                    Expanded(child: _MiniBar(value: dayValue(r, a.key)!, color: a.color)),
-                  ]),
-                ),
-            if (fmt.s(r['summary']).isNotEmpty) ...[
-              const SizedBox(height: 4),
-              VeilText(fmt.s(r['summary']), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text2, height: 1.35)),
-            ],
+    final w = MediaQuery.of(context).size.width >= 700 ? 200.0 : (MediaQuery.of(context).size.width - 28 - 8) / 2;
+    return SizedBox(
+      width: w,
+      child: Panel(
+        key: Key('mind-day-${fmt.s(r['date'])}'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        onTap: () => openMindDay(context, r),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(d == null ? fmt.s(r['date']) : '${_wd(d)} ${_d(d)}', style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
+            ),
+            if (avg != null) VeilText(signed(avg), style: T.monoSmall.copyWith(color: avg < 0 ? C.amber : C.greenBright, fontWeight: FontWeight.w700)),
           ]),
-        ),
-      );
-    });
+          const SizedBox(height: 6),
+          for (final a in moodAspects.take(3))
+            if (dayValue(r, a.key) != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Row(children: [
+                  SizedBox(width: 48, child: Text(a.label, style: T.tiny.copyWith(color: C.text3, fontSize: 10))),
+                  Expanded(child: _MiniBar(value: dayValue(r, a.key)!, color: a.color)),
+                ]),
+              ),
+          if (fmt.s(r['summary']).isNotEmpty) ...[
+            const SizedBox(height: 4),
+            VeilText(fmt.s(r['summary']), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text2, height: 1.4)),
+          ],
+        ]),
+      ),
+    );
   }
 
   void _openBucket(BuildContext context, MoodBucket b) {
@@ -731,7 +839,7 @@ class _MindViewState extends State<MindView> {
       key: const Key('mind-bucket-sheet'),
       children: [
         Text(bucketLabel(b), style: T.title),
-        Text('average of ${b.n} days', style: T.tiny.copyWith(color: C.text3)),
+        Text('average of ${b.n} days', style: T.small.copyWith(color: C.text3)),
         const SizedBox(height: 10),
         for (final r in b.rows.reversed)
           Padding(
@@ -749,26 +857,41 @@ class _MindViewState extends State<MindView> {
   }
 }
 
+/// Wellbeing on its own screen (deep links and search land here); the same body Insights holds inline.
+class MindView extends StatelessWidget {
+  const MindView({super.key, this.today});
+  final DateTime? today;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
+        children: [MindInsights(today: today)],
+      );
+}
+
+String _wd(DateTime d) => const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1];
+
 /// A -5..+5 bar around a centre tick.
 class _MiniBar extends StatelessWidget {
-  const _MiniBar({required this.value, required this.color});
+  const _MiniBar({required this.value, required this.color, this.height = 6});
   final double value;
   final Color color;
+  final double height;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 6,
+        height: height,
         child: LayoutBuilder(builder: (context, c) {
           final half = c.maxWidth / 2;
           final len = (value.abs() / 5).clamp(0, 1) * half;
           return Stack(children: [
-            Positioned.fill(child: Container(decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(3)))),
+            Positioned.fill(child: Container(decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(height / 2)))),
             Positioned(
               left: value >= 0 ? half : half - len,
               width: math.max(1.5, len.toDouble()),
               top: 0,
               bottom: 0,
-              child: Container(decoration: BoxDecoration(color: value >= 0 ? color : C.amber, borderRadius: BorderRadius.circular(3))),
+              child: Container(decoration: BoxDecoration(color: value >= 0 ? color : C.amber, borderRadius: BorderRadius.circular(height / 2))),
             ),
             Positioned(left: half - 0.5, width: 1, top: 0, bottom: 0, child: Container(color: C.text3)),
           ]);
@@ -782,12 +905,12 @@ void _popup(BuildContext context, {Key? key, required List<Widget> children}) {
     context: context,
     builder: (ctx) => Dialog(
       backgroundColor: C.panel,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: C.border)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: C.border)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+        constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.of(ctx).size.height * 0.86),
         child: Stack(children: [
-          ListView(key: key, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 18, 20, 20), children: children),
+          ListView(key: key, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 18, 20, 22), children: children),
           Positioned(
             right: 6,
             top: 6,
@@ -803,48 +926,92 @@ void _popup(BuildContext context, {Key? key, required List<Widget> children}) {
   );
 }
 
-/// One day's reading: every dimension on the -5..+5 scale with its reason, where it came from and how sure it is.
-void openMindDay(BuildContext context, Map<String, dynamic> r) {
+/// Today or Yesterday from the buttons: the day's card, or a plain line when it has no reading yet.
+void openMindDayOn(BuildContext context, DateTime day, Map<String, dynamic>? r) {
+  if (r != null) return openMindDay(context, r);
+  _popup(context, key: const Key('mind-day-empty'), children: [
+    Padding(padding: const EdgeInsets.only(right: 30), child: Text('${_wd(day)} ${_d(day)}', style: T.title)),
+    const SizedBox(height: 10),
+    Text('No reading for this day yet. It is written once the day\'s notes have been read.', style: T.body.copyWith(color: C.text2, height: 1.55)),
+  ]);
+}
+
+/// A word for a day's average, so the number has a meaning at a glance.
+String dayWord(double avg) => avg >= 2.5
+    ? 'A strong day'
+    : avg >= 1
+        ? 'A good day'
+        : avg > -1
+            ? 'An even day'
+            : avg > -2.5
+                ? 'A heavy day'
+                : 'A hard day';
+
+/// One day's reading (BI26121605, "this view is very important because it actually helps me understand how my day
+/// actually went"): the date, the average with a plain word, the day's summary, then two groups (how you felt; how you
+/// stood) where each value has its bar and its reason in readable body text.
+void openMindDay(BuildContext context, Map<String, dynamic> r, {String? heading}) {
   final why = fmt.m(r['why']);
   final d = DateTime.tryParse(fmt.s(r['date']));
   final avg = dayValue(r, mindAverage.key);
+  Widget group(String title, List<MoodAspect> aspects) {
+    final present = [for (final a in aspects) if (_num(r[a.key]) != null) a];
+    if (present.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 18),
+      Text(title.toUpperCase(), style: T.label.copyWith(color: C.text3, letterSpacing: 1)),
+      const SizedBox(height: 8),
+      for (final a in present)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: BoxDecoration(color: a.color.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(12), border: Border.all(color: a.color.withValues(alpha: 0.18))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text(a.label, style: T.body2.copyWith(color: a.color, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Expanded(child: _MiniBar(value: centred(a.key, _num(r[a.key])!), color: a.color, height: 7)),
+              const SizedBox(width: 10),
+              VeilText(signed(centred(a.key, _num(r[a.key])!)), style: T.body2.copyWith(fontWeight: FontWeight.w700, color: C.text)),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              fmt.s(why[a.key]).isEmpty ? 'No reason recorded for this day.' : toSecondPerson(fmt.s(why[a.key])),
+              style: T.body.copyWith(color: fmt.s(why[a.key]).isEmpty ? C.text3 : C.text2, height: 1.55),
+            ),
+          ]),
+        ),
+    ]);
+  }
+
   _popup(context, key: const Key('mind-day-sheet'), children: [
+    if (heading != null) Text(heading.toUpperCase(), style: T.label.copyWith(color: C.greenBright, letterSpacing: 1)),
     Padding(
       padding: const EdgeInsets.only(right: 30),
-      child: Text(d == null ? fmt.s(r['date']) : '${_d(d)} ${d.year}', style: T.title),
+      child: Text(d == null ? fmt.s(r['date']) : '${_wd(d)} ${_d(d)} ${d.year}', style: T.title),
     ),
-    const SizedBox(height: 6),
+    if (avg != null) ...[
+      const SizedBox(height: 10),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        VeilText(signed(avg), style: T.headline.copyWith(fontSize: 30, fontWeight: FontWeight.w800, color: avg < 0 ? C.amber : C.greenBright)),
+        const SizedBox(width: 10),
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(dayWord(avg), style: T.body.copyWith(color: C.text2))),
+      ]),
+    ],
+    const SizedBox(height: 8),
     Wrap(spacing: 6, runSpacing: 6, children: [
-      if (avg != null) _chip('average ${signed(avg)}', avg < 0 ? C.amber : C.greenBright),
       if (fmt.s(r['source']).isNotEmpty) _chip(fmt.s(r['source']), C.cyan),
       if (fmt.s(r['confidence']).isNotEmpty) _chip('${fmt.s(r['confidence'])} confidence', C.text3),
     ]),
     if (fmt.s(r['summary']).isNotEmpty)
-      Padding(padding: const EdgeInsets.only(top: 10), child: Text(fmt.s(r['summary']), style: T.body2.copyWith(color: C.text2, height: 1.5))),
-    const SizedBox(height: 14),
-    for (final a in mindAspects)
-      if (_num(r[a.key]) != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 92,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a.label.toUpperCase(), style: T.monoSmall.copyWith(fontSize: 9.5, color: a.color, letterSpacing: 0.8)),
-                Text(signed(centred(a.key, _num(r[a.key])!)), style: T.title.copyWith(fontWeight: FontWeight.w700)),
-              ]),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  fmt.s(why[a.key]).isEmpty ? 'No reason recorded for this day.' : toSecondPerson(fmt.s(why[a.key])),
-                  style: T.small.copyWith(color: fmt.s(why[a.key]).isEmpty ? C.text3 : C.text2, height: 1.45),
-                ),
-              ),
-            ),
-          ]),
-        ),
+      Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
+        child: VeilText(toSecondPerson(fmt.s(r['summary'])), style: T.body.copyWith(color: C.text, height: 1.6)),
+      ),
+    group('How you felt', mindStateAspects),
+    group('How you stood', mindSelfAspects),
   ]);
 }
 
