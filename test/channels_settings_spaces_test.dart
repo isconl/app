@@ -74,6 +74,7 @@ void main() {
   testWidgets('BI26121640: on Insights the Wellbeing card sits above In depth, at phone width', (t) async {
     await pump(t, const RhythmView());
     t.view.physicalSize = const Size(400, 4200);
+    await t.pump();
     await t.tap(find.byKey(const Key('rhythm-tab-insights')));
     await t.pump();
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
