@@ -92,6 +92,34 @@ double? dayValue(Map<String, dynamic> r, String key, {List<MoodAspect> aspects =
   return v == null ? null : centred(key, v);
 }
 
+/// BI26121801 (Sconl, 18 Dec 2026: "improve the patterns in wellbeing"): the newest day a pattern names, or ''.
+String patternLatest(Map<String, dynamic> p) {
+  final ds = p['days'] is List ? [for (final e in p['days'] as List) '$e'] : const <String>[];
+  return ds.isEmpty ? '' : ds.reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+}
+
+/// Is a pattern still live: seen within [withinDays] of [today]? One with no dated days counts as live.
+bool patternActive(Map<String, dynamic> p, DateTime today, {int withinDays = 7}) {
+  final d = DateTime.tryParse(patternLatest(p));
+  if (d == null) return true;
+  return DateTime(today.year, today.month, today.day).difference(DateTime(d.year, d.month, d.day)).inDays <= withinDays;
+}
+
+/// Patterns in the order worth reading: live ones first, then the one seen most recently, then the one seen on the
+/// most days, then high confidence over medium over low. Pure, so it is tested.
+List<Map<String, dynamic>> orderPatterns(List<Map<String, dynamic>> ps, DateTime today) {
+  int conf(Map<String, dynamic> p) => switch (fmt.s(p['confidence']).toLowerCase()) { 'high' => 2, 'medium' => 1, _ => 0 };
+  int n(Map<String, dynamic> p) => p['days'] is List ? (p['days'] as List).length : 0;
+  return [...ps]..sort((a, b) {
+      final la = patternActive(a, today), lb = patternActive(b, today);
+      if (la != lb) return la ? -1 : 1;
+      final byDate = patternLatest(b).compareTo(patternLatest(a));
+      if (byDate != 0) return byDate;
+      final byDays = n(b).compareTo(n(a));
+      return byDays != 0 ? byDays : conf(b).compareTo(conf(a));
+    });
+}
+
 class MoodBucket {
   MoodBucket(this.index, this.start, this.end, this.rows, this.means);
   final int index;
@@ -650,12 +678,13 @@ class MindInsights extends StatefulWidget {
 class _MindInsightsState extends State<MindInsights> {
   bool _method = false;
   bool _pastDays = false;
+  bool _allPatterns = false;
   final Set<String> _open = {};
 
   @override
   Widget build(BuildContext context) {
     final snap = AppScope.of(context).store.moodMetrics;
-    if (!snap.hasData && !snap.loading) snap.refresh();
+    snap.ensureFresh();
     return Veiled(
       child: ListenableBuilder(
         listenable: snap,
@@ -665,7 +694,8 @@ class _MindInsightsState extends State<MindInsights> {
             for (final e in HabitCenter.instance.evidence.entries) e.key: e.value.sleepMin,
           });
           final today = widget.today ?? DateTime.now();
-          final patterns = fmt.lm(data['patterns']);
+          final patterns = orderPatterns(fmt.lm(data['patterns']), today);
+          final byDate = {for (final r in rows) fmt.s(r['date']): r};
           final days = [...rows]..sort((a, b) => fmt.s(b['date']).compareTo(fmt.s(a['date'])));
           final recent = days.take(7).toList();
           final older = days.skip(7).toList();
@@ -685,7 +715,17 @@ class _MindInsightsState extends State<MindInsights> {
               ),
               if (patterns.isNotEmpty) ...[
                 const SectionLabel('Patterns'),
-                for (final p in patterns.take(10)) _pattern(p),
+                for (final p in (_allPatterns ? patterns : patterns.take(5))) _pattern(context, p, today, byDate),
+                if (patterns.length > 5)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('mind-all-patterns'),
+                      onPressed: () => setState(() => _allPatterns = !_allPatterns),
+                      icon: Icon(_allPatterns ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 16),
+                      label: Text(_allPatterns ? 'Fewer patterns' : 'All patterns (${patterns.length})'),
+                    ),
+                  ),
               ],
               const SectionLabel('Days'),
               Wrap(spacing: 8, runSpacing: 8, children: [for (final r in recent) _dayTile(context, r)]),
@@ -727,16 +767,29 @@ class _MindInsightsState extends State<MindInsights> {
 
   /// One pattern: a five-word title beside a soft accent, the reading spoken to you, and the evidence set apart as a
   /// quiet quote (BI26121605: "improve the aesthetic... how the patterns explanations are also rendered").
-  Widget _pattern(Map<String, dynamic> p) {
+  Widget _pattern(BuildContext context, Map<String, dynamic> p, DateTime today, Map<String, Map<String, dynamic>> byDate) {
     final id = fmt.s(p['id']);
+    final active = patternActive(p, today);
+    final latest = DateTime.tryParse(patternLatest(p));
     final open = _open.contains(id);
     final daysList = p['days'] is List ? (p['days'] as List).map((e) => '$e').toList() : const <String>[];
     final evidence = fmt.s(p['evidence']).isNotEmpty ? fmt.s(p['evidence']) : fmt.s(p['rationale']);
     final dims = p['dimensions'] is List ? (p['dimensions'] as List).map((e) => '$e').toList() : const <String>[];
-    final accent = dims.isEmpty
-        ? C.violet
-        : mindAspects.firstWhere((a) => a.key == dims.first.toLowerCase() || a.label.toLowerCase() == dims.first.toLowerCase(),
-            orElse: () => const MoodAspect('x', 'x', C.violet)).color;
+    MoodAspect? aspectOf(String d) {
+      for (final a in mindAspects) {
+        if (a.key == d.toLowerCase() || a.label.toLowerCase() == d.toLowerCase()) return a;
+      }
+      return null;
+    }
+    final lively = dims.isEmpty ? C.violet : (aspectOf(dims.first)?.color ?? C.violet);
+    // A pattern not seen for a week is drawn quieter, so the live ones lead.
+    final accent = active ? lively : C.text3;
+    final conf = fmt.s(p['confidence']).toLowerCase();
+    final subtitle = [
+      for (final d in dims.take(3)) aspectOf(d)?.label ?? d,
+      if (latest != null) (active ? 'last seen ' : 'quieter since ') + _d(latest),
+      if (conf.isNotEmpty) '$conf confidence',
+    ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -764,6 +817,10 @@ class _MindInsightsState extends State<MindInsights> {
                       const SizedBox(width: 2),
                       Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: C.text3),
                     ]),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(subtitle, key: Key('mind-pattern-sub-$id'), style: T.tiny.copyWith(color: C.text3)),
+                    ],
                     AnimatedSize(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
@@ -793,10 +850,14 @@ class _MindInsightsState extends State<MindInsights> {
                                   ),
                                 ],
                                 const SizedBox(height: 10),
+                                if (daysList.isNotEmpty) ...[
+                                  Text('SEEN ON', style: T.monoSmall.copyWith(fontSize: 9.5, color: C.text3, letterSpacing: 0.9)),
+                                  const SizedBox(height: 6),
+                                ],
                                 Wrap(spacing: 6, runSpacing: 6, children: [
-                                  if (daysList.isNotEmpty) _chip('latest ${daysList.reduce((a, b) => a.compareTo(b) > 0 ? a : b)}', C.text3),
-                                  for (final d in dims) _chip(d, accent),
-                                  if (fmt.s(p['confidence']).isNotEmpty) _chip('${fmt.s(p['confidence'])} confidence', C.text3),
+                                  // Newest first; a tap opens that day, where the phone holds its reading.
+                                  for (final ds in ([...daysList]..sort((a, b) => b.compareTo(a))))
+                                    _dayChip(context, ds, byDate[ds], accent),
                                 ]),
                               ]),
                             ),
@@ -808,6 +869,18 @@ class _MindInsightsState extends State<MindInsights> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _dayChip(BuildContext context, String ds, Map<String, dynamic>? r, Color accent) {
+    final d = DateTime.tryParse(ds);
+    final label = d == null ? ds : '${_wd(d)} ${_d(d)}';
+    if (d == null) return _chip(label, C.text3);
+    return InkWell(
+      key: Key('mind-pattern-day-$ds'),
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => openMindDayOn(context, d, r),
+      child: _chip(label, r == null ? C.text3 : accent),
     );
   }
 

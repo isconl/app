@@ -413,7 +413,7 @@ class _RhythmViewState extends State<RhythmView> {
   /// habit record. Only a chosen day pops up.
   Widget _insights(BuildContext context, _Model m) {
     final snap = AppScope.of(context).store.moodMetrics;
-    if (!snap.hasData && !snap.loading) snap.refresh();
+    snap.ensureFresh();
     return ListenableBuilder(listenable: snap, builder: (context, _) => _insightsBody(context, m, fmt.lm(fmt.m(snap.value)['days'])));
   }
 
@@ -1010,7 +1010,7 @@ class _MoodBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snap = AppScope.of(context).store.moodMetrics;
-    if (!snap.hasData && !snap.loading) snap.refresh();
+    snap.ensureFresh();
     return ListenableBuilder(
       listenable: snap,
       builder: (context, _) => MindChart(

@@ -58,6 +58,22 @@ void main() {
     expect(dayValue({'mood': 8, 'stress': 8}, 'avg'), 0);
   });
 
+  test('BI26121801: live patterns lead, newest first, then the most days, then confidence', () {
+    final today = DateTime(2026, 12, 18);
+    final ps = <Map<String, dynamic>>[
+      {'id': 'old', 'days': ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23'], 'confidence': 'high'},
+      {'id': 'mid', 'days': ['2026-12-14'], 'confidence': 'high'},
+      {'id': 'new-low', 'days': ['2026-12-17'], 'confidence': 'low'},
+      {'id': 'new-many', 'days': ['2026-12-10', '2026-12-17'], 'confidence': 'medium'},
+      {'id': 'undated'},
+    ];
+    expect(orderPatterns(ps, today).map((p) => p['id']).toList(), ['new-many', 'new-low', 'mid', 'undated', 'old']);
+    expect(patternLatest(ps.first), '2026-11-23');
+    expect(patternActive(ps.first, today), isFalse);
+    expect(patternActive(ps[1], today), isTrue);
+    expect(patternActive({'id': 'x'}, today), isTrue);
+  });
+
   test('patterns speak to him', () {
     expect(toSecondPerson('He sleeps late when he works past nine; his focus drops.'), 'You sleep late when you work past nine; your focus drops.');
     expect(fiveWords('Late nights after long client days cost the morning'), 'Late nights after long client');

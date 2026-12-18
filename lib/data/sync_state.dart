@@ -115,6 +115,7 @@ String spaceSyncLabel(String key) => switch (key) {
   'github' => 'GitHub',
   'ideas' => 'Ideas',
   'rhythm' => 'Rhythm',
+  'moodMetrics' => 'Wellbeing',
   'decisions' => 'Decisions',
   'audit' => 'Audit',
   'refs' => 'References',

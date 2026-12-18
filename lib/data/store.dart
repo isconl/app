@@ -25,6 +25,20 @@ class Snapshot extends ChangeNotifier {
 
   bool get hasData => value != null;
 
+  DateTime? _lastTry;
+
+  /// BI26121801: refetch when the phone holds no copy, or one older than [maxAge]. A view calls this from build, so a
+  /// failed try (offline) waits [retryAfter] before the next, and a fetch already running is never doubled.
+  void ensureFresh({Duration maxAge = const Duration(minutes: 30), Duration retryAfter = const Duration(minutes: 2)}) {
+    if (loading) return;
+    final now = DateTime.now();
+    final fresh = hasData && fetchedAt != null && now.difference(fetchedAt!) < maxAge;
+    if (fresh) return;
+    if (_lastTry != null && now.difference(_lastTry!) < retryAfter) return;
+    _lastTry = now;
+    refresh();
+  }
+
   /// BI26121392 (Sconl, 13 Dec 2026: "four items that just don't seem to sync... audit, orientation, reference,
   /// tags"): the server has no engine for this space yet (hub answers 404 or 501, or 503 / 200 `unavailable`). That
   /// is not a failed pull: the space is shown once as "not on this server yet", left out of the behind count, never
@@ -276,6 +290,9 @@ class Store {
     github,
     ideas,
     rhythm,
+    // BI26121801: Wellbeing was never in the full sync, so a phone that cached the empty record from before the
+    // readings existed (13 to 16 Dec 2026) kept showing nothing.
+    moodMetrics,
     decisions,
     audit,
     refs,
