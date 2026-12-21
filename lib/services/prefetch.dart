@@ -109,7 +109,10 @@ List<({String course, String file})> planPrefetch(
     if (!courseInProgress(c)) continue;
     final id = fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID']);
     if (id.isEmpty) continue;
-    final lessons = fmt.lm(c['lessons'])..sort((a, b) => order(a).compareTo(order(b)));
+    final lessons = fmt.lm(c['lessons'])..sort((a, b) {
+      final byOrder = order(a).compareTo(order(b));
+      return byOrder != 0 ? byOrder : fmt.s(a['file']).compareTo(fmt.s(b['file']));
+    });
     var taken = 0;
     for (final l in lessons) {
       if (taken >= perCourse) break;

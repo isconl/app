@@ -1203,7 +1203,9 @@ class _CourseTileState extends State<CourseTile> {
       final posA = _moduleOrder(a);
       final posB = _moduleOrder(b);
       if (posA != posB) return posA.compareTo(posB);
-      return 0;
+      // 21 Dec 2026: Dart's sort is not stable past 32 items, so "equal" scrambled a long course (Real Talk at 34).
+      // Files are date- and number-prefixed, so the file name keeps spark's order.
+      return fmt.s(a['file']).compareTo(fmt.s(b['file']));
     });
 
     final courseId = fmt.s(widget.course['ID']).isEmpty
