@@ -51,6 +51,7 @@ import 'views/planning.dart';
 import 'views/practice.dart';
 import 'views/projects.dart';
 import 'views/product_pane.dart';
+import 'views/tide/tide_home.dart';
 import 'views/rhythm.dart';
 import 'views/mind_view.dart';
 import 'views/settings.dart';
@@ -327,7 +328,7 @@ class _ShellState extends State<Shell> {
             ChannelKind.inbox => InboxView(onOpenView: _openChannelView),
             ChannelKind.circle => const ISocialView(),
             ChannelKind.beau => const ProductPane.beau(),
-            ChannelKind.tide => const ProductPane.tide(),
+            ChannelKind.tide => const TideHome(),
             ChannelKind.cove => const CoverPane(),
             ChannelKind.deck => const DeckChannelView(),
             ChannelKind.teams => const TeamsView(),
@@ -1320,7 +1321,7 @@ class SecondaryScreen extends StatelessWidget {
     'teams' => (const TeamsView(), 'Teams'),
     'vela' || 'qvela' => (const QVelaView(), 'QVela'),
     'beau' || 'qbeau' => (const ProductPane.beau(), 'QBeau'),
-    'tide' || 'qtide' => (const ProductPane.tide(), 'QTide'),
+    'tide' || 'qtide' => (const TideHome(), 'QTide'),
     'surfaced' => (const SurfacedView(), 'Surfaced'),
     'circle-tools' => (const CircleToolsScreen(), 'Circle tools'),
     'documents' || 'writer' || 'quill' => (const DocumentsScreen(), 'Documents'),

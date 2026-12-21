@@ -764,7 +764,7 @@ class _NoteCardState extends State<NoteCard> {
       required VoidCallback onTap,
       bool primary = false,
       Color? tint,
-    }) => Tooltip(
+    }) => Expanded(child: Tooltip(
       message: tip,
       child: Material(
         color: primary ? C.greenBright : C.surface,
@@ -777,17 +777,18 @@ class _NoteCardState extends State<NoteCard> {
           customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
           onTap: onTap,
           // BI26121516 (Sconl, 15 Dec 2026): the squircles stay grey, Save stays green; the icons inside carry colour.
-          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 21, color: primary ? Colors.black : (tint ?? C.text2))),
+          // BI26122011 (Sconl, 20 Dec 2026): the buttons share the row evenly, no gap left between voice and save.
+          child: SizedBox(height: 44, child: Icon(icon, size: 21, color: primary ? Colors.black : (tint ?? C.text2))),
         ),
       ),
-    );
+    ));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Row(
         children: [
           squircle(key: const Key('note-new'), tip: 'Add a page', icon: Icons.add_rounded, onTap: _newNote, tint: C.greenBright),
           const SizedBox(width: 6),
-          PopupMenuButton<Object>(
+          Expanded(child: PopupMenuButton<Object>(
             key: const Key('note-all'),
             tooltip: 'All notes',
             color: C.panel,
@@ -824,8 +825,7 @@ class _NoteCardState extends State<NoteCard> {
               ];
             },
             child: Container(
-              width: 42,
-              height: 42,
+              height: 44,
               decoration: ShapeDecoration(
                 color: C.surface,
                 shape: RoundedSuperellipseBorder(
@@ -835,14 +835,14 @@ class _NoteCardState extends State<NoteCard> {
               ),
               child: const Icon(Icons.notes_rounded, size: 20, color: C.cyan),
             ),
-          ),
+          )),
           const SizedBox(width: 6),
           squircle(key: const Key('note-camera'), tip: 'Take a photo', icon: Icons.photo_camera_outlined, onTap: () => _attach(camera: true), tint: C.amber),
           const SizedBox(width: 6),
           squircle(key: const Key('note-attach'), tip: 'Attach a file', icon: Icons.attach_file_rounded, onTap: () => _attach(camera: false), tint: C.violet),
           const SizedBox(width: 6),
           squircle(key: const Key('note-voice'), tip: 'Record a voice note', icon: Icons.mic_none_rounded, onTap: _recordVoice, tint: C.cyan),
-          const Spacer(),
+          const SizedBox(width: 6),
           squircle(
             key: const Key('note-save'),
             tip: 'Save and close',
