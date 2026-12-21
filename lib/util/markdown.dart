@@ -941,7 +941,7 @@ class Markdown extends StatelessWidget {
     var pos = 0;
     for (final match in pattern.allMatches(text)) {
       if (match.start > pos) {
-        spans.add(TextSpan(text: text.substring(pos, match.start)));
+        spans.addAll(productSpans(text.substring(pos, match.start)));
       }
       if (match.group(1) != null) {
         spans.add(_externalLinkSpan(match.group(2)!.trim(), match.group(3)!));
@@ -1020,7 +1020,7 @@ class Markdown extends StatelessWidget {
       }
       pos = match.end;
     }
-    if (pos < text.length) spans.add(TextSpan(text: text.substring(pos)));
+    if (pos < text.length) spans.addAll(productSpans(text.substring(pos)));
     return TextSpan(style: style, children: spans);
   }
 
@@ -3048,4 +3048,27 @@ class _ChangeNotesPillState extends State<ChangeNotesPill> {
       ),
     );
   }
+}
+
+
+/// BI26122011 (Sconl, 20 Dec 2026): every product of his named in a module's body wears the green that inline code
+/// (`tide`) already has, so a name reads as a product, not a common word. Current names from slate's RENAMES.md; a
+/// name is matched as a whole word, case-insensitive, and its own casing is kept. Names that are everyday verbs or nouns
+/// in prose (hold, guard, spark, chest, ledger, bearing) are left out, or "hold the call" would read as a product.
+const sconlProducts = [
+  'tide', 'vela', 'slate', 'deck', 'cove', 'beau', 'aria', 'fiscus', 'nonius', 'rebus', 'capstan', 'stylus',
+  'isconl', 'qprow', 'xkeel', 'leaflet', 'fanfare', 'empress', 'abacus',
+];
+final _productRe = RegExp('\\b(${sconlProducts.join('|')})\\b', caseSensitive: false);
+
+List<TextSpan> productSpans(String text) {
+  final out = <TextSpan>[];
+  var at = 0;
+  for (final m in _productRe.allMatches(text)) {
+    if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start)));
+    out.add(TextSpan(text: m.group(0), style: const TextStyle(color: C.greenBright, fontWeight: FontWeight.w500)));
+    at = m.end;
+  }
+  if (at < text.length) out.add(TextSpan(text: text.substring(at)));
+  return out.isEmpty ? [TextSpan(text: text)] : out;
 }
