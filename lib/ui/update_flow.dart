@@ -47,7 +47,7 @@ Future<void> offerUpdateIfNewer(BuildContext? Function() contextOf, UpdateServic
     builder: (ctx) => SafeArea(
       child: Padding(
         key: const Key('update-sheet'),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Icons.system_update_rounded, color: C.green, size: 22),

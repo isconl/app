@@ -56,7 +56,7 @@ Future<void> showSyncSheet(BuildContext context) {
           return ListView(
             key: const Key('sync-sheet'),
             controller: scroll,
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
             children: [
               Row(children: [
                 Container(

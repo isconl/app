@@ -583,7 +583,7 @@ class WorldClockCard extends StatelessWidget {
       backgroundColor: C.bgRaised,
       builder: (ctx) => Padding(
         key: Key('world-clock-detail-${city.id}'),
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),

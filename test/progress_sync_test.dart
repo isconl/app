@@ -59,12 +59,12 @@ void main() {
     final sync = ProgressSync(apiOf: () => api, db: db);
     await db.saveLessonStatusLocal(course: 'c1', file: 'a.md', status: 'done');
     expect(await sync.pushAll(), 0);
-    expect((await db.waitingLessonStatuses()).length, 1, 'still waiting while offline');
+    expect((await db.waitingLessonStatuses()).length, 1, reason: 'still waiting while offline');
     api.offline = false;
     expect(await sync.pushAll(), 1);
     expect(api.posts.single['status'], 'done');
     expect(await db.waitingLessonStatuses(), isEmpty);
-    expect(await sync.pushAll(), 0, 'not sent twice');
+    expect(await sync.pushAll(), 0, reason: 'not sent twice');
   });
 
   test('a step taken on another phone shows here after the pull', () async {
@@ -97,10 +97,10 @@ void main() {
     await raw.insert('lesson_progress', {'course': 'c1', 'file': 'b.md', 'status': 'opened', 'updated_at': 1});
     final api = _Api();
     final sync = ProgressSync(apiOf: () => api, db: db);
-    expect(await sync.pushAll(), 0, 'nothing sent before the server has been read');
+    expect(await sync.pushAll(), 0, reason: 'nothing sent before the server has been read');
     final shown = await db.overlayVaultMirror('learning', library({'a.md': 'learning', 'b.md': 'done'}), fresh: true);
     expect(statusOf(shown, 'a.md'), 'done');
-    expect(statusOf(shown, 'b.md'), 'done', 'the server is ahead on b');
+    expect(statusOf(shown, 'b.md'), 'done', reason: 'the server is ahead on b');
     expect(await sync.pushAll(), 1);
     expect(api.posts.single['lesson'], 'a.md');
   });

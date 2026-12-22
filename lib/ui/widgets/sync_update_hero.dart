@@ -195,7 +195,7 @@ Future<void> showBackupSheet(BuildContext context, RestoreService restore) {
         final busy = restore.running || restore.backingUp;
         return Padding(
           key: const Key('backup-sheet'),
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Your data', style: T.title),
             const SizedBox(height: 6),

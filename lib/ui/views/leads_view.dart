@@ -138,7 +138,7 @@ void openLeadDossier(BuildContext context, Map<String, dynamic> l) {
         child: ListView(
           key: const Key('lead-dossier'),
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           children: [
             Text(fmt.s(l['name']), style: T.headline.copyWith(fontSize: 22)),
             Text([fmt.s(l['role']), fmt.s(l['company']), fmt.s(l['country'])].where((x) => x.isNotEmpty).join(' · '),

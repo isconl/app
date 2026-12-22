@@ -386,7 +386,7 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
       backgroundColor: C.panel,
       builder: (sheet) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

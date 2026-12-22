@@ -32,7 +32,7 @@ Future<RankAnswer?> showRankSheet(BuildContext context, {required String title})
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Text('Why did you move "${fmt.truncate(title, 40)}"?', style: T.title),
         ),
         for (final a in RankAnswer.values)

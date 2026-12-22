@@ -323,7 +323,7 @@ Future<void> showModuleChangesSheet(BuildContext context, List<ChangeNote> notes
         child: ListView(
           key: const Key('module-changes-sheet'),
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           children: [
             Text('What changed', style: T.w600(T.body2)),
             const SizedBox(height: 12),

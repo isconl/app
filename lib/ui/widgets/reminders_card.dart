@@ -121,7 +121,7 @@ Future<void> showReminderChecklist(BuildContext context, ReminderItem item, Date
       builder: (ctx) => ListenableBuilder(
         listenable: ReminderStore.instance,
         builder: (ctx, _) => SafeArea(
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
             Text(item.title, style: T.title),
             const SizedBox(height: 4),
             Text('Tick each one; the reminder stops once all are done.', style: T.small.copyWith(color: C.text3)),
@@ -151,7 +151,7 @@ Future<void> showRemindersSheet(BuildContext context) => showCenteredCard<void>(
         builder: (ctx, _) {
           final items = ReminderStore.instance.items;
           return SafeArea(
-            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
               Row(children: [
                 Expanded(child: Text('Reminders', style: T.title)),
                 TextButton.icon(

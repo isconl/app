@@ -1316,7 +1316,7 @@ class _KeyDatesBody extends StatelessWidget {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+            padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
             children: [
               Text('All key dates', style: T.title),
               const SizedBox(height: 8),
