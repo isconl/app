@@ -65,7 +65,7 @@ class _ActivityTimerCardState extends State<ActivityTimerCard> {
       backgroundColor: C.bgRaised,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 18 + MediaQuery.of(ctx).viewInsets.bottom),
           child: Column(key: const Key('timer-sheet'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Time something', style: T.title),
             const SizedBox(height: 12),

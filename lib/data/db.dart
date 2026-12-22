@@ -21,7 +21,12 @@ import 'vault_mirror.dart';
 class AppDb {
   AppDb._(this._db);
   @visibleForTesting
-  factory AppDb.forTesting(Database db) => AppDb._(db);
+  /// [progressReady]: the test's lesson_progress table already has the v11 sync columns.
+  factory AppDb.forTesting(Database db, {bool progressReady = false}) {
+    final a = AppDb._(db);
+    if (progressReady) a._progressCols = Future.value();
+    return a;
+  }
   final Database _db;
 
   /// BI26121107: the portable backup reads and merges a few on-device tables directly (lib/data/portable_backup.dart).
@@ -73,7 +78,9 @@ class AppDb {
       // was first written (created_at). A note with updated_at > synced_at, or no
       // synced_at at all, is still to be sent, so notes written before v8 are all
       // pushed once on the first sync after the update.
-      version: 10,
+      // v11 (BI26122171): lesson_progress knows whether the server has confirmed each change (synced_at), whether it is
+      // an undo (forced) and what the last pull said (server_status), so progress syncs from one source.
+      version: 11,
       onCreate: (db, _) async {
         await db.execute('''
           CREATE TABLE snapshots (
@@ -133,6 +140,9 @@ class AppDb {
             file TEXT NOT NULL,
             status TEXT NOT NULL,
             updated_at INTEGER NOT NULL,
+            synced_at INTEGER DEFAULT 0,
+            forced INTEGER DEFAULT 0,
+            server_status TEXT,
             PRIMARY KEY (course, file)
           )''');
         await db.execute('''
@@ -221,9 +231,11 @@ class AppDb {
         }
         if (oldVersion < 9) await ensureLessonNoteColumns(db);
         if (oldVersion < 10) await ensureActivityColumns(db);
+        if (oldVersion < 11) await ensureLessonProgressColumns(db);
       },
     );
-    return AppDb._(db);
+    // The schema above carries the v11 progress columns, so nothing is altered at run time.
+    return AppDb._(db).._progressCols = Future.value();
   }
 
   // ---- snapshots ----
@@ -552,6 +564,9 @@ class AppDb {
   /// Local-first module status save.
   /// Status merges by rank (done > learning > opened > new) and never
   /// downgrades automatically unless [force] is true (explicit user undo).
+  ///
+  /// BI26122171: a change is saved as waiting (`synced_at` empty) until the server confirms it, so the next sync
+  /// sends it from whichever phone made it; saving the status it already has changes nothing.
   Future<void> saveLessonStatusLocal({
     required String course,
     required String file,
@@ -559,22 +574,22 @@ class AppDb {
     bool force = false,
     int? updatedAt,
   }) async {
+    await _progressReady();
     final normStatus = status.toLowerCase().trim();
     final now = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
-    if (!force) {
-      final existing = await _db.query(
-        'lesson_progress',
-        columns: ['status'],
-        where: 'course = ? AND file = ?',
-        whereArgs: [course, file],
-        limit: 1,
-      );
-      if (existing.isNotEmpty) {
-        final prevStatus = existing.first['status'] as String?;
-        if (statusRank(prevStatus) > statusRank(normStatus)) {
-          return;
-        }
-      }
+    final existing = await _db.query(
+      'lesson_progress',
+      columns: ['status', 'server_status'],
+      where: 'course = ? AND file = ?',
+      whereArgs: [course, file],
+      limit: 1,
+    );
+    String? serverStatus;
+    if (existing.isNotEmpty) {
+      final prevStatus = existing.first['status'] as String?;
+      serverStatus = existing.first['server_status'] as String?;
+      if (!force && statusRank(prevStatus) >= statusRank(normStatus)) return;
+      if (force && prevStatus?.toLowerCase().trim() == normStatus) return;
     }
     await _db.insert(
       'lesson_progress',
@@ -583,8 +598,48 @@ class AppDb {
         'file': file,
         'status': normStatus,
         'updated_at': now,
+        'synced_at': null,
+        'forced': force ? 1 : 0,
+        'server_status': serverStatus,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// BI26122171: the sync columns on lesson_progress. `synced_at`: null is a change the server has not confirmed
+  /// (sent on the next sync), 0 is a row from before this (checked against the next pull), a time is confirmed.
+  /// `server_status` is what the last pull said. Safe to run twice.
+  static Future<void> ensureLessonProgressColumns(DatabaseExecutor db) async {
+    for (final col in const ['synced_at INTEGER DEFAULT 0', 'forced INTEGER DEFAULT 0', 'server_status TEXT']) {
+      try {
+        await db.execute('ALTER TABLE lesson_progress ADD COLUMN $col');
+      } catch (_) {}
+    }
+  }
+
+  Future<void>? _progressCols;
+  Future<void> _progressReady() => _progressCols ??= ensureLessonProgressColumns(_db);
+
+  /// The changes this phone made that the server has not confirmed yet, oldest first.
+  Future<List<Map<String, Object?>>> waitingLessonStatuses({int limit = 200}) async {
+    await _progressReady();
+    return _db.query('lesson_progress', where: 'synced_at IS NULL', orderBy: 'updated_at ASC', limit: limit);
+  }
+
+  /// The server has [status] for this module (as sent, or already at least that). Only marks the row if it still
+  /// holds [status], so a newer change made while the send was out stays waiting.
+  Future<void> markLessonStatusSynced({required String course, required String file, required String status, String? serverStatus}) async {
+    await _progressReady();
+    await _db.update(
+      'lesson_progress',
+      {
+        'status': serverStatus ?? status,
+        'synced_at': DateTime.now().millisecondsSinceEpoch,
+        'forced': 0,
+        'server_status': serverStatus ?? status,
+      },
+      where: 'course = ? AND file = ? AND status = ?',
+      whereArgs: [course, file, status],
     );
   }
 
@@ -808,10 +863,15 @@ class AppDb {
   ///
   /// BI26092613: Also overlays local `lesson_progress` so local module
   /// status is merged by rank and never downgraded on sync.
-  Future<dynamic> overlayVaultMirror(String snapshotKey, dynamic base) async {
+  ///
+  /// [fresh] is true when [base] is what the server just answered (not the stored copy): only then does the server's
+  /// word settle the phone's own progress rows (BI26122171).
+  Future<dynamic> overlayVaultMirror(String snapshotKey, dynamic base, {bool fresh = false}) async {
     final baseWithMirror =
         await overlayVaultMirrorTables(_db, snapshotKey, base);
-    return overlayLessonProgressLocal(_db, snapshotKey, baseWithMirror);
+    if (snapshotKey != 'learning' && !snapshotKey.startsWith('lesson:')) return baseWithMirror;
+    await _progressReady();
+    return overlayLessonProgressLocal(_db, snapshotKey, baseWithMirror, fresh: fresh);
   }
 
   // ---- study sessions (BI26101606) ----
@@ -833,12 +893,19 @@ class AppDb {
 }
 
 /// Overlays local `lesson_progress` onto `learning` and `lesson:*` snapshots.
-/// Status merges by rank (done > learning > opened > new) and never downgrades.
+///
+/// BI26122171 (Sconl, 21 Dec 2026: "they should be reading from the same source and updating to the same source"):
+/// the server's progress is the one source. Only this phone's changes the server has not confirmed yet (waiting, or
+/// from before this and not yet checked) are laid over it, by rank (an undo exactly). A confirmed row follows the
+/// server, so a step taken on another phone shows here, and an undo made elsewhere is not pushed back up.
+/// With [fresh] (a server answer, not the stored copy), each row learns what the server holds: a waiting change the
+/// server already has is marked confirmed, an unchecked row the server is behind on becomes waiting (sent next sync).
 Future<dynamic> overlayLessonProgressLocal(
   DatabaseExecutor db,
   String snapshotKey,
-  dynamic base,
-) async {
+  dynamic base, {
+  bool fresh = false,
+}) async {
   if (base == null) return base;
   try {
     if (snapshotKey == 'learning') {
@@ -850,18 +917,46 @@ Future<dynamic> overlayLessonProgressLocal(
       final localRows = await db.query('lesson_progress');
       if (localRows.isEmpty) return merged;
 
-      final localMap = <String, String>{};
+      final server = fresh ? serverLessonStatuses(merged) : const <String, String>{};
+      final raise = <String, String>{};
+      final exact = <String, String>{};
+      final now = DateTime.now().millisecondsSinceEpoch;
       for (final r in localRows) {
         final c = r['course']?.toString() ?? '';
         final f = r['file']?.toString() ?? '';
-        final s = r['status']?.toString() ?? '';
-        if (c.isNotEmpty && f.isNotEmpty) {
-          localMap['$c/$f'] = s;
+        final s = (r['status']?.toString() ?? '').toLowerCase().trim();
+        if (c.isEmpty || f.isEmpty || s.isEmpty) continue;
+        final key = '$c/$f';
+        final synced = r['synced_at'] as int?;
+        final forced = (r['forced'] as int? ?? 0) == 1;
+        final srv = server[key];
+        if (srv != null) {
+          final serverHasIt = forced ? srv == s : AppDb.statusRank(srv) >= AppDb.statusRank(s);
+          if (synced != null && synced > 0) {
+            // Confirmed before: the server's word stands, including a step back made on another phone.
+            if (srv != s || r['server_status'] != srv) {
+              await db.update('lesson_progress', {'status': srv, 'server_status': srv, 'forced': 0},
+                  where: 'course = ? AND file = ?', whereArgs: [c, f]);
+            }
+            continue;
+          }
+          if (serverHasIt) {
+            await db.update('lesson_progress', {'status': srv, 'server_status': srv, 'synced_at': now, 'forced': 0},
+                where: 'course = ? AND file = ?', whereArgs: [c, f]);
+            continue;
+          }
+          // The server is behind this phone: keep the row waiting so the next sync sends it.
+          await db.update('lesson_progress', {'server_status': srv, 'synced_at': null},
+              where: 'course = ? AND file = ?', whereArgs: [c, f]);
+        } else if (synced != null && synced > 0) {
+          continue;
         }
+        (forced ? exact : raise)[key] = s;
       }
 
       // 28 Nov 2026: the same step moves the course and track totals, so the bars agree with the statuses.
-      return withLessonStatuses(merged, localMap);
+      final raised = withLessonStatuses(merged, raise);
+      return exact.isEmpty ? raised : withLessonStatuses(raised, exact, force: true);
     } else if (snapshotKey.startsWith('lesson:')) {
       if (base is! Map) return base;
       final parts = snapshotKey.substring('lesson:'.length).split('/');
@@ -870,22 +965,48 @@ Future<dynamic> overlayLessonProgressLocal(
         final file = parts.sublist(1).join('/');
         final rows = await db.query(
           'lesson_progress',
-          columns: ['status'],
+          columns: ['status', 'synced_at', 'forced'],
           where: 'course = ? AND file = ?',
           whereArgs: [course, file],
           limit: 1,
         );
         if (rows.isNotEmpty) {
+          final synced = rows.first['synced_at'] as int?;
+          if (synced != null && synced > 0) return base;
           final localStatus = rows.first['status'] as String?;
           final merged = Map<String, dynamic>.from(base);
           final serverStatus = merged['status']?.toString() ?? 'new';
-          merged['status'] = AppDb.mergeStatus(localStatus, serverStatus);
+          merged['status'] = (rows.first['forced'] as int? ?? 0) == 1
+              ? (localStatus ?? serverStatus)
+              : AppDb.mergeStatus(localStatus, serverStatus);
           return merged;
         }
       }
     }
   } catch (_) {}
   return base;
+}
+
+/// `course/file` to status, as the server's library payload states it.
+Map<String, String> serverLessonStatuses(dynamic learning) {
+  final out = <String, String>{};
+  if (learning is! Map) return out;
+  final courses = learning['courses'];
+  if (courses is! List) return out;
+  for (final c in courses) {
+    if (c is! Map) continue;
+    final id = '${c['ID'] ?? c['id'] ?? ''}';
+    final lessons = c['lessons'];
+    if (id.isEmpty || lessons is! List) continue;
+    for (final l in lessons) {
+      if (l is! Map) continue;
+      final f = '${l['file'] ?? ''}';
+      if (f.isEmpty) continue;
+      final st = '${l['status'] ?? ''}'.toLowerCase().trim();
+      out['$id/$f'] = st.isEmpty ? 'new' : st;
+    }
+  }
+  return out;
 }
 
 

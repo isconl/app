@@ -120,7 +120,7 @@ class Snapshot extends ChangeNotifier {
       // accumulated from earlier fetches this one didn't happen to
       // include), so `value` ends up at least as complete as `fresh`
       // alone, per-row-merged the same safe way hydrate() does.
-      value = await _db.overlayVaultMirror(key, fresh);
+      value = await _db.overlayVaultMirror(key, fresh, fresh: true);
       loading = false;
       notifyListeners();
       return true;

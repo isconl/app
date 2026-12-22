@@ -294,7 +294,7 @@ Future<void> _showWord(BuildContext context, VocabWord w) => showCenteredCard<vo
       isScrollControlled: true,
       backgroundColor: C.bgRaised,
       builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 0, 18, 20), children: [
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 16, 18, 16), children: [
           Text(w.term, style: T.headline.copyWith(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           Text('MEANING', style: T.label.copyWith(color: C.text3, fontSize: 10, letterSpacing: 0.8)),

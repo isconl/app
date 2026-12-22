@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api/client.dart';
+import 'data/progress_sync.dart';
 import 'data/analytics.dart';
 import 'data/db.dart';
 import 'data/lesson_notes.dart';
@@ -130,6 +131,8 @@ class AppServices {
     final updater = UpdateService(apiOf);
     final lessonNotes = LessonNotesRepository(apiOf: apiOf, mutations: mutations, db: db);
     sync.pushers.add(lessonNotes.pushAll);
+    // BI26122171: module progress made on this phone goes up on every sync until the server confirms it.
+    sync.pushers.add(ProgressSync(apiOf: apiOf, db: db).pushAll);
     // BI26121220: after every full pull, refresh the course library (new modules from any phone) and bring the
     // other phones' activity over, so a second phone matches the first without a fresh install.
     sync.afterPull.add(() => modules.check());

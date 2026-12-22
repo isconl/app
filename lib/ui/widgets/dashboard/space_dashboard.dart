@@ -120,7 +120,7 @@ Future<void> showDashDetail(BuildContext context, String title, WidgetBuilder bu
         maxChildSize: 0.92,
         builder: (ctx, scroll) => ListView(
           controller: scroll,
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           children: [
             Text(title, style: T.title),
             const SizedBox(height: 12),

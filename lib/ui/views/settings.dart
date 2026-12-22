@@ -907,6 +907,7 @@ class KeepCapSetting extends StatefulWidget {
 
 class _KeepCapSettingState extends State<KeepCapSetting> {
   int? _gb;
+  int? _used;
   static const _gbBytes = 1024 * 1024 * 1024;
 
   LibraryPlayback? get _lib {
@@ -925,6 +926,10 @@ class _KeepCapSettingState extends State<KeepCapSetting> {
       lib.loadKeepCap().then((b) {
         if (mounted) setState(() => _gb = (b / _gbBytes).round());
       });
+      // BI26121512: what the kept playlists take on the phone now, against the limit.
+      lib.keptBytes().then((b) {
+        if (mounted) setState(() => _used = b);
+      }).catchError((_) {});
     }
   }
 
@@ -947,6 +952,14 @@ class _KeepCapSettingState extends State<KeepCapSetting> {
             },
           ),
       ]),
+      if (_used != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          key: const Key('keep-cap-used'),
+          '${_used! <= 0 ? 'Nothing kept yet' : '${fmt.bytesLabel(_used)} kept'} of $gb GB',
+          style: T.tiny.copyWith(color: _used! >= gb * _gbBytes ? C.amber : C.text3),
+        ),
+      ],
     ]);
   }
 }

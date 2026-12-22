@@ -61,7 +61,7 @@ class JiraView extends StatelessWidget {
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
           children: [
             const Text('Which task?', style: T.title),
             for (final t in tasks.take(40))
@@ -390,7 +390,7 @@ class _IssueCard extends StatelessWidget {
         maxChildSize: 0.85,
         builder: (ctx, scroll) => ListView(
           controller: scroll,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
           children: [
             Text('Assign $key', style: T.title),
             const SizedBox(height: 10),

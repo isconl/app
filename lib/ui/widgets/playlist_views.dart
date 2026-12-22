@@ -27,7 +27,7 @@ Future<String?> askPlaylistName(BuildContext context, {String title = 'New playl
   return showCenteredCard<String>(
     context: context,
     builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: T.title),
         const SizedBox(height: 12),
@@ -60,7 +60,7 @@ Future<void> pickPlaylistAndAdd(BuildContext context, PlaylistStore store, Conso
     context: context,
     builder: (ctx) => ListenableBuilder(
       listenable: store,
-      builder: (ctx, _) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 16, 8, 12), children: [
+      builder: (ctx, _) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 16, 8, 16), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text('Add "${t.title}" to', style: T.title, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -170,7 +170,7 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
         final ok = await showCenteredCard<bool>(
           context: context,
           builder: (ctx) => Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Delete ${p.name}?', style: T.title),
               const SizedBox(height: 6),

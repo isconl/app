@@ -129,7 +129,7 @@ void showAllKeyDatesGrid(BuildContext context, List<Map<String, dynamic>> dates,
         child: ListView(
           key: const Key('key-dates-grid'),
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
           children: [
             Text('Key dates', style: T.title),
             const SizedBox(height: 10),
