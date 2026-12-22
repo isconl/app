@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
+import 'package:isconl/data/progress_sync.dart';
 import 'package:isconl/data/db.dart';
 import 'package:isconl/data/lesson_notes.dart';
 import 'package:isconl/data/modules.dart';
@@ -161,7 +162,7 @@ void main() {
   }
 
   group('BI26092613: Local-first database, outbox queueing, and conflict resolution', () {
-    test('in airplane mode: open, scroll, and mark done queue 3 outbox entries, and drain on network restore', () async {
+    test('in airplane mode: open, scroll and mark done wait on the phone, and the latest step goes up on network restore', () async {
       // Offline mode with failing network stub
       final services = await buildTestServices(online: false, shouldFail: true);
       final api = services.session.api as _TestApiClient;
@@ -192,28 +193,26 @@ void main() {
       expect(doneRes.queued, isTrue);
       expect(await services.db.lessonStatusLocal(course: 'med-anatomy', file: '00-orientation.md'), 'done');
 
-      // Check outbox entries
+      // BI26122171: progress waits on the phone's own row, not the outbox, so the server gets the latest step once.
       final pending = await services.db.pendingOutbox();
-      final progressWrites = pending.where((r) => r['path'] == '/api/learning/progress').toList();
-      expect(progressWrites.length, 3, reason: 'There are exactly 3 progress outbox entries: opened, learning, done');
-      expect((jsonDecode(progressWrites[0]['body'] as String) as Map)['status'], 'opened');
-      expect((jsonDecode(progressWrites[1]['body'] as String) as Map)['status'], 'learning');
-      expect((jsonDecode(progressWrites[2]['body'] as String) as Map)['status'], 'done');
+      expect(pending.where((r) => r['path'] == '/api/learning/progress'), isEmpty);
+      final waiting = await services.db.waitingLessonStatuses();
+      expect(waiting.length, 1, reason: 'one waiting row for the module');
+      expect(waiting.single['status'], 'done');
 
-      // 4. Restore network and drain outbox
+      // 4. Restore network: the outbox drains (the resume write) and the progress pusher sends the waiting row.
       services.sync.online = true;
       api.shouldFail = false;
 
       final delivered = await services.outbox.drain();
       expect(delivered, pending.length);
       expect(await services.db.pendingCount(), 0);
+      expect(await ProgressSync(apiOf: () => services.session.api, db: services.db).pushAll(), 1);
+      expect(await services.db.waitingLessonStatuses(), isEmpty);
 
-      // Verify delivered in FIFO sequence
       final deliveredProgress = api.recordedCalls.where((c) => c['path'] == '/api/learning/progress').toList();
-      expect(deliveredProgress.length, 3);
-      expect(deliveredProgress[0]['body']['status'], 'opened');
-      expect(deliveredProgress[1]['body']['status'], 'learning');
-      expect(deliveredProgress[2]['body']['status'], 'done');
+      expect(deliveredProgress.length, 1);
+      expect(deliveredProgress.single['body']['status'], 'done');
     });
 
     test('a server "learning" does not downgrade a local "done"', () async {
