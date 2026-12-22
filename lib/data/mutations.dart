@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'progress_sync.dart';
 import 'learning_progress.dart';
 import 'analytics.dart';
 import '../api/client.dart';
@@ -644,15 +645,22 @@ class Mutations {
     bool force = false,
   }) async {
     final normStatus = status.toLowerCase().trim();
-    await _db?.saveLessonStatusLocal(
-      course: course,
-      file: lesson,
-      status: normStatus,
-      force: force,
-    );
+    final db = _db;
+    if (db != null) {
+      // BI26122171: the phone's progress row is the waiting copy (not the outbox), so it is sent once, by the next
+      // sync if not now, and the server confirms it; ProgressSync.pushAll sends whatever is still waiting.
+      await db.saveLessonStatusLocal(course: course, file: lesson, status: normStatus, force: force);
+      await _store.learning
+          .patchLocal((current) => withLessonStatuses(current, {'$course/$lesson': normStatus}, force: force));
+      if (!online) return MutationResult.queued();
+      final sent = await ProgressSync.send(_api(), db, course: course, file: lesson, status: normStatus, force: force);
+      if (sent == null || identical(sent, ProgressSync.refused)) return MutationResult.queued();
+      Analytics.instance.action('learning', 'Lesson $normStatus · $lesson');
+      return MutationResult.sent(sent);
+    }
     return _write(
       path: '/api/learning/progress',
-      body: {'course': course, 'lesson': lesson, 'status': normStatus},
+      body: {'course': course, 'lesson': lesson, 'status': normStatus, if (force) 'force': true},
       label: 'Lesson $normStatus · $lesson',
       view: 'learning',
       refresh: _store.learning,

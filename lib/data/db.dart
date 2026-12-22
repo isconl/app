@@ -620,7 +620,12 @@ class AppDb {
     await _progressReady();
     await _db.update(
       'lesson_progress',
-      {'synced_at': DateTime.now().millisecondsSinceEpoch, 'forced': 0, 'server_status': serverStatus ?? status},
+      {
+        'status': serverStatus ?? status,
+        'synced_at': DateTime.now().millisecondsSinceEpoch,
+        'forced': 0,
+        'server_status': serverStatus ?? status,
+      },
       where: 'course = ? AND file = ? AND status = ?',
       whereArgs: [course, file, status],
     );
