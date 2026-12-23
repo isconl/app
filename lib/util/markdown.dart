@@ -3055,9 +3055,12 @@ class _ChangeNotesPillState extends State<ChangeNotesPill> {
 /// (`tide`) already has, so a name reads as a product, not a common word. Current names from slate's RENAMES.md; a
 /// name is matched as a whole word, case-insensitive, and its own casing is kept. Names that are everyday verbs or nouns
 /// in prose (hold, guard, spark, chest, ledger, bearing) are left out, or "hold the call" would read as a product.
+/// BI26122181 (23 Dec 2026): current names (vela is sail, printed QSail; guard is portus; wishbox, fanfare and empress
+/// fold into beau) and the printed q- and x- forms the app's own menus use.
 const sconlProducts = [
-  'tide', 'vela', 'slate', 'deck', 'cove', 'beau', 'aria', 'fiscus', 'nonius', 'rebus', 'capstan', 'stylus',
-  'isconl', 'qprow', 'xkeel', 'leaflet', 'fanfare', 'empress', 'abacus',
+  'tide', 'sail', 'slate', 'deck', 'cove', 'beau', 'aria', 'fiscus', 'nonius', 'rebus', 'capstan', 'stylus',
+  'isconl', 'qprow', 'xkeel', 'leaflet', 'abacus', 'portus',
+  'qsail', 'qtide', 'qdeck', 'qfloat', 'qbeau', 'xcove', 'xslate', 'xhold', 'ispark', 'isignal',
 ];
 final _productRe = RegExp('\\b(${sconlProducts.join('|')})\\b', caseSensitive: false);
 
