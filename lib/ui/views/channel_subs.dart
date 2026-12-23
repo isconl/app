@@ -201,7 +201,7 @@ class DeckChannelView extends StatelessWidget {
 
   static const tabLabels = ['Boards', 'Drafts', 'Sent'];
 
-  /// BI26122186: deck's own colours (vela brands.json).
+  /// BI26122186: deck's own colours (sail brands.json).
   static final _bars = [Brand.deck.accent, Brand.deck.hi, Brand.deck.lo];
 
   static const _publishedPath = '/api/deck/published';

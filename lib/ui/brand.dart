@@ -1,7 +1,7 @@
 /// BI26122186 (Sconl, 21 Dec 2026): "let us have the other q products uis, in the app, to use the product's colors, like
 /// deck to use deck's colors, float to be green... and while we have the 'beta' pill, we shall have other pills".
 ///
-/// The colours are vela's brand registry (`ui/brands/brands.json`), dark theme, copied here because the phone cannot
+/// The colours are sail's brand registry (`ui/brands/brands.json`), dark theme, copied here because the phone cannot
 /// read a web stylesheet. Change them there first, then here. A space with no entry keeps the app's own green.
 library;
 
