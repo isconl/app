@@ -24,6 +24,8 @@ import '../../widgets/common.dart';
 import '../../widgets/dashboard/space_dashboard.dart';
 import '../../widgets/space_header.dart';
 
+part 'tide_live.dart';
+
 /// tide's brand, from vela's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
   static const accent = Color(0xFF06B6D4);
@@ -102,7 +104,7 @@ Snapshot _overview(BuildContext context, int days) =>
 
 /// A snapshot-backed body: spinner on first load, an honest line when tide cannot be reached, pull to refresh.
 class _SnapBody extends StatelessWidget {
-  const _SnapBody({required this.snap, required this.builder});
+  const _SnapBody({super.key, required this.snap, required this.builder});
   final Snapshot snap;
   final Widget Function(Map<String, dynamic> d) builder;
   static const empty = 'tide could not be reached. Pull to try again.';
@@ -203,6 +205,14 @@ class _TideOverviewState extends State<TideOverview> {
                 stat('overdue', 'overdue', color: fmt.i(k['overdue']) > 0 ? C.amber : C.text2, tab: 3),
               ],
               blocks: [
+                if (fmt.lm(d['needs_me']).isNotEmpty)
+                  DashBlock(
+                    section: 'Needs you',
+                    title: '${fmt.lm(d['needs_me']).length} waiting on you',
+                    caption: 'Most urgent first. Tap one to open the conversation.',
+                    accent: C.amber,
+                    child: _NeedsYou(fmt.lm(d['needs_me'])),
+                  ),
                 DashBlock(
                   section: 'Momentum',
                   title: 'Sent and replies',
@@ -218,6 +228,24 @@ class _TideOverviewState extends State<TideOverview> {
                     ),
                     const SizedBox(height: 8),
                     const Row(children: [_Key('Sent', TideC.accent), SizedBox(width: 14), _Key('Replies', TideC.accent2)]),
+                  ]),
+                ),
+                if (fmt.l(d['steps']).isNotEmpty)
+                  DashBlock(
+                    title: 'The funnel',
+                    caption: 'Everyone, from sourced to joined, with the share that moved on from the step before.',
+                    accent: TideC.accent2,
+                    child: _Funnel([for (final x in fmt.l(d['steps'])) '$x'], fmt.m(d['total'])),
+                  ),
+                DashBlock(
+                  section: 'Campaigns',
+                  title: 'Your campaigns',
+                  caption: 'Who each one reached, and who replied. Tap to open.',
+                  accent: TideC.accent,
+                  onTap: () => _push(context, 'Campaigns', const TideCampaigns()),
+                  child: Row(children: [
+                    for (final c in fmt.lm(d['channels']).take(3)) _Figure('${fmt.i(c['n'])}', 'by ${fmt.s(c['k'])}'),
+                    if (fmt.lm(d['channels']).isEmpty) const _Figure('0', 'messages in range'),
                   ]),
                 ),
                 DashBlock(
@@ -274,6 +302,7 @@ class TideThisWeek extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           children: [
             _Week(mine: fmt.i(d['sent_this_week']), cap: fmt.i(d['weekly_cap']), overdue: late, followups: follow.length, reach: reach.length),
+            const _CalendarWeek(),
             if (next.isNotEmpty) ...[
               const DashSection('Next steps'),
               for (final r in next) _DueTile(r),
@@ -321,39 +350,6 @@ class _ReachTile extends StatelessWidget {
           ]),
         ),
       );
-}
-
-// ---------------------------------------------------------------- Activity
-
-/// What happened, newest first, under the day it happened.
-class TideActivity extends StatelessWidget {
-  const TideActivity({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return _SnapBody(
-      snap: _overview(context, 30),
-      builder: (d) {
-        final recent = fmt.lm(d['recent']);
-        String? day;
-        return ListView(
-          key: const Key('tide-activity'),
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-          children: [
-            if (recent.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 24),
-                child: EmptyState('No conversations yet', 'Messages, replies and calls appear here as they are logged.', icon: Icons.forum_rounded),
-              ),
-            for (final r in recent) ...[
-              if (fmt.shortDate(r['at']) != day) DashSection(day = fmt.shortDate(r['at'])),
-              _ConversationTile(r),
-            ],
-          ],
-        );
-      },
-    );
-  }
 }
 
 /// The next moves, restated from tide's own counts (the web guide's "Your next moves").
@@ -673,6 +669,7 @@ class _TidePeopleState extends State<TidePeople> with AutomaticKeepAliveClientMi
             key: Key('tide-people-${widget.stage}'),
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 96),
             children: [
+              if (widget.stage.isEmpty && _q.text.trim().isEmpty) ...[const TideWarmest(), const DashSection('Everyone')],
               if (_error != null) Panel(child: Text(_error!, style: T.small.copyWith(color: C.text3))),
               if (_error == null && !_loading && _rows.isEmpty) Panel(child: Text('Nobody matches that.', style: T.small.copyWith(color: C.text3))),
               for (final p in _rows) _PersonTile(p),
@@ -817,6 +814,7 @@ class _TidePersonScreenState extends State<TidePersonScreen> {
                       _Action(Icons.chat_outlined, 'WhatsApp',
                           () => launchUrl(Uri.parse('https://wa.me/${fmt.s(p['phone']).replaceAll(RegExp(r'[^0-9]'), '')}'), mode: LaunchMode.externalApplication)),
                     if (fmt.s(p['email']).isNotEmpty) _Action(Icons.mail_outline_rounded, 'Email', () => launchUrl(Uri.parse('mailto:${fmt.s(p['email'])}'))),
+                    _Action(Icons.forum_outlined, 'Chat', () => openTideConversation(context, widget.id)),
                     _Action(Icons.flag_outlined, 'Stage', () => setTideStage(context, widget.id, deal, onSaved: _load)),
                   ]),
                   const SizedBox(height: 12),
@@ -1165,7 +1163,8 @@ class _TidePipelineState extends State<TidePipeline> with AutomaticKeepAliveClie
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               children: [
-                for (final s in tideStages)
+                // A workspace's own stages (tide 0.1.32) follow the fixed ones.
+                for (final s in [...tideStages, for (final k in counts.keys) if (!tideStages.contains(k)) k])
                   GestureDetector(
                     key: Key('tide-stage-$s'),
                     onTap: () => setState(() => _stage = s),
