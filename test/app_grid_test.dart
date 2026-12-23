@@ -1,4 +1,4 @@
-// BI26111903: vela's app grid sits in the top bar of the shell and every secondary screen; it opens the grid, and a
+// BI26111903: sail's app grid sits in the top bar of the shell and every secondary screen; it opens the grid, and a
 // Soon tile (an app with no host yet) cannot be tapped.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

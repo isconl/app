@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Obsidian neutrals (canon 1.4.0 section 2.1 and 2.3) with the silver accent
-/// that xkeel's operator engines use (section 2.4). Kept local until the vela
+/// that xkeel's operator engines use (section 2.4). Kept local until the sail
 /// kit lands; swap the import then, the names are the kit's.
 class SlateTokens {
   const SlateTokens({

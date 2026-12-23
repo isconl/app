@@ -80,7 +80,7 @@ import 'widgets/privacy_veil.dart' show UiTips;
 import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
 import 'widgets/offline_banner.dart';
-import 'views/qvela.dart';
+import 'views/qsail.dart';
 import 'views/vitals.dart' show VitalsView;
 
 
@@ -108,7 +108,7 @@ typedef _SubTab = SubTab;
 
 // BN26091012: reordered Calendar before Planning, per Sconl.
 // BI26121501 (Sconl, 14 Dec 2026): the bottom tab is Hub, so its landing sub-tab reads HOME; QProw and xKeel move
-// here from Work; Alerts closes the row. QVela and xSlate leave (QVela stays in the menu, xSlate goes to Work).
+// here from Work; Alerts closes the row. QSail and xSlate leave (QSail stays in the menu, xSlate goes to Work).
 const _commandSubs = [
   _SubTab('Home',      HubView()),
   _SubTab('iSignal',   CalendarView()),
@@ -737,7 +737,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
         ...actions.where((a) => a is! SyncIndicator),
         // BI26092617: the sync indicator, then the app grid and the hamburger, right-most on every view.
         const SyncIndicator(),
-        // BI26111903, moved by BI26120611 (Sconl, 6 Dec): vela's app grid sits right beside the hamburger. Every app opens
+        // BI26111903, moved by BI26120611 (Sconl, 6 Dec): sail's app grid sits right beside the hamburger. Every app opens
         // in the system's in-app browser tab; a native module joins `native` when one exists (Beau, empress:BE26111906).
         const AppGridButton(key: Key('appbar-app-grid'), owner: true, current: 'isconl'),
         IconButton(
@@ -1062,9 +1062,9 @@ class MenuSheet extends StatelessWidget {
               () => go(const PlanningView(), 'Compass')),
           _item(ctx, Icons.notifications_rounded, 'Alertx',
               () => go(const NotificationsView(), 'Alertx')),
-          // BI26121501: QVela left the Hub sub-tabs; it stays here.
-          _item(ctx, Icons.language_rounded, 'QVela',
-              () => go(const QVelaView(), 'QVela')),
+          // BI26121501: QSail left the Hub sub-tabs; it stays here.
+          _item(ctx, Icons.language_rounded, 'QSail',
+              () => go(const QSailView(), 'QSail')),
           // ── CHANNELS ─────────────────────────────────────────
           const SectionLabel('Channels'),
           // BN26091013: ChannelsHomeView dropped out of the bottom-nav
@@ -1319,7 +1319,7 @@ class SecondaryScreen extends StatelessWidget {
     'notifications' || 'alerts' => (const NotificationsView(), 'Alertx'),
     'channels' => (const ChannelsHomeView(), 'Channels'),
     'teams' => (const TeamsView(), 'Teams'),
-    'vela' || 'qvela' => (const QVelaView(), 'QVela'),
+    'vela' || 'qsail' => (const QSailView(), 'QSail'),
     'beau' || 'qbeau' => (const ProductPane.beau(), 'QBeau'),
     'tide' || 'qtide' => (const TideHome(), 'QTide'),
     'surfaced' => (const SurfacedView(), 'Surfaced'),

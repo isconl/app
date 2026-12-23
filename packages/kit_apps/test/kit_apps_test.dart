@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kit_apps/kit_apps.dart';
 import 'package:kit_l10n/kit_l10n.dart';
 
-/// The web shell's list, read from vela's app_shell.rs the way its parse_estate and links() read it.
+/// The web shell's list, read from sail's app_shell.rs the way its parse_estate and links() read it.
 List<List<String>> webTiles({required bool owner}) {
   final rs = File('../../../kits/rust/app_shell.rs').readAsStringSync();
   final body = RegExp(r'pub const ESTATE: &str = "\\\n(.*?)";', dotAll: true).firstMatch(rs)!.group(1)!;

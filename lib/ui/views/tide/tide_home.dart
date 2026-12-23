@@ -4,7 +4,7 @@
 /// order and with the same names, so a person who knows one knows the other. Every figure is tide's own, read through
 /// hub's relay to tide's MCP (`/api/tide/t/<tool>`, hub 0.5.164); the app computes nothing but the "Do next" lines,
 /// which restate tide's own counts. Writes (a logged conversation, a stage) go through the same relay and are on
-/// tide.qprow.com the moment they land. Colours are vela's brand registry entry for tide (ui/brands/brands.json).
+/// tide.qprow.com the moment they land. Colours are sail's brand registry entry for tide (ui/brands/brands.json).
 library;
 
 import 'dart:async';
@@ -20,7 +20,7 @@ import '../../../util/fmt.dart' as fmt;
 import '../../widgets/centered_card.dart';
 import '../../widgets/common.dart';
 
-/// tide's brand, from vela's registry (dark theme): accent, accent 2, deep, and the gradient between them.
+/// tide's brand, from sail's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
   static const accent = Color(0xFF06B6D4);
   static const accent2 = Color(0xFF2DD4BF);
@@ -1184,7 +1184,7 @@ class TideLeaflet extends StatelessWidget {
 
 // ---------------------------------------------------------------- Charts
 
-/// Monotone cubic (Fritsch-Carlson) points, the same smooth curve vela's chart kit draws, so it never overshoots.
+/// Monotone cubic (Fritsch-Carlson) points, the same smooth curve sail's chart kit draws, so it never overshoots.
 Path smoothPath(List<Offset> p) {
   final path = Path();
   if (p.isEmpty) return path;

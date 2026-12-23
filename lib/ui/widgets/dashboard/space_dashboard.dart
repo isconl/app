@@ -1,7 +1,7 @@
 /// BI26112930: the one dashboard layout every space wears, in the iSpark style.
 ///
 /// Sconl, 29 Nov 2026: a square card on the left for the one metric that matters most in the space, two rows beside it
-/// on the right, then a strip of three stats under both (QVela's count-up numbers, a thin line between them), then
+/// on the right, then a strip of three stats under both (QSail's count-up numbers, a thin line between them), then
 /// large cards (the last 30 days and the like), each followed by a row of two smaller ones. Every card with somewhere
 /// to go opens it, or opens its detail in a sheet. Tints are kept soft (Sconl, 29 Nov 2026: "a little more muted"). Numbers count up and cards rise in, softly, once.
 library;
@@ -357,7 +357,7 @@ class DashStatCard extends StatelessWidget {
   }
 }
 
-/// Three numbers in one strip, QVela's way, with a thin line between them.
+/// Three numbers in one strip, QSail's way, with a thin line between them.
 class DashTriStrip extends StatelessWidget {
   const DashTriStrip({super.key, required this.stats});
   final List<DashStat> stats;

@@ -2,7 +2,7 @@ import 'dart:ui' show Color;
 
 import 'apps.g.dart';
 
-/// One app of the estate, as listed in ESTATE in vela's kits/rust/app_shell.rs.
+/// One app of the estate, as listed in ESTATE in sail's kits/rust/app_shell.rs.
 class KitApp {
   const KitApp({required this.name, required this.weight, required this.ownerOnly, required this.live, required this.local, required this.line});
 
@@ -52,8 +52,8 @@ List<KitApp> gridApps({bool owner = false, List<KitApp> from = kitApps}) {
   return owner ? v : v.take(kitAppsVisible).toList();
 }
 
-/// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until vela's ESTATE carries a colour
-/// per app (follow-up row in vela); the generated file is never edited by hand.
+/// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until sail's ESTATE carries a colour
+/// per app (follow-up row in sail); the generated file is never edited by hand.
 const Map<String, Color> kitAppTints = {
   'vela': Color(0xFF3FB950), // green: the web
   'deck': Color(0xFFBC8CFF), // violet: documents

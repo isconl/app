@@ -8,7 +8,7 @@ const int kitAppsVisible = 7;
 
 /// Every app, in ESTATE's order. Sort and filter with [gridApps].
 const List<KitApp> kitApps = [
-  KitApp(name: "QVela", weight: 95, ownerOnly: false, live: "https://vela.qprow.com/app", local: "https://vela.local.acexoft.com/app", line: "Websites for your business"),
+  KitApp(name: "QSail", weight: 95, ownerOnly: false, live: "https://vela.qprow.com/app", local: "https://sail.local.acexoft.com/app", line: "Websites for your business"),
   KitApp(name: "QDeck", weight: 90, ownerOnly: false, live: "https://deck.qprow.com/app", local: "https://deck.local.acexoft.com/app", line: "Documents, decks and reviews"),
   KitApp(name: "QTide", weight: 85, ownerOnly: false, live: "https://tide.qprow.com/", local: "https://tide.local.acexoft.com/", line: "Conversations that become clients"),
   KitApp(name: "QFloat", weight: 80, ownerOnly: false, live: "-", local: "https://fiscus.local.acexoft.com/", line: "Get paid and keep your books"),

@@ -1,4 +1,4 @@
-/// vela's app grid for native apps: the web shell's launcher, as a button and a sheet.
+/// sail's app grid for native apps: the web shell's launcher, as a button and a sheet.
 library;
 
 export 'src/app.dart';

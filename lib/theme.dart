@@ -59,7 +59,7 @@ class C {
   static const callHealthBg = TokenColors.greenBg2;
   static const callLearnBg = TokenColors.callLearnBg;
   // BI26111891 (course standard 4.9.0 §8.5): the section takeaways and the Chronicle callouts. Hues chosen to sit
-  // apart from every callout a section can already hold (rose and lime are unused elsewhere). Move into vela's
+  // apart from every callout a section can already hold (rose and lime are unused elsewhere). Move into sail's
   // tokens.json with the next token build; the values stay the same.
   static const callKeyIdea = Color(0xFFD9849E);
   static const callKeyIdeaBg = Color(0x1AD9849E);
