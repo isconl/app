@@ -1233,9 +1233,10 @@ class _CourseTileState extends State<CourseTile> {
     final updatedCount = lessons.where((l) => lib?.isUpdated(courseId, fmt.s(l['file']), fmt.s(l['status']).toLowerCase()) ?? false).length;
     final unread = lessons.length - done;
 
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    // BI26122301 (Sconl, 23 Dec 2026): no card around the modules; the list rests on the app shell, its edges on the
+    // page margins with the header's.
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // BI26121517 (Sconl, 15 Dec 2026: "the header part made more beautiful"): a ring for progress, the title
           // large, and what is left at a glance.
@@ -1353,7 +1354,6 @@ class _CourseTileState extends State<CourseTile> {
           // BI26100110: retired and superseded modules, out of the reading list, restorable from here.
           ModuleHistory(courseId: courseId, hidden: fmt.lm(widget.course['hiddenLessons'])),
         ],
-      ),
     );
   }
 }

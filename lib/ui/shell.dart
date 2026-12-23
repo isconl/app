@@ -108,9 +108,9 @@ typedef _SubTab = SubTab;
 
 // BN26091012: reordered Calendar before Planning, per Sconl.
 // BI26121501 (Sconl, 14 Dec 2026): the bottom tab is Hub, so its landing sub-tab reads HOME; QProw and xKeel move
-// here from Work; Alerts closes the row. QVela and xSlate leave (QVela stays in the menu, xSlate goes to Work).
+// here from Work; Alerts closes the row. BI26122186 (Sconl, 21 Dec 2026) swapped the two: Home below, Hub here. QVela and xSlate leave (QVela stays in the menu, xSlate goes to Work).
 const _commandSubs = [
-  _SubTab('Home',      HubView()),
+  _SubTab('Hub',       HubView()),
   _SubTab('iSignal',   CalendarView()),
   _SubTab('QProw',     ProjectsView(cat: 'product')),
   _SubTab('xKeel',     ProjectsView(cat: 'platform')),
@@ -394,7 +394,7 @@ class _ShellState extends State<Shell> {
 
   // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
   // BI26121501 (Sconl, 14 Dec 2026): Command is Hub (H) and Inbox is Channels (C).
-  static const _tabLabels = ['Hub', 'Channels', 'Work', 'Personal', 'Systems'];
+  static const _tabLabels = ['Home', 'Channels', 'Work', 'Personal', 'Systems'];
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -951,7 +951,7 @@ const navTabOfSlot = [0, 1, 3, 2, 4];
 /// keeps its glyph.
 @visibleForTesting
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
-      const PillNavItem(icon: Icons.bolt_rounded, label: 'Hub', initial: 'H'),
+      const PillNavItem(icon: Icons.bolt_rounded, label: 'Home', initial: 'H'),
       const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'C', svgAsset: 'assets/icons/nav/channels.svg'),
       // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
       // Sconl, 15 Dec 2026: Life is named Personal (BI26121514).
@@ -1051,7 +1051,7 @@ class MenuSheet extends StatelessWidget {
             ),
           ),
           // ── COMMAND ──────────────────────────────────────────
-          const SectionLabel('Hub'),
+          const SectionLabel('Home'),
           _item(ctx, Icons.bolt_rounded, 'Hub',
               () => go(const HubView(), 'Hub')),
           _item(ctx, Icons.calendar_month_rounded, 'iSignal',

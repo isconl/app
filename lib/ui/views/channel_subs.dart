@@ -6,6 +6,7 @@ import 'channels_dash_model.dart' show ChannelsDash;
 import '../../app_scope.dart';
 import '../../data/db.dart';
 import '../../theme.dart';
+import '../brand.dart';
 import '../../util/fmt.dart' as fmt;
 import '../nav_menu.dart' show parseNavGroups;
 import '../widgets/common.dart';
@@ -198,6 +199,9 @@ class DeckChannelView extends StatelessWidget {
 
   static const tabLabels = ['Boards', 'Drafts', 'Sent'];
 
+  /// BI26122186: deck's own colours (vela brands.json).
+  static final _bars = [Brand.deck.accent, Brand.deck.hi, Brand.deck.lo];
+
   static const _publishedPath = '/api/deck/published';
 
   /// The search finds a board, a draft or a sent document and opens the tab that holds it.
@@ -240,22 +244,22 @@ class DeckChannelView extends StatelessWidget {
           child: SpaceDashboard(
             key: const Key('deck-dashboard'),
             hero: DashHero(
-              main: DashStat(label: 'drafts', value: studio.drafts.length.toDouble(), icon: Icons.edit_document, color: const Color(0xFFBC8CFF),
+              main: DashStat(label: 'drafts', value: studio.drafts.length.toDouble(), icon: Icons.edit_document, color: Brand.deck.accent,
                   sub: '${studio.boards.length} boards'),
-              second: DashStat(label: 'staged', value: staged.values.fold(0, (a, v) => a + v).toDouble(), icon: Icons.view_kanban_rounded, color: C.amber),
+              second: DashStat(label: 'staged', value: staged.values.fold(0, (a, v) => a + v).toDouble(), icon: Icons.view_kanban_rounded, color: Brand.deck.hi),
             ),
             side: [
-              DashStat(label: 'Sent', value: docs.length.toDouble(), icon: Icons.send_rounded, color: C.greenBright, detail: (_) => DashBreakdown(items: bySpace)),
-              DashStat(label: 'Boards', value: studio.boards.length.toDouble(), icon: Icons.dashboard_customize_rounded, color: const Color(0xFF58A6FF)),
+              DashStat(label: 'Sent', value: docs.length.toDouble(), icon: Icons.send_rounded, color: Brand.deck.hi, detail: (_) => DashBreakdown(items: bySpace, colors: _bars)),
+              DashStat(label: 'Boards', value: studio.boards.length.toDouble(), icon: Icons.dashboard_customize_rounded, color: Brand.deck.lo),
             ],
             tri: [
               DashStat(label: 'drafts, 7 days', value: weekDrafts.toDouble(), color: C.text),
-              DashStat(label: 'boards with work', value: staged.values.where((v) => v > 0).length.toDouble(), color: C.amber),
-              DashStat(label: 'sent, 30 days', value: monthSent.toDouble(), color: C.greenBright),
+              DashStat(label: 'boards with work', value: staged.values.where((v) => v > 0).length.toDouble(), color: Brand.deck.accent),
+              DashStat(label: 'sent, 30 days', value: monthSent.toDouble(), color: Brand.deck.hi),
             ],
             blocks: [
-              DashBlock(title: 'Staged by board', accent: C.amber, child: DashBreakdown(items: staged)),
-              DashBlock(title: 'Sent by space', accent: C.greenBright, child: DashBreakdown(items: bySpace)),
+              DashBlock(title: 'Staged by board', accent: Brand.deck.accent, child: DashBreakdown(items: staged, colors: _bars)),
+              DashBlock(title: 'Sent by space', accent: Brand.deck.hi, child: DashBreakdown(items: bySpace, colors: _bars)),
             ],
           ),
         );

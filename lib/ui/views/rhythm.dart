@@ -185,21 +185,25 @@ class _RhythmViewState extends State<RhythmView> {
             color: (last.sleepMin ?? 0) >= 420 ? C.greenBright : C.violet,
           ),
         ],
+        // BI26122187 (Sconl, 21 Dec 2026): the square and its two stats, then wellbeing, then the three-stat strip.
+        // BI26121605: one combined graph, the Average its focus and no key; a tap on it opens Insights.
+        beforeTri: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const DashSection(wellbeingName),
+          DashLargeCard(
+            block: DashBlock(
+              title: wellbeingName,
+              caption: 'Every line from your notes on one graph; zero is your neutral. Tap the graph for Insights.',
+              accent: C.violet,
+              child: _MoodBlock(onOpen: () => _tabs.select(1)),
+            ),
+          ),
+        ]),
         tri: [
           DashStat(label: 'read today, min', value: (ev.studySecs ~/ 60).toDouble(), color: C.greenBright),
           DashStat(label: 'focused, min', value: (ev.focusSecs ~/ 60).toDouble(), color: C.cyan, onTap: () => _tabs.select(3)),
           DashStat(label: 'steps', value: (ev.steps ?? 0).toDouble(), format: dashCompact, color: C.violet),
         ],
         blocks: [
-          // BI26121605 (Sconl, 16 Dec 2026): one combined graph, the Average its focus and no key; a tap on it opens
-          // Insights, where everything else lives.
-          DashBlock(
-            title: wellbeingName,
-            caption: 'Every line from your notes on one graph; zero is your neutral. Tap the graph for Insights.',
-            accent: C.violet,
-            section: wellbeingName,
-            child: _MoodBlock(onOpen: () => _tabs.select(1)),
-          ),
           // BI26121515: lights out as a habit: a night is kept when the app stays quiet from lights out to wake.
           const DashBlock(
             title: 'Lights out',

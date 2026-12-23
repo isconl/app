@@ -5,7 +5,7 @@ import 'package:isconl/ui/shell.dart';
 
 void main() {
   const groups = {
-    'Hub': ['Home', 'iSignal', 'QProw', 'xKeel', 'Alerts'],
+    'Home': ['Hub', 'iSignal', 'QProw', 'xKeel', 'Alerts'],
     'Channels': ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools'],
     'Personal': ['Rhythm', 'iSpark', 'QFloat', 'xHold', 'Codex'],
     'Work': ['Docket', 'iArc', 'QTide', 'QDeck', 'xSlate', 'Teams'],

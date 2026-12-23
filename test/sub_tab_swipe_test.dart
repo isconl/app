@@ -333,7 +333,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.widgetWithText(ShellAppBar, 'Hub'), findsOneWidget);
+      expect(find.widgetWithText(ShellAppBar, 'Home'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 11));
     });

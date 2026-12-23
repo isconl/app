@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../services/note_attachments.dart';
 import '../../theme.dart';
+import 'centered_card.dart';
 
 class NoteAttachmentStrip extends StatelessWidget {
   const NoteAttachmentStrip({super.key, required this.paths, this.onRemove, this.size = 64});
@@ -78,7 +79,9 @@ class _Tile extends StatelessWidget {
     );
     return Stack(children: [
       GestureDetector(
-        onTap: image ? () => _open(context) : null,
+        key: Key('note-attachment-open-${path.split('/').last}'),
+        // BI26122181: a photo opens full screen, any other file in the phone's app for it.
+        onTap: image ? () => _open(context) : () => _openFile(context),
         child: tile,
       ),
       if (pending)
@@ -106,6 +109,12 @@ class _Tile extends StatelessWidget {
           ),
         ),
     ]);
+  }
+
+  Future<void> _openFile(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (await NoteAttachments.instance.openFile(path)) return;
+    messenger?.showSnackBar(const SnackBar(content: Text('That file could not be opened yet. It may still be on its way.')));
   }
 
   void _open(BuildContext context) {
@@ -142,6 +151,21 @@ class _VoiceTileState extends State<_VoiceTile> {
   static AudioPlayer? _shared;
   static String? _playing;
   bool _busy = false;
+  late final Future<String?> _transcript = NoteAttachments.instance.transcriptOf(widget.path);
+
+  void _read(String words) => showCenteredCard<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.bgRaised,
+        builder: (ctx) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('What you said', style: T.title),
+            const SizedBox(height: 10),
+            SelectableText(words, key: const Key('note-voice-transcript'), style: T.body2.copyWith(color: C.text, height: 1.5)),
+          ]),
+        ),
+      );
 
   Future<void> _toggle() async {
     if (_busy) return;
@@ -195,7 +219,17 @@ class _VoiceTileState extends State<_VoiceTile> {
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text('Voice note', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text))),
+              Expanded(
+                // BI26122182: the first words once it is transcribed; a tap reads them all.
+                child: FutureBuilder<String?>(
+                  future: _transcript,
+                  builder: (context, words) => InkWell(
+                    key: Key('note-voice-words-${widget.path.split('/').last}'),
+                    onTap: words.data == null ? null : () => _read(words.data!),
+                    child: Text(words.data ?? 'Voice note', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text)),
+                  ),
+                ),
+              ),
             ]),
           ),
           if (widget.onRemove != null)
