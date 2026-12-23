@@ -10,6 +10,7 @@ import 'package:isconl/ui/views/slate.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 import 'package:isconl/ui/widgets/context_ring_card.dart';
 import 'package:isconl/ui/widgets/revenue_actions_card.dart';
+import 'package:isconl/ui/widgets/gap_column.dart';
 
 import 'support/test_services.dart';
 
@@ -73,7 +74,7 @@ void main() {
     final revFinder = find.byType(RevenueActionsCard);
     expect(revFinder, findsOneWidget, reason: 'revenue actions is present');
 
-    final outerColumn = t.widget<Column>(find.ancestor(of: ringFinder, matching: find.byType(Column)).first);
+    final outerColumn = t.widget<GapColumn>(find.ancestor(of: ringFinder, matching: find.byType(GapColumn)).first);
     final ringIdx = outerColumn.children.indexWhere((w) => w is ContextRingCard);
     final revIdx = outerColumn.children.indexWhere((w) => w is RevenueActionsCard);
     expect(ringIdx, isNonNegative, reason: 'console is present in outer column');

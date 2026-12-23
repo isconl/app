@@ -32,9 +32,10 @@ class BeauxView extends StatelessWidget {
         int? due(Map<String, dynamic> p) => SocialView.dueInOf(p, t);
         final dueNow = people.where((p) => (due(p) ?? 1) <= 0).length;
         final soon = [...people.where((p) => due(p) != null)]..sort((a, b) => due(a)!.compareTo(due(b)!));
-        return ListView(
+        // SnapshotView scrolls and pads the page; Beaux is the column inside it.
+        return Column(
           key: const Key('beaux-view'),
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
               Container(
