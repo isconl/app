@@ -15,6 +15,10 @@ void main() {
     expect(spaceBrands['deck'], Brand.deck);
   });
 
+  test('warmth reads as tide draws it', () {
+    expect([for (final n in [70, 45, 25, 24]) warmth(n).$1], ['warmest', 'warm', 'cooling', 'cold']);
+  });
+
   test('a change is only shown against a period that had something', () {
     expect(tideDelta(6, 4), closeTo(0.5, 1e-9));
     expect(tideDelta(6, 0), isNull);
