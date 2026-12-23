@@ -1233,7 +1233,9 @@ class _CourseTileState extends State<CourseTile> {
     final updatedCount = lessons.where((l) => lib?.isUpdated(courseId, fmt.s(l['file']), fmt.s(l['status']).toLowerCase()) ?? false).length;
     final unread = lessons.length - done;
 
-    return Panel(
+    // BI26122351 (Sconl, 23 Dec 2026): the module list rests on the shell itself, not inside a card.
+    return KeyedSubtree(
+      key: const Key('course-on-shell'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

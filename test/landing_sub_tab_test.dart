@@ -359,7 +359,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Command Tab (0): Hub landing has count 2
-      expect(find.text('HOME'), findsOneWidget); // BI26121501: the Hub tab's landing reads HOME
+      expect(find.text('HUB'), findsOneWidget); // BI26122351: the Home tab's landing reads HUB
 
       // Tap Channels in bottom nav
       await tester.tap(find.bySemanticsLabel('Channels'));

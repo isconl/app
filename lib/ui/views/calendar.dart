@@ -397,10 +397,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
             ),
           )
         else if (mode == _CalMode.equicycle)
-          Panel(
-            padding: const EdgeInsets.all(8),
-            child: _equicycleGrid(byDay),
-          )
+          // BI26122361 (Sconl, 23 Dec 2026): the grid sits on the view itself, no card around it, for more width.
+          KeyedSubtree(key: const Key('eq-on-view'), child: _equicycleGrid(byDay))
         else ...[
           Row(children: [
             Expanded(child: Text('Planner', style: T.w600(T.small))),

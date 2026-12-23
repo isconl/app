@@ -26,7 +26,8 @@ void main() {
     for (var i = 0; i < 3; i++) { await t.pump(); await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60))); }
     await t.pump();
     // BI26111592: the calendar card spans the width like every other view: the page gutter (14 px) once, not twice.
-    final panels = find.byType(Panel).evaluate().toList();
+    // BI26122361: the equicycle grid has no card of its own now; it spans the same gutter.
+    final panels = [...find.byType(Panel).evaluate(), ...find.byKey(const Key('eq-on-view')).evaluate()];
     expect(panels, isNotEmpty);
     for (final e in panels) {
       final r = t.getRect(find.byWidget(e.widget));

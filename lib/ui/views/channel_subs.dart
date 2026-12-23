@@ -44,6 +44,8 @@ const channelOrder = [
   ChannelSub(ChannelKind.circle, 'iSocial'),
   ChannelSub(ChannelKind.tide, 'QTide'),
   ChannelSub(ChannelKind.cove, 'xCove'),
+  // BI26122351 (Sconl, 23 Dec 2026): Beaux (the product is QBeau) is the last Channels sub-tab.
+  ChannelSub(ChannelKind.beau, 'Beaux'),
 ];
 
 List<ChannelSub> channelPlan(dynamic navValue) => channelOrder;

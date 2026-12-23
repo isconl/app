@@ -12,7 +12,7 @@ void main() {
   test('Channels, Projects, Personal and Systems use the new assets; Command keeps its glyph', () {
     final items = bottomNavItems();
     // Sconl, 29 Nov 2026: Life before Work on the bar; the tab numbers behind them do not move.
-    expect(items.map((i) => i.label), ['Hub', 'Channels', 'Personal', 'Work', 'Systems']);
+    expect(items.map((i) => i.label), ['Home', 'Channels', 'Personal', 'Work', 'Systems']);
     expect([for (var t = 0; t < 5; t++) navTabOfSlot[navSlotOfTab[t]]], [0, 1, 2, 3, 4]);
     expect(items[navSlotOfTab[3]].label, 'Personal');
     expect(items[0].svgAsset, isNull);

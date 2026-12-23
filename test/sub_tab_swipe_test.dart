@@ -202,15 +202,20 @@ void main() {
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
       expect(tileColor('xCove'), C.greenBg);
 
-      // Left 4: past xCove (the last sub-tab) bounces and never jumps bottom tab
+      // Left 4: xCove -> Beaux (BI26122351: Beaux is the last sub-tab)
       await swipe(-500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('xCove'), C.greenBg);
+      expect(tileColor('Beaux'), C.greenBg);
 
-      // Back right: xCove -> QTide
+      // Left 5: past Beaux bounces and never jumps bottom tab
+      await swipe(-500);
+      expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
+      expect(tileColor('Beaux'), C.greenBg);
+
+      // Back right: Beaux -> xCove
       await swipe(500);
       expect(find.widgetWithText(ShellAppBar, 'Channels'), findsOneWidget);
-      expect(tileColor('QTide'), C.greenBg);
+      expect(tileColor('xCove'), C.greenBg);
 
       await tester.pump(const Duration(seconds: 11));
     });

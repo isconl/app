@@ -638,6 +638,7 @@ class _InboxThreadViewState extends State<InboxThreadView> {
     // Built oldest first, then reversed into a reverse list, so the newest message is what the screen opens on.
     final items = <Widget>[];
     DateTime? lastDay;
+    bool? lastWay;
     for (final r in rows) {
       final t = r.time;
       if (t != null) {
@@ -645,9 +646,12 @@ class _InboxThreadViewState extends State<InboxThreadView> {
         if (lastDay != day) {
           items.add(_DaySeparator(dayLabel(day, now)));
           lastDay = day;
+          lastWay = null;
         }
       }
-      items.add(Bubble(row: r));
+      // BI26122351: who is speaking is named at the start of each run, so the two sides never blur.
+      items.add(Bubble(row: r, showSender: lastWay != r.outbound));
+      lastWay = r.outbound;
     }
     final person = widget.person;
     return Scaffold(
@@ -683,8 +687,12 @@ class _DaySeparator extends StatelessWidget {
 }
 
 class Bubble extends StatelessWidget {
-  const Bubble({super.key, required this.row});
+  const Bubble({super.key, required this.row, this.showSender = false});
   final ThreadRow row;
+
+  /// BI26122351 (Sconl, 23 Dec 2026: "clear like messages from my side and messages from the persons"): the first
+  /// bubble of a run names its side, "You" on the right, the person on the left.
+  final bool showSender;
 
   @override
   Widget build(BuildContext context) {
@@ -704,11 +712,13 @@ class Bubble extends StatelessWidget {
         alignment: outbound ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           key: Key(outbound ? 'bubble-out' : 'bubble-in'),
-          margin: const EdgeInsets.symmetric(vertical: 4),
+          // BI26122351: each side keeps a clear gutter on the other, so mine and theirs never line up.
+          margin: EdgeInsets.only(top: showSender ? 10 : 3, bottom: 3, left: outbound ? 56 : 0, right: outbound ? 0 : 56),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
           decoration: BoxDecoration(
             color: outbound ? C.greenDim : C.surface,
+            border: outbound ? null : Border.all(color: C.text3.withValues(alpha: 0.35)),
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(Sz.rMd),
               topRight: const Radius.circular(Sz.rMd),
@@ -719,6 +729,13 @@ class Bubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (showSender)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(outbound ? 'You' : senderName(item),
+                      key: const Key('bubble-sender'),
+                      style: T.w600(T.small).copyWith(color: outbound ? Colors.white : C.green)),
+                ),
               if (subject.isNotEmpty && subject != text)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 3),

@@ -94,6 +94,14 @@ bool isOwnMessage(Map<String, dynamic> m) {
   return addr.startsWith('sconl.vv@') || addr.startsWith('sconl@') || addr.startsWith('sconlpeter');
 }
 
+/// BI26122351: the other person's name for a bubble: the sender without its address, else the thread's person.
+String senderName(Map<String, dynamic> m) {
+  final raw = fmt.s(m['SENDER']).replaceAll(RegExp(r'<[^>]*>'), '').replaceAll(RegExp(r'^[\s~"]+|[\s":]+$'), '');
+  if (raw.isNotEmpty) return raw;
+  final who = fmt.s(m['PERSON']).isNotEmpty ? fmt.s(m['PERSON']) : fmt.s(m['FROM']);
+  return who.isNotEmpty ? who : 'Them';
+}
+
 /// WhatsApp export lines: `[12/11/26, 9:01 PM] Name: text`, `12/11/2026, 21:01 - Name: text`, and the Desktop
 /// time-first copy `[21:01, 12/11/2026] Name: text`.
 final _chatLine = RegExp(

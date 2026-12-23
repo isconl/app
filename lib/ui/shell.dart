@@ -50,7 +50,7 @@ import '../data/lesson_notes.dart' show LessonNotesRepository;
 import 'views/planning.dart';
 import 'views/practice.dart';
 import 'views/projects.dart';
-import 'views/product_pane.dart';
+import 'views/beaux_view.dart';
 import 'views/tide/tide_home.dart';
 import 'views/rhythm.dart';
 import 'views/mind_view.dart';
@@ -110,7 +110,8 @@ typedef _SubTab = SubTab;
 // BI26121501 (Sconl, 14 Dec 2026): the bottom tab is Hub, so its landing sub-tab reads HOME; QProw and xKeel move
 // here from Work; Alerts closes the row. QSail and xSlate leave (QSail stays in the menu, xSlate goes to Work).
 const _commandSubs = [
-  _SubTab('Home',      HubView()),
+  // BI26122351 (Sconl, 23 Dec 2026): the hub and home labels swap: the bottom tab reads Home, its landing sub-tab Hub.
+  _SubTab('Hub',       HubView()),
   _SubTab('iSignal',   CalendarView()),
   _SubTab('QProw',     ProjectsView(cat: 'product')),
   _SubTab('xKeel',     ProjectsView(cat: 'platform')),
@@ -327,7 +328,7 @@ class _ShellState extends State<Shell> {
           switch (p.kind) {
             ChannelKind.inbox => InboxView(onOpenView: _openChannelView),
             ChannelKind.circle => const ISocialView(),
-            ChannelKind.beau => const ProductPane.beau(),
+            ChannelKind.beau => const BeauxView(),
             ChannelKind.tide => const TideHome(),
             ChannelKind.cove => const CoverPane(),
             ChannelKind.deck => const DeckChannelView(),
@@ -394,7 +395,7 @@ class _ShellState extends State<Shell> {
 
   // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
   // BI26121501 (Sconl, 14 Dec 2026): Command is Hub (H) and Inbox is Channels (C).
-  static const _tabLabels = ['Hub', 'Channels', 'Work', 'Personal', 'Systems'];
+  static const _tabLabels = ['Home', 'Channels', 'Work', 'Personal', 'Systems'];
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -951,7 +952,7 @@ const navTabOfSlot = [0, 1, 3, 2, 4];
 /// keeps its glyph.
 @visibleForTesting
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
-      const PillNavItem(icon: Icons.bolt_rounded, label: 'Hub', initial: 'H'),
+      const PillNavItem(icon: Icons.bolt_rounded, label: 'Home', initial: 'H'),
       const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'C', svgAsset: 'assets/icons/nav/channels.svg'),
       // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
       // Sconl, 15 Dec 2026: Life is named Personal (BI26121514).
@@ -1320,7 +1321,7 @@ class SecondaryScreen extends StatelessWidget {
     'channels' => (const ChannelsHomeView(), 'Channels'),
     'teams' => (const TeamsView(), 'Teams'),
     'vela' || 'qsail' => (const QSailView(), 'QSail'),
-    'beau' || 'qbeau' => (const ProductPane.beau(), 'QBeau'),
+    'beau' || 'qbeau' || 'beaux' => (const BeauxView(), 'Beaux'),
     'tide' || 'qtide' => (const TideHome(), 'QTide'),
     'surfaced' => (const SurfacedView(), 'Surfaced'),
     'circle-tools' => (const CircleToolsScreen(), 'Circle tools'),
