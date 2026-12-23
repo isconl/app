@@ -104,8 +104,8 @@ void main() {
   // BI26110301: ranked seats with reset times, and the reset button sends a seat to the bottom.
   testWidgets('the AI seats tab shows when each seat frees up, and reset moves a seat to the bottom', (tester) async {
     final api = FakeAccountsApi(seats: [
-      AiSeat(account: 'free@x.com', provider: 'agy', status: 'available', resetsAt: now.subtract(const Duration(hours: 3)), geminiResetsAt: now.subtract(const Duration(hours: 2))),
-      AiSeat(account: 'soon@x.com', provider: 'agy', status: 'waiting', resetsAt: now.add(const Duration(hours: 5, minutes: 20)), geminiResetsAt: now.add(const Duration(hours: 30))),
+      AiSeat(account: 'free@x.com', provider: 'agy', plan: 'Google AI Pro', status: 'available', resetsAt: now.subtract(const Duration(hours: 3)), geminiResetsAt: now.subtract(const Duration(hours: 2))),
+      AiSeat(account: 'soon@x.com', provider: 'agy', plan: 'Google AI Ultra', status: 'waiting', resetsAt: now.add(const Duration(hours: 5, minutes: 20)), geminiResetsAt: now.add(const Duration(hours: 30))),
     ])
       ..clock = () => now;
     await pump(tester, api);
@@ -114,8 +114,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.textContaining('1 of 2 free now'), findsOneWidget);
-    expect(find.textContaining('Claude/GPT free · Gemini free'), findsOneWidget);
-    expect(find.textContaining('Claude/GPT in 5h 20m'), findsOneWidget);
+    expect(find.textContaining('Claude free · Gemini free'), findsOneWidget);
+    expect(find.textContaining('Claude in 5h 20m'), findsOneWidget);
     expect(find.textContaining('Gemini in 1d 6h'), findsOneWidget);
     double y(String a) => tester.getTopLeft(find.byKey(Key('seat-$a'))).dy;
     expect(y('free@x.com') < y('soon@x.com'), isTrue);
@@ -125,9 +125,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(y('soon@x.com') < y('free@x.com'), isTrue);
-    expect(find.textContaining('Claude/GPT in 7d 0h'), findsOneWidget);
+    expect(find.textContaining('Claude in 7d 0h'), findsOneWidget);
     expect(find.textContaining('resets in 168 h'), findsOneWidget);
     await teardown(tester);
+  });
+
+  // WI26122351: a free agy seat shows Gemini only, since Claude left agy's free plan on 30 Nov 2026.
+  test('a free agy seat has no Claude pool and says Gemini 4 Hydrogen only', () {
+    final free = AiSeat(account: 'f', provider: 'agy', plan: 'free', resetsAt: now.add(const Duration(hours: 2)), geminiResetsAt: now.add(const Duration(hours: 3)));
+    expect(seatQuotaLine(free, now).contains('Claude'), isFalse);
+    expect(seatQuotaLine(free, now), startsWith('Gemini in 3h'));
+    expect(free.models, contains('Gemini 4 Hydrogen only'));
+    expect(const AiSeat(account: 't', provider: 'agy', plan: 'Google AI Pro trial').agyPaid, isFalse);
+    expect(const AiSeat(account: 'u', provider: 'agy', plan: 'Ultra').models, contains('Claude Opus 5.5'));
+    expect(const AiSeat(account: 'c', provider: 'claude').models, isEmpty);
   });
 
   test('the countdown reads days and hours, and a past reset reads now', () {

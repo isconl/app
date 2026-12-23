@@ -574,6 +574,7 @@ class _SeatsTabState extends State<_SeatsTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${s.account} (${s.provider})', style: T.body.copyWith(fontWeight: FontWeight.w700)),
                 Text(seatQuotaLine(s, now), key: Key('seat-quota-${s.account}'), style: T.body2),
+                if (s.models.isNotEmpty) Text(s.models, key: Key('seat-models-${s.account}'), style: T.small.copyWith(color: C.text2)),
                 if ([s.address, s.plan].any((x) => x.isNotEmpty))
                   Text([if (s.address != s.account) s.address, s.plan].where((x) => x.isNotEmpty).join(' · '), style: T.small.copyWith(color: C.text3)),
                 if (s.paidBy.isNotEmpty) Text('Paid by ${s.paidBy}', style: T.small),

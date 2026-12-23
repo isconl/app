@@ -189,6 +189,13 @@ class AiSeat {
 
   bool get isAgy => provider == 'agy';
 
+  /// WI26122351: since 30 Nov 2026 agy's free plan serves Gemini 4 Hydrogen only; Claude 5.5 needs Google AI Pro or
+  /// Ultra (not a trial), and GPT-OSS is gone. A seat whose plan names neither Pro nor Ultra is read as free.
+  bool get agyPaid => isAgy && RegExp(r'\b(pro|ultra)\b', caseSensitive: false).hasMatch(plan) && !RegExp(r'trial', caseSensitive: false).hasMatch(plan);
+
+  /// The models this seat can run, for the seat card.
+  String get models => !isAgy ? '' : (agyPaid ? 'Claude Sonnet 5.5, Claude Opus 5.5, Gemini' : 'Gemini 4 Hydrogen only (free plan, no Claude)');
+
   /// BI26121009: true when some machine has reported this seat's usage. pulse marks a seat "available" by default,
   /// so a seat nobody has read must not be shown as free.
   bool get hasReading =>
@@ -240,7 +247,7 @@ String whenLabel(DateTime at) {
 String seatQuotaLine(AiSeat s, DateTime now) {
   String pool(String name, DateTime? at) => at == null ? '' : (at.isAfter(now) ? '$name in ${untilLabel(at, now)} (${whenLabel(at)})' : '$name free');
   final parts = [
-    pool(s.isAgy ? 'Claude/GPT' : 'Week', s.resetsAt),
+    if (!s.isAgy) pool('Week', s.resetsAt) else if (s.agyPaid) pool('Claude', s.resetsAt),
     if (s.isAgy) pool('Gemini', s.geminiResetsAt),
   ].where((p) => p.isNotEmpty).toList();
   if (parts.isEmpty) return s.hasReading ? 'No reset time yet' : 'No reading: no machine reports this seat';
