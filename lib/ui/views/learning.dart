@@ -12,6 +12,7 @@ import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
 import '../../util/study_search.dart' show StudyIndex;
 import '../../console/console_services.dart' show SnapshotKeyValue;
+import 'campus_view.dart';
 import 'vocabulary_view.dart';
 import '../../util/markdown.dart' show MarkdownAnchors, ModuleLink, ParagraphHook, changeNotesOf;
 import '../widgets/recall_card.dart';
@@ -187,6 +188,17 @@ class _LearningViewState extends State<LearningView> {
                 ),
               if (tab == 0) IsparkDashboard(data: data),
               if (tab == 4) StudyActivityView(data: data),
+              // BI26122364: Campus opens on where he left off, track progress, search and course bars, on the shell.
+              if (tab == 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
+                  child: CampusHead(
+                    courses: courses,
+                    tracks: tracks,
+                    coursesForTrack: coursesForTrack,
+                    onOpen: (courseId, lesson) => openLessonIn(context, courses, courseId, lesson),
+                  ),
+                ),
               // Campus tab: what to read right now.
               // BI26101604: the on-phone pick, offline, with its reason.
               if (tab == 1) StudyPickCard(
@@ -256,22 +268,12 @@ class _LearningViewState extends State<LearningView> {
                 );
               }),
               // BI26101605: Announcements section, collapsed by default, fed by campus.tsv (CampusCard).
-              if (tab == 1)
-                Container(
+              // BI26122364: the campus bands sit open on the shell under their own heading, no collapsed card around them.
+              if (tab == 1) ...[
+                const SectionLabel('Right now'),
+                KeyedSubtree(
                   key: const Key('campus-announcements'),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(Sz.rMd)),
-                  child: Theme(
-                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      initiallyExpanded: false,
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      leading: const Icon(Icons.campaign_outlined, size: 20, color: C.text2),
-                      title: Text('Announcements', style: T.label),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                          child: CampusCard(onOpen: (courseId, lesson) {
+                  child: CampusCard(onOpen: (courseId, lesson) {
                             if (lesson.isEmpty) return;
                             final course = courses.firstWhere(
                                 (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
@@ -292,11 +294,8 @@ class _LearningViewState extends State<LearningView> {
                               ),
                             );
                           }),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
+              ],
               // Tracks tab: the track cards and the offline progress.
               // ── transient prefetch progress only - the idle summary moved
               // down to each track card, where "how much of THIS is offline"
@@ -2843,4 +2842,27 @@ class NotesWordsButtons extends StatelessWidget {
           SpaceSquircle(key: const Key('notes-words-words'), icon: Icons.translate_rounded, tip: 'Words', on: w, onTap: () => NotesAndWords.words.value = true),
         ]),
       );
+}
+
+
+/// BI26122364: opens a module from anywhere on Campus, with the course's own module list for next and back.
+void openLessonIn(BuildContext context, List<Map<String, dynamic>> courses, String courseId, String lesson) {
+  if (lesson.isEmpty) return;
+  final course = courses.firstWhere((c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
+      orElse: () => const <String, dynamic>{});
+  final lessons = fmt.lm(course['lessons']);
+  final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
+  final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => LessonScreen(
+        course: courseId,
+        file: lesson,
+        title: safeModuleTitle(stripEmoji(rawTitle), lesson),
+        status: fmt.s(l['status']).isEmpty ? 'new' : fmt.s(l['status']),
+        allLessons: lessons,
+      ),
+    ),
+  );
 }

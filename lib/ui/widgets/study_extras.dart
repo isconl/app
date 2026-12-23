@@ -44,9 +44,9 @@ class _CampusCardState extends State<CampusCard> {
           final c = snap.data;
           // Nothing to say, or the agent cannot be reached: the Study page stands without it.
           if (c == null || c.isEmpty) return const SizedBox.shrink();
+          // BI26122364: no border of its own; Campus places it on the shell under "Right now".
           return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(Sz.rMd)),
+            margin: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               InkWell(
                 key: const Key('campus-head'),
