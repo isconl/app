@@ -608,7 +608,7 @@ class _HabitInsight extends StatelessWidget {
     const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final weak = stats.weakDay;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: Key('insight-${stats.id}'),
         padding: const EdgeInsets.all(14),

@@ -137,7 +137,7 @@ class _HealthViewState extends State<HealthView> {
         ),
     };
     return Panel(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: T.w600(T.body2.copyWith(color: C.text))),
         const SizedBox(height: 6),

@@ -41,7 +41,7 @@ class _BirthdayRemindersState extends State<BirthdayReminders> {
         if (soon.isEmpty) return const SizedBox.shrink();
         return Padding(
           key: const Key('hub-birthdays'),
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: EdgeInsets.zero, // BI26122359
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final k in soon)
               Container(

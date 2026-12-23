@@ -72,7 +72,7 @@ class _ReviewCardState extends State<ReviewCard> {
     final q = _questions;
     final text = q == null || q == 0 ? 'Review: ${due.length} module${due.length == 1 ? '' : 's'} due' : reviewSummary(q);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: const Key('review-card'),
         onTap: () async {
@@ -222,7 +222,7 @@ class _SpacedReviewScreenState extends State<SpacedReviewScreen> {
                   ? 'next review ${fmt.shortDate(fmt.isoDate(item.due))}'
                   : 'back in $missRetryDays days';
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Panel(
               child: Row(children: [
                 Icon(e.value ? Icons.check_circle_outline_rounded : Icons.refresh_rounded, size: 18, color: e.value ? C.green : C.amber),

@@ -296,7 +296,7 @@ class EngagementCard extends StatelessWidget {
           );
         }
         return Panel(
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           onTap: open,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [

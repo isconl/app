@@ -136,7 +136,7 @@ class _SurfacedListState extends State<_SurfacedList> {
       key: Key('surfaced-$id'),
       onTap: () => _open(i),
       child: Panel(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: Sz.cardGap),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             if (st == 'new') const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.circle, size: 8, color: C.greenBright, key: Key('unread-dot'))),

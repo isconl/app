@@ -487,7 +487,7 @@ class _ChatSheetState extends State<ChatSheet> {
                 else
                   for (final t in rows)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: Sz.cardGap),
                       child: Panel(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),

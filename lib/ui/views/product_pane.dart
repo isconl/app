@@ -76,7 +76,7 @@ class ProductPane extends StatelessWidget {
           const SectionLabel('Circles'),
           for (final (ring, label) in rings)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 key: Key('product-pane-ring-$ring'),
                 onTap: () => Navigator.push<void>(

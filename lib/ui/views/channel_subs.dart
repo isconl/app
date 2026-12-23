@@ -283,7 +283,7 @@ class DeckChannelView extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final b in studio.boards)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: Panel(
                   key: ValueKey('board-${b.id}'),
                   onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckBoardScreen(id: b.id, title: b.title))),
@@ -299,7 +299,7 @@ class DeckChannelView extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final d in studio.drafts)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 key: ValueKey('draft-${d.id}'),
                 onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckDraftScreen(id: d.id, title: d.title))),
@@ -326,7 +326,7 @@ class DeckChannelView extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final x in docs)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 key: ValueKey('sent-${fmt.s(x['id'])}'),
                 child: Row(children: [
@@ -433,7 +433,7 @@ class _DeckBoardScreenState extends State<DeckBoardScreen> {
                 SectionLabel('$heading (${shown.where((c) => c.field == key).length})'),
                 for (final c in shown.where((c) => c.field == key))
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: Sz.cardGap),
                     child: Panel(
                       key: ValueKey('card-${c.id}'),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -447,7 +447,7 @@ class _DeckBoardScreenState extends State<DeckBoardScreen> {
               ],
             if (shown.every((c) => !deckFields.any((f) => f.$1 == c.field)) && shown.isNotEmpty)
               for (final c in shown)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: Panel(child: Text(c.title, style: T.body2))),
+                Padding(padding: const EdgeInsets.only(bottom: Sz.cardGap), child: Panel(child: Text(c.title, style: T.body2))),
           ]);
         },
       ),

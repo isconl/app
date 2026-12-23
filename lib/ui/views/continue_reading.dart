@@ -40,7 +40,7 @@ class _ContinueReadingCardState extends State<ContinueReadingCard> {
       if (a.movement.isNotEmpty) a.movement,
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: const Key('continue-reading-card'),
         onTap: () async {

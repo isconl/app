@@ -268,7 +268,7 @@ class _NoticeTile extends StatelessWidget {
     final color = C.forSeverity(severity);
     final body = fmt.s(notice['BODY']);
     final tile = Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         padding: EdgeInsets.zero,
         onTap: onToggle,

@@ -77,7 +77,7 @@ class _DebriefCardState extends State<DebriefCard> {
       builder: (context, _) {
         if (!widget.alwaysShow && !ctl.isEvening && ctl.phase == DebriefPhase.idle && !ctl.hasQueued) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.zero, // BI26122359
           child: Panel(
             key: const Key('debrief-card'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

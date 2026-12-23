@@ -110,6 +110,9 @@ class _NoteCardState extends State<NoteCard> {
   final Set<String> _savedBefore = {};
   late NoteSpot _spot = widget.spot;
   String? _currentId;
+
+  /// BI26122351: tags picked before the page has words; they go onto the entry the moment it exists.
+  List<String> _pendingTags = const [];
   String _savedText = '';
   String _lastText = '';
   NoteCardState _state = NoteCardState.loading;
@@ -264,7 +267,9 @@ class _NoteCardState extends State<NoteCard> {
         where: _spot.isModule ? '' : _spot.place,
         lat: NoteLocation.instance.current?.lat,
         lon: NoteLocation.instance.current?.lon,
+        tags: _pendingTags,
       );
+      _pendingTags = const [];
       _entries = [..._entries, e];
       _currentId = e.id;
       NoteTime.instance.rename(NoteTime.pendingId, e.id);
@@ -439,6 +444,52 @@ class _NoteCardState extends State<NoteCard> {
       await rec.dispose();
     }
   }
+
+  /// BI26122351 (Sconl, 23 Dec 2026): the tags offered on the row above the formatting buttons, more than one allowed.
+  static const noteTags = [('slate', 'Slate'), ('ideas', 'Ideas'), ('journals', 'Journals')];
+
+  List<String> get _currentTags {
+    final i = _entries.indexWhere((e) => e.id == _currentId);
+    return i < 0 ? _pendingTags : _entries[i].tags;
+  }
+
+  void _toggleTag(String tag) {
+    HapticFeedback.selectionClick();
+    final cur = _currentTags;
+    final next = cur.contains(tag) ? [for (final t in cur) if (t != tag) t] : [...cur, tag];
+    final i = _entries.indexWhere((e) => e.id == _currentId);
+    setState(() {
+      if (i < 0) {
+        _pendingTags = next;
+      } else {
+        _entries = [..._entries]..[i] = _entries[i].copyWith(tags: next);
+      }
+    });
+    if (i >= 0) _saveLocal();
+  }
+
+  Widget _tagRow() => Padding(
+        key: const Key('note-tags'),
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+        child: Row(children: [
+          for (final (tag, label) in noteTags) ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                key: Key('note-tag-$tag'),
+                label: Text(label, style: T.tiny),
+                selected: _currentTags.contains(tag),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                selectedColor: C.greenBg,
+                side: BorderSide(color: _currentTags.contains(tag) ? C.green : C.border),
+                onSelected: (_) => _toggleTag(tag),
+              ),
+            ),
+          ],
+        ]),
+      );
 
   void _removeAttachment(String path) {
     final i = _entries.indexWhere((e) => e.id == _currentId);
@@ -942,6 +993,7 @@ class _NoteCardState extends State<NoteCard> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _bar(),
+                    _tagRow(),
                     _tools(),
                     const Divider(height: 1, color: C.border),
                     Expanded(

@@ -65,7 +65,7 @@ class _OffsiteBackupLineState extends State<OffsiteBackupLine> {
       builder: (context, _) {
         final line = backupLineView(snap.value, error: snap.error);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.zero, // BI26122359
           child: Row(
             children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(color: line.color, shape: BoxShape.circle)),

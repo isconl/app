@@ -99,6 +99,66 @@ class VocabProgress extends ChangeNotifier {
   }
 }
 
+/// BI26122363 (Sconl, 23 Dec 2026: the jargon feature "seems to only work when the device is online"). Every word
+/// the view has ever built is kept on the phone, so the list, meanings and usage stay whole offline even when a
+/// module's saved copy is gone or the study index has not finished scanning. New words merge in as modules arrive.
+class VocabCache extends ChangeNotifier {
+  VocabCache._();
+  static final instance = VocabCache._();
+
+  @visibleForTesting
+  VocabCache.forTesting();
+
+  static const _key = 'vocab.words.v1';
+  ConsoleKeyValue? _kv;
+  final Map<String, VocabWord> words = {};
+  bool _loaded = false;
+
+  Future<void> attach(ConsoleKeyValue kv) async {
+    if (_loaded) return;
+    _kv = kv;
+    _loaded = true;
+    glossaryFallback = (term) {
+      final w = words[term.trim().toLowerCase()];
+      return w == null || w.meaning.isEmpty ? null : GlossTerm(w.term, w.meaning);
+    };
+    try {
+      final raw = await kv.read(_key);
+      if (raw != null && raw.isNotEmpty) {
+        for (final e in (jsonDecode(raw) as List)) {
+          if (e is! Map) continue;
+          final w = VocabWord('${e['t'] ?? ''}', '${e['m'] ?? ''}',
+              usage: '${e['u'] ?? ''}', course: '${e['c'] ?? ''}', module: '${e['mo'] ?? ''}', file: '${e['f'] ?? ''}');
+          if (w.term.trim().isNotEmpty) words.putIfAbsent(w.term.toLowerCase(), () => w);
+        }
+      }
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// The live words merged over the kept ones, A to Z; saves when the live list brings anything new.
+  List<VocabWord> merge(List<VocabWord> live) {
+    var grew = false;
+    for (final w in live) {
+      final k = w.term.toLowerCase();
+      if (!words.containsKey(k)) grew = true;
+      words[k] = w;
+    }
+    if (grew) _save();
+    return words.values.toList()..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
+  }
+
+  Future<void> _save() async {
+    final kv = _kv;
+    if (kv == null) return;
+    try {
+      await kv.write(_key, jsonEncode([
+        for (final w in words.values) {'t': w.term, 'm': w.meaning, 'u': w.usage, 'c': w.course, 'mo': w.module, 'f': w.file},
+      ]));
+    } catch (_) {}
+  }
+}
+
 const vocabLanguages = ['Swahili', 'French', 'German', 'Spanish', 'Italian'];
 
 /// BI26121517 (Sconl, 15 Dec 2026: "an indicator of which track or course this word came from... the words are to be
@@ -146,6 +206,7 @@ class _VocabularyViewState extends State<VocabularyView> {
         final app = AppScope.of(context);
         StudyIndex.instance.ensureBuilt(app.db);
         VocabProgress.instance.attach(SnapshotKeyValue(app.db));
+        VocabCache.instance.attach(SnapshotKeyValue(app.db));
       });
     }
   }
@@ -153,9 +214,11 @@ class _VocabularyViewState extends State<VocabularyView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([StudyIndex.instance, VocabProgress.instance]),
+      listenable: Listenable.merge([StudyIndex.instance, VocabProgress.instance, VocabCache.instance]),
       builder: (context, _) {
-        final words = vocabularyFrom(widget.docs ?? StudyIndex.instance.docs);
+        final live = vocabularyFrom(widget.docs ?? StudyIndex.instance.docs);
+        // BI26122363: the test seam keeps its own list; the live view adds every word kept on the phone.
+        final words = widget.docs != null ? live : VocabCache.instance.merge(live);
         Map<String, (String, String, Color)> tracks = const {};
         try {
           tracks = vocabTracks(AppScope.of(context).store.learning.value);

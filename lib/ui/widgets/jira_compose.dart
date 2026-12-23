@@ -150,7 +150,7 @@ class _JiraPendingSectionState extends State<JiraPendingSection> {
         SectionLabel('Pending approvals · ${items.length}'),
         for (final p in items)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Panel(
               key: Key('pending-${fmt.s(p['id'])}'),
               child: Column(

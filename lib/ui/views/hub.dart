@@ -16,6 +16,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show openNavRoute;
 import '../../util/freshness.dart';
 import '../widgets/clock_card.dart';
+import '../widgets/gap_column.dart';
 import '../widgets/revenue_actions_card.dart';
 import '../widgets/quick_nav_card.dart';
 import '../widgets/activity_timer_card.dart';
@@ -142,15 +143,15 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             .toList();
         final newAlerts = services.sync.newAlerts;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        // BI26122359: one even gap between every card that is showing.
+        return GapColumn(
           children: [
             if (part == 0) ...[
             ListenableBuilder(
               listenable: DayClosePrefs.instance,
               builder: (context, _) => DayClosePrefs.instance.closedToday(now)
                   ? Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: EdgeInsets.zero,
                       child: Panel(
                         key: const Key('day-closed'),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -169,7 +170,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             // ---- hero — date/due/review card, always first ----
             // BI26100541: no card behind the date, badges and strip; they sit on the page.
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
+              padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -269,7 +270,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
                       )
                     else
                       ...todays.take(8).map((t) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.only(bottom: Sz.cardGap),
                             child: TaskRowTile(task: t),
                           )),
                   ],

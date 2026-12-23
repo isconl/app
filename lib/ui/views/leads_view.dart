@@ -78,7 +78,7 @@ class LeadsSection extends StatelessWidget {
             else
               for (final l in s.leads)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: Panel(
                     key: Key('lead-${fmt.s(l['id'])}'),
                     onTap: () => openLeadDossier(context, l),
@@ -186,7 +186,7 @@ class OutreachTodayCard extends StatelessWidget {
         final line = outreachTodayLine(snap.value);
         if (line == null) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Panel(
             key: const Key('outreach-today'),
             child: Row(children: [

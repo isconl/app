@@ -74,7 +74,7 @@ class _RefresherCardsState extends State<RefresherCards> {
             const SectionLabel('Changed since you read it'),
             for (final c in cards)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: _RefresherCard(
                   key: ValueKey('refresher-${fmt.s(c['id'])}'),
                   card: c,

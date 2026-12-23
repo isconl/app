@@ -128,7 +128,7 @@ class BookTile extends StatelessWidget {
     final living = book.chapters.where((c) => c.status == 'living').length;
     final tint = Color.alphaBlend(color.withValues(alpha: 0.08), C.panel);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: Key('codex-book-${book.id}'),
         color: tint,

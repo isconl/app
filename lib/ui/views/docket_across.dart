@@ -230,7 +230,7 @@ class DocketEntitiesTab extends StatelessWidget {
             const SectionLabel('Also on record'),
             for (final x in extra)
               Panel(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: Row(children: [
                   EntityLogo(text: fmt.s(x['name']), size: 28, fallback: _orgIcon(28)),
                   const SizedBox(width: 10),
@@ -259,7 +259,7 @@ class DocketEntityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Panel(
       key: Key('docket-entity-${engagement.key}'),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       onTap: onOpen,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

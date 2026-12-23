@@ -44,7 +44,7 @@ class _CheckpointCardState extends State<CheckpointCard> {
         final subhead = fmt.s(v['subhead']);
         final status = fmt.s(v['status']);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.zero, // BI26122359
           child: Panel(
             padding: EdgeInsets.zero,
             // BI26100541: a faint green wash for contrast (about 9% green over the panel).

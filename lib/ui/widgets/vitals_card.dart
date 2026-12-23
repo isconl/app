@@ -46,7 +46,7 @@ class _VitalsCardState extends State<VitalsCard> {
         final score = fmt.i(v['score']);
         final worst = worstChecks(v);
         return Panel(
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: EdgeInsets.zero, // BI26122359: the hub GapColumn spaces cards
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Vitals', child: VitalsView())),

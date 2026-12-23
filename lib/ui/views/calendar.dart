@@ -441,7 +441,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           for (final m in dayMarks)
             Padding(
               key: Key('day-mark-${m.kind}'),
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(children: [
@@ -457,7 +457,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
                     Text('No events this day. Tap + to add one.'))
           else
             ...dayEvents.map((e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: Panel(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
@@ -588,7 +588,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
       rows.add(SectionLabel(fmt.weekdayDate(d)));
       for (final e in list) {
         rows.add(Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Panel(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Text([fmt.s(e['time']), fmt.s(e['title'])].where((x) => x.isNotEmpty).join('  '), style: T.body2),
@@ -638,7 +638,7 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
     final age = w.fetchedAt == null ? null : DateTime.now().difference(w.fetchedAt!).inMinutes;
     return Padding(
       key: const Key('day-weather'),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(children: [

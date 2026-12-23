@@ -90,7 +90,7 @@ class _TasksViewState extends State<TasksView> {
                         SectionLabel('$status · ${group.length}'),
                         if (status == 'done')
                           ...visible.map((t) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.only(bottom: Sz.cardGap),
                                 child: TaskRowTile(
                                   task: t,
                                   subtasks: subtasks[fmt.s(t['ID'])] ?? const [],

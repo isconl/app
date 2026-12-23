@@ -362,7 +362,7 @@ class _LaneCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Panel(
       padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -441,7 +441,7 @@ class _People extends StatelessWidget {
       children: [
         Panel(
           padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -473,7 +473,7 @@ class _People extends StatelessWidget {
         ),
         Panel(
           padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

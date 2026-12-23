@@ -160,7 +160,7 @@ class _SocialViewState extends State<SocialView> {
               const SizedBox(height: 6),
               if ((_proposals ?? 0) > 0)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: Panel(
                     child: Row(children: [
                       const Icon(Icons.move_to_inbox_rounded, color: C.violet),
@@ -186,7 +186,7 @@ class _SocialViewState extends State<SocialView> {
                 for (final p in touched.take(8)) _personRow(p),
               if (people.length > sorted)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: Panel(
                     child: Row(children: [
                       const Icon(Icons.sort_rounded, color: C.amber),

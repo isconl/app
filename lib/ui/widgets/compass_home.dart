@@ -302,7 +302,7 @@ class _CompassFocusState extends State<CompassFocus> {
               SectionLabel(g.stage),
               for (final h in g.habits)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: Panel(
                     // A Row, not a CheckboxListTile: a ListTile inside a filled Panel asserts that its ink is hidden.
                     child: Row(

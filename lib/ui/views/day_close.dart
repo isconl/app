@@ -140,7 +140,7 @@ class _DayCloseScreenState extends State<DayCloseScreen> {
               else ...[
                 for (final t in open)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: Sz.cardGap),
                     child: Panel(
                       key: ValueKey('open-${fmt.s(t['ID'])}'),
                       padding: const EdgeInsets.all(12),

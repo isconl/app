@@ -170,7 +170,7 @@ class _ReadLaterCardState extends State<ReadLaterCard> {
         final unread = readLaterItems(snap.value).where((i) => !i.read).toList();
         if (unread.isEmpty) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Panel(
             key: const Key('read-later-card'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -140,7 +140,7 @@ class _ContextRingCardState extends State<ContextRingCard>
           behavior: HitTestBehavior.translucent,
           onTap: _onCardTap,
           child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: EdgeInsets.zero, // BI26122359
           decoration: BoxDecoration(
             color: C.panel,
             borderRadius: BorderRadius.circular(Sz.rLg),

@@ -82,7 +82,7 @@ class GithubView extends StatelessWidget {
             if (repos.isNotEmpty) ...[
               const SectionLabel('Repositories'),
               ...repos.take(15).map((repo) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: Sz.cardGap),
                     child: Panel(
                       padding: const EdgeInsets.all(12),
                       child: Column(

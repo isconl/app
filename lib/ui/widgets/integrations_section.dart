@@ -482,7 +482,7 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Panel(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

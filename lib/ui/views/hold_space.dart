@@ -784,7 +784,7 @@ class _BrowseTabState extends State<_BrowseTab> {
               ),
             )
           : Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 key: Key('entry-${e.name}'),
                 color: sel ? C.greenBg : C.panel,
@@ -867,7 +867,7 @@ class _TidySheetState extends State<_TidySheet> {
       for (final s in _left)
         Panel(
           key: Key('tidy-${s.entry.name}'),
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(s.entry.name, style: T.small.copyWith(color: C.text3)),
             Text('→ ${s.folder}/${s.name}', style: T.w600(T.body2)),
@@ -956,7 +956,7 @@ class _RecentTabState extends State<_RecentTab> {
         else
           for (final e in _items!)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 key: Key('recent-${e.name}'),
                 onTap: () => _openEntry(context, widget.api, e),
@@ -974,7 +974,7 @@ class _RecentTabState extends State<_RecentTab> {
   Widget _jobTile(UploadJob j) {
     final failed = j.state == UploadState.failed;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: Key('job-${j.name}'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

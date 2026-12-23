@@ -70,7 +70,7 @@ class _OctoberRingCardState extends State<OctoberRingCard> {
     final open = widget.onOpen ?? () => openNavRoute(context, 'slate');
     if (p.ended) return _summary(p, open);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero, // BI26122359
       child: Panel(
         key: const Key('october-ring'),
         onTap: open,
@@ -117,7 +117,7 @@ class _OctoberRingCardState extends State<OctoberRingCard> {
       ]);
 
   Widget _summary(OctoberProgress p, VoidCallback open) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.zero, // BI26122359
         child: Panel(
           key: const Key('october-summary'),
           onTap: open,

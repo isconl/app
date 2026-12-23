@@ -388,7 +388,7 @@ class _DueTile extends StatelessWidget {
     final days = fmt.daysUntil(r['next_date']);
     final late = days != null && days < 0;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         onTap: () => openTidePerson(context, fmt.s(r['contact'])),
         child: Row(children: [
@@ -428,7 +428,7 @@ class _ConversationTile extends StatelessWidget {
     final inbound = fmt.s(r['direction']) == 'in';
     final who = showName ? _name(r) : (inbound ? 'They wrote' : (fmt.s(r['by_name']).isEmpty ? 'We wrote' : fmt.s(r['by_name'])));
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         onTap: showName && fmt.s(r['contact']).isNotEmpty ? () => openTidePerson(context, fmt.s(r['contact'])) : null,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -602,7 +602,7 @@ class _PersonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final stage = fmt.s(p['stage']);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: Key('tide-person-${fmt.s(p['id'])}'),
         onTap: () => openTidePerson(context, fmt.s(p['id'])),
@@ -1151,7 +1151,7 @@ class TideLeaflet extends StatelessWidget {
             SectionLabel(issues.isEmpty ? 'No issues yet' : 'Latest issues'),
             for (final i in issues)
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: Panel(
                   onTap: () => _openWeb('/issues/${fmt.s(i['id'])}'),
                   child: Row(children: [

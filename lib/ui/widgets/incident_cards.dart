@@ -102,7 +102,7 @@ class _IncidentCardsState extends State<IncidentCards> {
       children: [
         for (final i in _open)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Panel(
               color: C.redBg,
               borderColor: C.red,

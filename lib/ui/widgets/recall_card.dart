@@ -115,7 +115,7 @@ class _RecallCardState extends State<RecallCard> {
     final p = _prompts[_at];
     final r = _result;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         key: const Key('recall-card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

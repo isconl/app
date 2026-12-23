@@ -85,7 +85,7 @@ class _CompassWeekState extends State<CompassWeek> {
     final done = three.where((p) => fmt.s(p['STATUS']) == 'achieved').length;
     return Panel(
       key: const Key('compass-week'),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('This week · ${isoWeekKey(now)}', style: T.label)),
@@ -168,7 +168,7 @@ class _CompassSlateState extends State<CompassSlate> {
         final data = snap.data;
         return Panel(
           key: const Key('compass-slate'),
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           onTap: () {
             SlateView.remembered = SlateTab.asks;
             _push('xSlate', const SlateView());
@@ -264,7 +264,7 @@ class _CompassNotesState extends State<CompassNotes> {
         final d = snap.data;
         return Panel(
           key: const Key('compass-notes'),
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               const Expanded(child: Text('Notes into plans', style: T.label)),

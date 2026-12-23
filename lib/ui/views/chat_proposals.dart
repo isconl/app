@@ -157,7 +157,7 @@ class _ChatProposalsViewState extends State<ChatProposalsView> {
     final due = fmt.s(r['DUE']);
     final busy = _busy.contains(id);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fmt.s(r['TEXT']), style: T.body2.copyWith(color: C.text)),

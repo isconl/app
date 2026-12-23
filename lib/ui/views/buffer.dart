@@ -172,7 +172,7 @@ class _ComposerState extends State<_Composer> {
   Widget build(BuildContext context) {
     final over = _text.text.length > _limit;
     return Panel(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

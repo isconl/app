@@ -99,7 +99,7 @@ class _PracticeLeadsState extends State<PracticeLeads> {
           children: [
             Panel(
               padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -149,7 +149,7 @@ class _LeadCard extends StatelessWidget {
     final id = fmt.s(lead['key']);
     return Panel(
       padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

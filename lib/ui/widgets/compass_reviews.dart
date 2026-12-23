@@ -80,7 +80,7 @@ class _CompassReviewsState extends State<CompassReviews> {
         final d = fmt.m(_last);
         if (d['available'] != true) {
           return Panel(
-            margin: const EdgeInsets.only(bottom: 12),
+            margin: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Text(fmt.s(d['reason']).isEmpty ? 'Reviews: the calendar service did not answer.' : 'Reviews: ${fmt.s(d['reason'])}', style: T.tiny.copyWith(color: C.text3)),
           );
         }
@@ -116,7 +116,7 @@ class _CompassReviewsState extends State<CompassReviews> {
     final status = s['done'] == true ? 'written' : s['onTheDay'] == true ? 'due today' : 'open';
     return Panel(
       padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -144,7 +144,7 @@ class _CompassReviewsState extends State<CompassReviews> {
     final firstKey = fmt.s(yr['nextFirstCycle']);
     return Panel(
       padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

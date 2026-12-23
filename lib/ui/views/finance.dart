@@ -398,7 +398,7 @@ class _FinanceViewState extends State<FinanceView> {
                         ? (current / target).clamp(0.0, 1.0)
                         : 0.0;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: Sz.cardGap),
                       child: Panel(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

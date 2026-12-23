@@ -143,6 +143,9 @@ class Sz {
   static const pad = TokenSize.pad + 2; // card padding
   static const gap = TokenSize.gap + 2; // grid gap
 
+  /// BI26122359 (Sconl, 23 Dec 2026): the one gap between cards and tiles in every card list and grid in the app.
+  static const cardGap = gap;
+
   /// Below this width, the web build gets the phone-shaped [Shell] instead
   /// of [DesktopShell] - see ui/adaptive_shell.dart.
   static const desktopMinWidth = 900.0;

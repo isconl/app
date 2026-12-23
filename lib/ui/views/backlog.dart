@@ -167,7 +167,7 @@ class _ProjectSection extends StatelessWidget {
       byCategory.putIfAbsent(fmt.s(r['category']), () => []).add(r);
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -120,7 +120,7 @@ class JiraView extends StatelessWidget {
               SectionLabel('$status · ${byStatus[status]!.length}'),
               for (final issue in byStatus[status]!)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: Sz.cardGap),
                   child: _IssueCard(issue: issue),
                 ),
             ],

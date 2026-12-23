@@ -91,7 +91,7 @@ class _BinderTabState extends State<BinderTab> {
       if (eps.isEmpty) const EmptyState('No episodes yet', 'Episode canvases of the Decision Architect appear here.', icon: Icons.menu_book_rounded),
       for (final e in eps)
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Panel(
             key: Key('episode-${e.episodeId}'),
             color: _openEpisode == e.episodeId ? C.greenBg : C.panel,

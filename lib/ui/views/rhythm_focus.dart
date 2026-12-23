@@ -136,7 +136,7 @@ class _FocusPanelState extends State<FocusPanel> {
       else
         for (final s in _f.history.reversed.take(30))
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: Sz.cardGap),
             child: Panel(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [

@@ -129,7 +129,7 @@ class _ChainEntry extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Panel(
                 padding: const EdgeInsets.all(11),
                 child: Column(

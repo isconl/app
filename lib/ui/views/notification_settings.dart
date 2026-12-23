@@ -178,7 +178,7 @@ class NotificationSettingsView extends StatelessWidget {
       );
 
   static Widget _toggle(NotifyPrefs prefs, NotifyKind k, {List<Widget> extra = const []}) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: Sz.cardGap),
         child: Panel(
           padding: const EdgeInsets.symmetric(horizontal: Sz.pad, vertical: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -233,6 +233,11 @@ GlossTerm? glossaryLookup(String term, {String? source, List<ModuleDoc>? docs}) 
       if (key(t.term) == want) return t;
     }
   }
+  // BI26122363: offline, a word kept on the phone still has its meaning, even when no saved module defines it now.
+  if (docs == null && glossaryFallback != null) return glossaryFallback!(term);
   return null;
 }
+
+/// BI26122363: set by the vocabulary cache; the meaning of a word kept on the phone, or null.
+GlossTerm? Function(String term)? glossaryFallback;
 

@@ -68,7 +68,7 @@ class _OutboxViewState extends State<OutboxView> {
                         if (idx == 0) {
                           final pending = services.outbox.pending;
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.only(bottom: Sz.cardGap),
                             child: Panel(
                               child: Row(
                                 children: [
@@ -111,7 +111,7 @@ class _OutboxViewState extends State<OutboxView> {
       _ => (C.amber, Icons.schedule_rounded),
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Sz.cardGap),
       child: Panel(
         padding: const EdgeInsets.all(12),
         child: Row(

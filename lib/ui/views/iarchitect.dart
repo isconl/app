@@ -227,7 +227,7 @@ class _ArchitectOverviewState extends State<ArchitectOverview> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (s.missing.isNotEmpty)
             Panel(
-              margin: const EdgeInsets.only(bottom: 12),
+              margin: const EdgeInsets.only(bottom: Sz.cardGap),
               child: Row(children: [
                 const Icon(Icons.cloud_off_rounded, size: 16, color: C.amber),
                 const SizedBox(width: 8),
@@ -377,7 +377,7 @@ class _PracticeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = p.open ? C.greenBright : p.gateMet ? C.amber : C.text3;
     return Panel(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -479,7 +479,7 @@ class _ArchitectWorkState extends State<ArchitectWork> {
             SectionLabel(_typeLabels[g.key] ?? g.key, trailing: Text('${g.value.length}', style: T.tiny.copyWith(color: C.text3))),
             for (final r in g.value)
               Panel(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: Sz.cardGap),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: InkWell(
                   key: Key('iarchitect-row-${r.id}'),

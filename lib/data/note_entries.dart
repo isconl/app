@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = '', this.attachments = const []});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = '', this.attachments = const [], this.tags = const []});
   final String id;
   final String text;
   final int? anchor;
@@ -43,9 +43,13 @@ class NoteEntry {
   /// The files live in hold, so they travel with his login to any phone; the marker carries only the paths.
   final List<String> attachments;
 
-  NoteEntry copyWith({String? text, DateTime? edited, List<String>? attachments}) => NoteEntry(
+  /// BI26122351 (Sconl, 23 Dec 2026): rough categories picked on the tag row above the formatting buttons (slate,
+  /// ideas, journals; more than one allowed). Written on the marker as `tags=slate|ideas`.
+  final List<String> tags;
+
+  NoteEntry copyWith({String? text, DateTime? edited, List<String>? attachments, List<String>? tags}) => NoteEntry(
       id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled, row: row,
-      attachments: attachments ?? this.attachments);
+      attachments: attachments ?? this.attachments, tags: tags ?? this.tags);
 }
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
@@ -84,6 +88,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
       row: RegExp(r'^[A-Z]{1,3}\d{6,10}[a-z]?$').hasMatch(attrs['row'] ?? '') ? attrs['row']! : '',
       attachments: (attrs['att'] ?? '').split('|').where((x) => x.trim().isNotEmpty).toList(),
+      tags: (attrs['tags'] ?? '').split('|').where((x) => RegExp(r'^[a-z][a-z0-9-]{0,23}$').hasMatch(x)).toList(),
     ));
   }
   return out;
@@ -108,6 +113,7 @@ String serializeNoteEntries(List<NoteEntry> entries) {
     if (e.distilled.isNotEmpty) b.write(' distilled=${e.distilled}');
     if (e.row.isNotEmpty) b.write(' row=${e.row}');
     if (e.attachments.isNotEmpty) b.write(' att="${_esc(e.attachments.join('|'))}"');
+    if (e.tags.isNotEmpty) b.write(' tags=${e.tags.join('|')}');
     b.write(' -->\n');
     b.write(e.text.trim());
   }

@@ -51,7 +51,7 @@ class _DataHealthCardState extends State<DataHealthCard> {
         final issues = fmt.lm(fmt.m(services.store.dataHealth.value)['issues']);
         if (issues.isEmpty) return const SizedBox.shrink();
         return Panel(
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: Sz.cardGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -391,28 +391,37 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
         child: Opacity(
           opacity: past && !isToday ? 0.62 : 1,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(c.day.toString().padLeft(2, '0'), style: T.w600(small ? T.tiny : T.small).copyWith(color: isToday ? C.greenBright : C.text2)),
-            Text(small ? '${date.day}' : '${date.day} ${_months[date.month - 1]}', style: T.monoSmall.copyWith(color: C.text3, fontSize: small ? 7 : 8)),
+            Text(c.day.toString().padLeft(2, '0'), maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: T.w600(small ? T.tiny : T.small).copyWith(color: isToday ? C.greenBright : C.text2)),
+            Text(small ? '${date.day}' : '${date.day} ${_months[date.month - 1]}', maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: T.monoSmall.copyWith(color: C.text3, fontSize: small ? 7 : 8)),
             // BI26112919: small coloured icons under the date, one per kind of thing on the day (events, key dates, the
             // weather, the rains, a solstice or equinox, the moon). Tapping the day lists each with the day's events.
             SizedBox(
               key: Key('eq-dots-${c.date}'),
               height: small ? 6 : 11,
-              child: small
-                  ? Row(children: [
-                      for (final k in dots) Padding(padding: const EdgeInsets.only(right: 1.5), child: StatusDot(eqMarkColor(k), size: 4)),
-                    ])
-                  : Row(children: [
-                      if (weather != null)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 1.5),
-                          child: Icon(weatherLook(weather.code).icon, size: 10, color: weatherLook(weather.code).color),
-                        ),
-                      for (final k in dots.take(weather == null ? 4 : 3))
-                        Padding(padding: const EdgeInsets.only(right: 1.5), child: Icon(eqMarkIcon(k), size: 9.5, color: eqMarkColor(k))),
-                      if (dots.length > (weather == null ? 4 : 3))
-                        Text('+', style: T.tiny.copyWith(fontSize: 8, color: C.text3)),
-                    ]),
+              // BI26122362 (Sconl, 23 Dec 2026): the icons never leave the cell. As many as fit the cell's width show,
+              // then a "+", and the row is clipped as a last guard at any screen width.
+              child: ClipRect(
+                child: LayoutBuilder(builder: (context, box) {
+                  final kinds = [if (!small && weather != null) '__weather', ...dots];
+                  final step = small ? 5.5 : 11.0;
+                  var fit = (box.maxWidth / step).floor();
+                  if (fit < kinds.length) fit = (fit - 1).clamp(0, kinds.length);
+                  final shown = kinds.take(fit).toList();
+                  return Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final k in shown)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 1.5),
+                        child: small
+                            ? StatusDot(eqMarkColor(k), size: 4)
+                            : k == '__weather'
+                                ? Icon(weatherLook(weather!.code).icon, size: 9.5, color: weatherLook(weather.code).color)
+                                : Icon(eqMarkIcon(k), size: 9.5, color: eqMarkColor(k)),
+                      ),
+                    if (shown.length < kinds.length && !small)
+                      Text('+', style: T.tiny.copyWith(fontSize: 8, color: C.text3)),
+                  ]);
+                }),
+              ),
             ),
           ]),
         ),

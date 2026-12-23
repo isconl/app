@@ -11,6 +11,7 @@ import '../../services/course_offline.dart';
 import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
 import '../../util/study_search.dart' show StudyIndex;
+import '../../console/console_services.dart' show SnapshotKeyValue;
 import 'vocabulary_view.dart';
 import '../../util/markdown.dart' show MarkdownAnchors, ModuleLink, ParagraphHook, changeNotesOf;
 import '../widgets/recall_card.dart';
@@ -865,7 +866,7 @@ class TrackDetailScreen extends StatelessWidget {
               ),
             for (var i = 0; i < sortedCourses.length; i++)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: CourseSummaryCard(
                   course: sortedCourses[i],
                   index: i,
@@ -884,7 +885,7 @@ class TrackDetailScreen extends StatelessWidget {
                   children: [
                     for (var i = 0; i < archivedCourses.length; i++)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: Sz.cardGap),
                         child: CourseSummaryCard(
                           course: archivedCourses[i],
                           index: i,
@@ -1969,6 +1970,8 @@ class _LessonScreenState extends State<LessonScreen> {
       unawaited(markPrefetchOpened(DbPrefetchStore(AppScope.of(context).db), widget.course, widget.file));
       // BI26112939: the glossary for bare [[term]] markers is every saved module's terms; build it if it is not yet.
       unawaited(StudyIndex.instance.ensureBuilt(AppScope.of(context).db));
+      // BI26122363: the kept words answer bare jargon markers offline.
+      unawaited(VocabCache.instance.attach(SnapshotKeyValue(AppScope.of(context).db)));
       final st = lib.status(widget.course, widget.file);
       if (st.state == ModuleState.stale) {
         await lib.download(widget.course, widget.file);
