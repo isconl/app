@@ -190,6 +190,7 @@ class _FamilyDashboard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SpaceDashboard(
+        layout: DashLayout.banner,
         key: Key('family-dashboard-$family'),
         hero: DashHero(
           main: DashStat(label: '$family live', value: up.length.toDouble(), format: (v) => '${v.round()} / ${checked.length}',

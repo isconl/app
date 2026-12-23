@@ -264,6 +264,7 @@ class _QSailViewState extends State<QSailView> {
     }
     final ms = {for (final e in last.entries) if (e.value.up) e.key: e.value.ms};
     return SpaceDashboard(
+      layout: DashLayout.banner,
       key: const Key('qsail-dashboard'),
       hero: DashHero(
         main: DashStat(label: 'answering', value: up.toDouble(), icon: Icons.public_rounded, color: C.greenBright, sub: '$total sites and portals'),

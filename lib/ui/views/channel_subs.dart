@@ -253,6 +253,7 @@ class DeckChannelView extends StatelessWidget {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           child: SpaceDashboard(
+            layout: DashLayout.banner,
             key: const Key('deck-dashboard'),
             top: steps.isEmpty ? null : DeckDoNext(steps),
             hero: DashHero(
@@ -273,6 +274,7 @@ class DeckChannelView extends StatelessWidget {
               if (waiting.isNotEmpty)
                 DashBlock(
                   section: 'Needs you',
+                  lead: true,
                   title: '${waiting.length} ${waiting.length == 1 ? 'draft waits' : 'drafts wait'} for approval',
                   caption: 'Oldest first. Tap one to read it.',
                   accent: stale > 0 ? C.amber : Brand.deck.accent,
@@ -623,6 +625,7 @@ class ToolsDashboard extends StatelessWidget {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           child: SpaceDashboard(
+            layout: DashLayout.mirror,
             key: const Key('tools-dashboard'),
             hero: DashHero(
               main: DashStat(label: 'Jira open', value: open.length.toDouble(), icon: Icons.bug_report_rounded, color: const Color(0xFF58A6FF),

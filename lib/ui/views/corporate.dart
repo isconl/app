@@ -397,6 +397,7 @@ class DocketDashboard extends StatelessWidget {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           child: SpaceDashboard(
+            layout: DashLayout.banner,
             key: const Key('docket-dashboard'),
             hero: DashHero(
               main: DashStat(label: 'Engagements', value: engagements.length.toDouble(), icon: Icons.handshake_rounded,

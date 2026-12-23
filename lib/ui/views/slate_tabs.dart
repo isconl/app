@@ -69,6 +69,7 @@ class SlateOverviewTab extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: SpaceDashboard(
+                    layout: DashLayout.banner,
                     key: const Key('xslate-dashboard'),
                     hero: DashHero(
                       main: DashStat(

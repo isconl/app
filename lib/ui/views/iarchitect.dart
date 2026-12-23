@@ -236,6 +236,7 @@ class _ArchitectOverviewState extends State<ArchitectOverview> {
               ]),
             ),
           SpaceDashboard(
+            layout: DashLayout.mirror,
             key: const Key('iarchitect-dashboard'),
             hero: DashHero(
               main: DashStat(

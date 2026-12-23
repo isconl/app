@@ -92,8 +92,13 @@ class DashHero {
 
 /// A large card and the two small stats that follow it.
 class DashBlock {
-  const DashBlock({required this.title, this.caption, required this.child, this.accent = C.greenBright, this.pair = const [], this.onTap, this.detail, this.section});
+  const DashBlock({required this.title, this.caption, required this.child, this.accent = C.greenBright, this.pair = const [], this.onTap, this.detail, this.section, this.lead = false});
   final String title;
+
+  /// BI26122358 (Sconl, 23 Dec 2026: "consider hierarchy of information and importance... they have to be useful to
+  /// me and actionable"): a block that asks something of him (what waits on him, what is overdue) is drawn first,
+  /// above the figures, so the screen opens on what to act on.
+  final bool lead;
 
   /// BI26121325: a quiet section head drawn above this block (iSpark's "Rhythm", "Progress"). When no block of a
   /// dashboard names one, its blocks sit under one "In depth" head.
@@ -146,8 +151,15 @@ class DashSection extends StatelessWidget {
       );
 }
 
+/// BI26122358 (Sconl, 23 Dec 2026: "vary the overview layouts so that they don't all look the same"): the shape of the
+/// figures at the top. [square] is the iSpark square with two rows beside it; [mirror] puts the square on the right;
+/// [banner] lays the main figure across the width with the two side figures side by side under it.
+enum DashLayout { square, mirror, banner }
+
 class SpaceDashboard extends StatelessWidget {
-  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri});
+  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri, this.layout = DashLayout.square});
+
+  final DashLayout layout;
 
   /// BI26121325 (Sconl, 13 Dec 2026: "I love how the ispark overview is organized with labels for the sections such
   /// as at a glance, progress, rhythm... Have this applied to all overview views"): the head above the grid. Null
@@ -169,44 +181,65 @@ class SpaceDashboard extends StatelessWidget {
   /// BI26121329: something between the square and the three-stat strip (iSignal's key dates, above the weather).
   final Widget? beforeTri;
 
+  Widget _square({required bool mirror}) => LayoutBuilder(builder: (context, c) {
+        // BI26121104: a little more air between the hero and its side cards, app-wide.
+        const gap = Sz.gap;
+        final half = (c.maxWidth - gap) / 2;
+        final square = half.clamp(140.0, 320.0);
+        final rowH = (square - gap) / 2;
+        final rows = Expanded(
+          child: Column(children: [
+            for (var k = 0; k < 2; k++) ...[
+              if (k == 1) const SizedBox(height: gap),
+              SizedBox(height: rowH, child: k < side.length ? DashStatCard(stat: side[k]) : const SizedBox()),
+            ],
+          ]),
+        );
+        final sq = SizedBox(width: half, child: _HeroCard(hero: hero));
+        return SizedBox(
+          height: square,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: mirror ? [rows, const SizedBox(width: gap), sq] : [sq, const SizedBox(width: gap), rows]),
+        );
+      });
+
+  Widget _banner() => Column(key: const Key('dash-banner'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 172, child: _HeroCard(hero: hero)),
+        if (side.isNotEmpty) ...[
+          const SizedBox(height: Sz.gap),
+          SizedBox(
+            height: 92,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var k = 0; k < side.length && k < 2; k++) ...[
+                if (k == 1) const SizedBox(width: Sz.gap),
+                Expanded(child: DashStatCard(stat: side[k])),
+              ],
+            ]),
+          ),
+        ],
+      ]);
+
   @override
   Widget build(BuildContext context) {
     var i = 0;
     Widget rise(Widget w) => _Rise(order: i++, child: w);
-    final anyNamed = blocks.any((b) => b.section != null);
+    final anyNamed = blocks.where((b) => !b.lead).any((b) => b.section != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (glance != null) DashSection(glance!, first: true),
         if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 14), child: top)),
-        rise(LayoutBuilder(builder: (context, c) {
-          // BI26121104: a little more air between the hero and its side cards, app-wide.
-          const gap = Sz.gap;
-          final half = (c.maxWidth - gap) / 2;
-          final square = half.clamp(140.0, 320.0);
-          final rowH = (square - gap) / 2;
-          return SizedBox(
-            height: square,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: half, child: _HeroCard(hero: hero)),
-              const SizedBox(width: gap),
-              Expanded(
-                child: Column(children: [
-                  for (var k = 0; k < 2; k++) ...[
-                    if (k == 1) const SizedBox(height: gap),
-                    SizedBox(height: rowH, child: k < side.length ? DashStatCard(stat: side[k]) : const SizedBox()),
-                  ],
-                ]),
-              ),
-            ]),
-          );
-        })),
+        for (final b in blocks.where((b) => b.lead)) ...[
+          if (b.section != null) DashSection(b.section!, first: glance == null),
+          rise(DashLargeCard(block: b)),
+        ],
+        if (blocks.any((b) => b.lead) && glance != null) const DashSection('The figures'),
+        rise(layout == DashLayout.banner ? _banner() : _square(mirror: layout == DashLayout.mirror)),
         const SizedBox(height: Sz.gap),
         if (beforeTri != null) ...[rise(beforeTri!), const SizedBox(height: Sz.gap)],
         rise(DashTriStrip(stats: tri)),
         const SizedBox(height: 16),
-        if (glance != null && blocks.isNotEmpty && !anyNamed) const DashSection('In depth'),
-        for (final b in blocks) ...[
+        if (glance != null && blocks.any((b) => !b.lead) && !anyNamed) const DashSection('In depth'),
+        for (final b in blocks.where((b) => !b.lead)) ...[
           if (b.section != null) DashSection(b.section!),
           rise(DashLargeCard(block: b)),
           if (b.pair.isNotEmpty) ...[

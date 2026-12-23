@@ -177,6 +177,7 @@ class _InboxViewState extends State<InboxView> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
       child: SpaceDashboard(
+        layout: DashLayout.banner,
         key: const Key('inbox-dashboard'),
         hero: DashHero(
           main: DashStat(label: 'Unread', value: d.unread.toDouble(), icon: Icons.mark_email_unread_rounded,

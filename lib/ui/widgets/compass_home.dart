@@ -398,6 +398,7 @@ class _CompassDashboardState extends State<CompassDashboard> {
         final byStage = {for (final g in habitsByStage(habits)) g.stage: g.habits.length};
         final goals = widget.goalsByTab ?? const [0, 0, 0];
         return SpaceDashboard(
+          layout: DashLayout.mirror,
           key: const Key('compass-dashboard'),
           hero: DashHero(
             main: DashStat(

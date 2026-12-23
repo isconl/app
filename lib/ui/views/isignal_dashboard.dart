@@ -123,6 +123,7 @@ class ISignalDashboard extends StatelessWidget {
             final peak = dashPeakHour(u.hours);
             final busiest = DateTime(now.year, now.month, now.day + n.busiestOffset);
             return SpaceDashboard(
+              layout: DashLayout.mirror,
               key: const Key('isignal-dashboard'),
               // BI26120503: the world clock, three working markets side by side, near the top.
               // BI26121211: the key dates get the same entry strip, right under it.

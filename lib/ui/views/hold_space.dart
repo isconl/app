@@ -1396,6 +1396,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
     final files = u.fileCount > 0 ? u.fileCount : u.byFolder.fold<int>(0, (a, x) => a + x.files);
     final biggest = _largest.isEmpty ? null : _largest.first;
     final dash = SpaceDashboard(
+      layout: DashLayout.mirror,
       key: const Key('xhold-dashboard'),
       hero: DashHero(
         main: DashStat(

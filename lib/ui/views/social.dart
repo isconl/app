@@ -130,6 +130,7 @@ class _SocialViewState extends State<SocialView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SpaceDashboard(
+                layout: DashLayout.mirror,
                 hero: DashHero(
                   main: DashStat(
                     label: 'People',

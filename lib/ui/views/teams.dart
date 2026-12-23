@@ -616,6 +616,7 @@ class TeamDashboard extends StatelessWidget {
       byStatus[st] = (byStatus[st] ?? 0) + 1;
     }
     return SpaceDashboard(
+      layout: DashLayout.banner,
       key: const Key('teams-dashboard'),
       hero: DashHero(
         main: DashStat(label: 'Open work', value: open.length.toDouble(), icon: Icons.assignment_rounded, sub: fmt.s(team['title']),

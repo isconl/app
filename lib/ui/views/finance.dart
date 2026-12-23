@@ -250,6 +250,7 @@ class _FinanceViewState extends State<FinanceView> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SpaceDashboard(
+        layout: DashLayout.mirror,
         key: const Key('qfloat-dashboard'),
         hero: DashHero(
           main: DashStat(

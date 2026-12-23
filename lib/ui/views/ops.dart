@@ -298,6 +298,7 @@ class _OpsViewState extends State<OpsView> {
     final groups = {for (final e in _groups.entries) e.key: e.value.length, if (_ungrouped.isNotEmpty) 'ungrouped': _ungrouped.length};
     final disks = {for (final d in vm?.disks ?? const <OpsDisk>[]) d.mount: d.usedPct};
     return SpaceDashboard(
+      layout: DashLayout.banner,
       key: const Key('opsec-dashboard'),
       hero: DashHero(
         main: DashStat(label: 'services up', value: up.toDouble(), icon: Icons.dns_rounded, color: C.greenBright,

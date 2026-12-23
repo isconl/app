@@ -635,6 +635,7 @@ class _AccountsDashboardState extends State<AccountsDashboard> {
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
             child: SpaceDashboard(
+              layout: DashLayout.mirror,
               key: const Key('accounts-dashboard'),
               hero: DashHero(
                 main: DashStat(label: 'A month on sign-ups', value: monthly, format: money, icon: Icons.payments_rounded, color: C.amber,

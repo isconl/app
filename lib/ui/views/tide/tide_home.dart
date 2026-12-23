@@ -171,6 +171,7 @@ class _TideOverviewState extends State<TideOverview> {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           children: [
             SpaceDashboard(
+              layout: DashLayout.banner,
               key: const Key('tide-dashboard'),
               top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
@@ -208,6 +209,7 @@ class _TideOverviewState extends State<TideOverview> {
                 if (fmt.lm(d['needs_me']).isNotEmpty)
                   DashBlock(
                     section: 'Needs you',
+                    lead: true,
                     title: '${fmt.lm(d['needs_me']).length} waiting on you',
                     caption: 'Most urgent first. Tap one to open the conversation.',
                     accent: C.amber,

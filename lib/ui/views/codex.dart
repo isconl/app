@@ -94,6 +94,7 @@ class CodexDashboard extends StatelessWidget {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           child: SpaceDashboard(
+            layout: DashLayout.mirror,
             key: const Key('codex-dashboard'),
             hero: DashHero(
               main: DashStat(label: 'journal entries', value: entries.length.toDouble(), icon: Icons.menu_book_rounded,

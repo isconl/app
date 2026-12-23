@@ -140,6 +140,7 @@ class VitalsView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SpaceDashboard(
+              layout: DashLayout.mirror,
               key: const Key('vitals-dashboard'),
               hero: DashHero(
                 main: DashStat(
