@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isconl/ui/nav_structure.dart';
+import 'package:isconl/ui/views/channel_subs.dart';
 import 'package:isconl/ui/widgets/sidebar_rail.dart';
 
 /// navGroups is a hand-duplicated copy of shell.dart's MenuSheet taxonomy
@@ -36,15 +38,21 @@ void main() {
     }
   });
 
-  test('taxonomy matches MenuSheet\'s (29 items: 26 shared with mobile menu + hub/tasks/alerts)', () {
-    expect(allItems.length, 29);
-    expect(navGroups.map((g) => g.label), [
-      'Home',
-      'Inbox',
-      'Personal',
-      'Circle',
-      'Projects & Spaces',
-      'Systems',
-    ]);
+  test('BI26122360: the web menu is the app: five spaces of five, then the Settings folds', () {
+    expect(navGroups.take(5).map((g) => g.label), ['Home', 'Channels', 'Work', 'Personal', 'Systems']);
+    expect(navGroups.take(5).map((g) => g.label), appSpaceLabels);
+    for (var i = 0; i < 5; i++) {
+      expect(navGroups[i].items.map((x) => x.label), subLabelsOf(i), reason: navGroups[i].label);
+      expect(navGroups[i].items, hasLength(5), reason: navGroups[i].label);
+    }
+    expect(navGroups.skip(5).every((g) => g.label.startsWith('Settings · ')), true);
+    expect(channelOrder.map((c) => c.label), subLabelsOf(1));
+  });
+
+  test('views folded into another one still open by address', () {
+    for (final a in navAliases) {
+      expect(tryNavItem(a.$1)?.label, a.$2);
+      expect(allItems.any((i) => i.id == a.$1), false, reason: '${a.$1} has no menu line of its own');
+    }
   });
 }

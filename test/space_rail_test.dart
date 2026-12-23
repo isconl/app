@@ -86,6 +86,14 @@ void main() {
     expect(find.text('Map row 0'), findsOneWidget);
   });
 
+  testWidgets('BI26122360: on a wide window (the web) the destinations are the top bar, not the rail', (t) async {
+    await pumpSpace(t);
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('demo-tabs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('demo-rail')), findsNothing);
+  });
+
   testWidgets('a destination is built only when first opened, then kept', (t) async {
     await pumpSpace(t);
     expect(builds.toSet(), {'Map'});

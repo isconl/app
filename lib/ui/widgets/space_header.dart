@@ -26,6 +26,9 @@ const int spaceMaxTabs = 5;
 /// of icons on the right edge, above the floating buttons; [tabs] is the row of tabs under the search entry.
 enum SpaceNav { rail, tabs }
 
+/// BI26122360: at this width and wider a space shows its destinations as a top bar, whatever the rail setting.
+const spaceTopBarWidth = 900.0;
+
 /// The one switch for every space, read once at start and changed live from Settings > General. Bare widget tests
 /// never load it, so they keep [SpaceNav.tabs] and tap tabs as before; the app loads the stored choice, Rail when
 /// none is stored.
@@ -381,7 +384,9 @@ class _SpaceViewState extends State<SpaceView> {
     final view = ValueListenableBuilder<SpaceNav>(
       valueListenable: SpaceNavMode.mode,
       builder: (context, mode, _) {
-        final rail = mode == SpaceNav.rail;
+        // BI26122360 (Sconl, 23 Dec 2026): "the rail items become the top bar in each view on the web". On a wide
+        // window (the web console, a desktop) a space's destinations are its top bar; the rail is for the phone.
+        final rail = mode == SpaceNav.rail && MediaQuery.sizeOf(context).width < spaceTopBarWidth;
         // BI26121210 (Sconl, 12 Dec 2026): in rail mode the view label and the search share ONE row: the label on the
         // left, the search as a squircle icon on the right, so the label costs no extra height.
         final labelRow = rail && widget.showViewLabel;

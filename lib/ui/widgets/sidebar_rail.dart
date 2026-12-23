@@ -12,7 +12,6 @@ import '../views/calendar.dart';
 import '../views/circle.dart';
 import '../views/corporate.dart';
 import '../views/decisions.dart';
-import '../views/files.dart';
 import '../views/finance.dart';
 import '../views/github.dart';
 import '../views/hosted_services.dart';
@@ -32,6 +31,18 @@ import '../views/settings.dart';
 import '../views/spaces.dart';
 import '../views/slate.dart';
 import '../views/teams.dart';
+import '../nav_structure.dart';
+import '../views/accounts_space.dart';
+import '../views/beaux_view.dart';
+import '../views/channel_subs.dart';
+import '../views/codex.dart';
+import '../views/cover_pane.dart';
+import '../views/hold_space.dart';
+import '../views/isocial.dart';
+import '../views/ops.dart';
+import '../views/practice.dart';
+import '../views/tide/tide_home.dart';
+import '../views/vitals.dart';
 import 'common.dart';
 import 'system_status.dart';
 
@@ -49,62 +60,71 @@ class NavGroup {
   final List<NavItem> items;
 }
 
-/// Same taxonomy as shell.dart's [MenuSheet], deliberately duplicated for
-/// Phase A (see the hub refactor canvas) rather than shared, so building the
-/// desktop chrome can't regress the shipped mobile menu. Hub/Tasks/Alerts
-/// are added here (mobile reaches those via its bottom tab bar instead).
+/// BI26122360: the web menu is the app's own structure, read from the one manifest (nav_structure.dart): the five
+/// spaces of the bottom bar as its groups, their five sub-tabs as its items, then the Settings folds for views with no
+/// tab. Each id builds its view here; [navAliases] resolve by address but draw no line.
+final Map<String, (IconData, Widget Function())> _navViews = {
+  'hub': (Icons.bolt_rounded, () => const HubView()),
+  'calendar': (Icons.calendar_month_rounded, () => const CalendarView()),
+  'qprow': (Icons.rocket_launch_rounded, () => const ProjectsView(cat: 'product')),
+  'xkeel': (Icons.hub_rounded, () => const ProjectsView(cat: 'platform')),
+  'notifications': (Icons.notifications_rounded, () => const NotificationsView()),
+  'inbox': (Icons.inbox_rounded, () => const InboxView()),
+  'isocial': (Icons.diversity_3_rounded, () => const ISocialView()),
+  'tide': (Icons.waves_rounded, () => const TideHome()),
+  'cove': (Icons.storefront_rounded, () => const CoverPane()),
+  'beau': (Icons.favorite_border_rounded, () => const BeauxView()),
+  'corporate': (Icons.apartment_rounded, () => const CorporateView()),
+  'practice': (Icons.architecture_rounded, () => const PracticeView()),
+  'deck': (Icons.dashboard_customize_rounded, () => const DeckChannelView()),
+  'tasks': (Icons.task_alt_rounded, () => const SlateView()),
+  'tools': (Icons.handyman_rounded, () => ToolsView(views: toolViewsIn(null))),
+  'rhythm': (Icons.local_fire_department_rounded, () => const RhythmView()),
+  'learning': (Icons.school_rounded, () => const LearningView()),
+  'finance': (Icons.account_balance_wallet_rounded, () => const FinanceView()),
+  'files': (Icons.folder_rounded, () => const HoldSpace()),
+  'codex': (Icons.menu_book_rounded, () => const CodexView()),
+  'settings': (Icons.settings_rounded, () => const SettingsView(showIntegrations: true)),
+  'accounts': (Icons.manage_accounts_rounded, () => const AccountsSpace()),
+  'opsec': (Icons.shield_rounded, () => const OpsView()),
+  'vitals': (Icons.monitor_heart_rounded, () => const VitalsView()),
+  'planning': (Icons.explore_rounded, () => const PlanningView()),
+  'jira': (Icons.view_kanban_rounded, () => const JiraView()),
+  'github': (Icons.code_rounded, () => const GithubView()),
+  'buffer': (Icons.share_rounded, () => const BufferView(compose: true)),
+  'outbox': (Icons.outbox_rounded, () => const OutboxView()),
+  'articles': (Icons.article_rounded, () => const ArticlesView()),
+  'decisions': (Icons.gavel_rounded, () => const DecisionsView()),
+  'audit': (Icons.link_rounded, () => const AuditView()),
+  'media': (Icons.play_circle_filled_rounded, () => const MediaView()),
+  'spaces': (Icons.hub_rounded, () => const SpacesView()),
+  'projects': (Icons.folder_rounded, () => const ProjectsView()),
+  'hosted-services': (Icons.dns_rounded, () => const HostedServicesView()),
+  'ideas': (Icons.lightbulb_rounded, () => const IdeasView()),
+  'journal': (Icons.auto_stories_rounded, () => const JournalView()),
+  'teams': (Icons.groups_rounded, () => const TeamsView()),
+  'family': (Icons.favorite_rounded, () => const CircleView(ring: 'family')),
+  'professional': (Icons.work_rounded, () => const CircleView(ring: 'professional')),
+  'social': (Icons.celebration_rounded, () => const CircleView(ring: 'social')),
+};
+
+NavItem _item(String id, String label) {
+  final v = _navViews[id]!;
+  return NavItem(id, v.$1, label, v.$2);
+}
+
 final List<NavGroup> navGroups = [
-  NavGroup('Home', [
-    NavItem('hub', Icons.bolt_rounded, 'Hub', () => const HubView()),
-    NavItem('calendar', Icons.calendar_month_rounded, 'iSignal', () => const CalendarView()),
-    NavItem('tasks', Icons.task_alt_rounded, 'xSlate', () => const SlateView()),
-    NavItem('planning', Icons.explore_rounded, 'Compass', () => const PlanningView()),
-    NavItem('ideas', Icons.lightbulb_rounded, 'Ideas', () => const IdeasView()),
-    NavItem('notifications', Icons.notifications_rounded, 'Alertx', () => const NotificationsView()),
-  ]),
-  NavGroup('Inbox', [
-    NavItem('inbox', Icons.inbox_rounded, 'Inbox', () => const InboxView()),
-    NavItem('jira', Icons.view_kanban_rounded, 'Kanban', () => const JiraView()),
-    NavItem('teams', Icons.groups_rounded, 'Teams', () => const TeamsView()),
-    NavItem('github', Icons.code_rounded, 'GitHub', () => const GithubView()),
-    NavItem('buffer', Icons.share_rounded, 'Buffer',
-        () => const BufferView(compose: true)),
-  ]),
-  NavGroup('Personal', [
-    NavItem('finance', Icons.account_balance_wallet_rounded, 'QFloat', () => const FinanceView()),
-    NavItem('rhythm', Icons.local_fire_department_rounded, 'Rhythm', () => const RhythmView()),
-    NavItem('journal', Icons.auto_stories_rounded, 'Journal', () => const JournalView()),
-    NavItem('learning', Icons.school_rounded, 'iSpark', () => const LearningView()),
-  ]),
-  NavGroup('Circle', [
-    NavItem('family', Icons.favorite_rounded, 'Family', () => const CircleView(ring: 'family')),
-    NavItem('professional', Icons.work_rounded, 'Professional', () => const CircleView(ring: 'professional')),
-    NavItem('social', Icons.celebration_rounded, 'Social', () => const CircleView(ring: 'social')),
-  ]),
-  NavGroup('Projects & Spaces', [
-    NavItem('projects', Icons.folder_rounded, 'Projects', () => const ProjectsView()),
-    NavItem('corporate', Icons.apartment_rounded, 'Corporate', () => const CorporateView()),
-    NavItem('spaces', Icons.hub_rounded, 'Spaces', () => const SpacesView()),
-    NavItem('files', Icons.folder_rounded, 'xHold', () => const FilesView()),
-    NavItem('articles', Icons.article_rounded, 'Articles', () => const ArticlesView()),
-    NavItem('decisions', Icons.gavel_rounded, 'Decisions & Risks', () => const DecisionsView()),
-    NavItem('hosted-services', Icons.dns_rounded, 'Services', () => const HostedServicesView()),
-  ]),
-  NavGroup('Systems', [
-    NavItem('media', Icons.play_circle_filled_rounded, 'Media', () => const MediaView()),
-    NavItem('audit', Icons.link_rounded, 'Audit', () => const AuditView()),
-    NavItem('outbox', Icons.outbox_rounded, 'Outbox', () => const OutboxView()),
-    NavItem('settings', Icons.settings_rounded, 'Settings',
-        () => const SettingsView(showIntegrations: true)),
-  ]),
+  for (final g in [...appSpaces, ...settingsFolds]) NavGroup(g.label, [for (final e in g.items) _item(e.id, e.label)]),
 ];
 
+final List<NavItem> _aliasItems = [for (final a in navAliases) _item(a.$1, a.$2)];
+
 NavItem findNavItem(String id) =>
-    navGroups.expand((g) => g.items).firstWhere((i) => i.id == id);
+    [...navGroups.expand((g) => g.items), ..._aliasItems].firstWhere((i) => i.id == id);
 
 /// [findNavItem] for an id that may not exist (a web address, say): null instead of throwing.
 NavItem? tryNavItem(String id) {
-  for (final i in navGroups.expand((g) => g.items)) {
+  for (final i in [...navGroups.expand((g) => g.items), ..._aliasItems]) {
     if (i.id == id) return i;
   }
   return null;

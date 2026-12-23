@@ -4,6 +4,8 @@ import '../data/hold_data.dart' show HttpHoldApi;
 import '../services/lights_out.dart';
 import 'package:flutter/material.dart';
 import 'widgets/sync_sheet.dart';
+import 'nav_structure.dart';
+import 'widgets/sidebar_rail.dart' show findNavItem;
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
@@ -160,6 +162,8 @@ List<_SubTab> _settingsSubsFor(void Function(int) openSub) => [
   const _SubTab('Accounts', AccountsSpace()),
   const _SubTab('OpSec',    OpsView()),
   const _SubTab('Vitals',   VitalsView()),
+  // BI26122360: Systems gets its fifth sub-tab, Compass (planning), which had a menu line and no tab.
+  const _SubTab('Compass',  PlanningView()),
 ];
 
 class _ShellState extends State<Shell> {
@@ -395,7 +399,8 @@ class _ShellState extends State<Shell> {
 
   // BI26112926 (Sconl, 29 Nov 2026, option A): one unique letter per tab, C I W L S.
   // BI26121501 (Sconl, 14 Dec 2026): Command is Hub (H) and Inbox is Channels (C).
-  static const _tabLabels = ['Home', 'Channels', 'Work', 'Personal', 'Systems'];
+  // BI26122360: from the one manifest.
+  static final _tabLabels = appSpaceLabels;
 
   Widget _tabBody(BuildContext context, int tab, AppServices services) {
     final subs = _subsFor(tab);
@@ -1051,123 +1056,45 @@ class MenuSheet extends StatelessWidget {
               ],
             ),
           ),
-          // ── COMMAND ──────────────────────────────────────────
-          const SectionLabel('Home'),
-          _item(ctx, Icons.bolt_rounded, 'Hub',
-              () => go(const HubView(), 'Hub')),
-          _item(ctx, Icons.calendar_month_rounded, 'iSignal',
-              () => go(const CalendarView(), 'iSignal')),
-          _item(ctx, Icons.task_alt_rounded, 'xSlate',
-              () => go(const SlateView(), 'xSlate')),
-          _item(ctx, Icons.explore_rounded, 'Compass',
-              () => go(const PlanningView(), 'Compass')),
-          _item(ctx, Icons.notifications_rounded, 'Alertx',
-              () => go(const NotificationsView(), 'Alertx')),
-          // BI26121501: QSail left the Hub sub-tabs; it stays here.
-          _item(ctx, Icons.language_rounded, 'QSail',
-              () => go(const QSailView(), 'QSail')),
-          // ── CHANNELS ─────────────────────────────────────────
-          const SectionLabel('Channels'),
-          // BN26091013: ChannelsHomeView dropped out of the bottom-nav
-          // 4-tab row (Inbox is now the landing tab) -- kept reachable
-          // here, same pattern as Buffer/Ideas/Media/Audit/Outbox.
-          _item(ctx, Icons.dashboard_rounded, 'Channels',
-              () => go(const ChannelsHomeView(), 'Channels')),
-          _item(ctx, Icons.flag_rounded, 'Surfaced',
-              () => go(const SurfacedView(), 'Surfaced')),
-          _item(ctx, Icons.groups_rounded, 'Teams',
-              () => go(const TeamsView(), 'Teams')),
-          _item(ctx, Icons.inbox_rounded, 'Inbox',
-              () => go(const InboxView(), 'Inbox'),
-              badge: inboxCount > 0 ? '$inboxCount' : null),
-          _item(ctx, Icons.share_rounded, 'Buffer',
-              () => go(const SocialView(), 'Buffer')),
-          _item(ctx, Icons.view_kanban_rounded, 'Kanban',
-              () => go(const JiraView(), 'Kanban')),
-          _item(ctx, Icons.code_rounded, 'GitHub',
-              () => go(const GithubView(), 'GitHub')),
-          // ── PROJECTS ─────────────────────────────────────────
-          const SectionLabel('Work'),
-          _item(ctx, Icons.rocket_launch_rounded, 'iArc',
-              () => go(const PracticeView(), 'iArc')),
-          _item(ctx, Icons.inventory_2_rounded, 'Products',
-              () => go(const ProjectsView(cat: 'product'), 'Products')),
-          _item(ctx, Icons.layers_rounded, 'Platforms',
-              () => go(const ProjectsView(cat: 'platform'), 'Platforms')),
-          _item(ctx, Icons.apartment_rounded, 'Corporate',
-              () => go(const CorporateView(), 'Corporate')),
-          // ── PERSONAL ─────────────────────────────────────────
-          const SectionLabel('Personal'),
-          _item(ctx, Icons.local_fire_department_rounded, 'Rhythm',
-              () => go(const RhythmView(), 'Rhythm')),
-          _item(ctx, Icons.school_rounded, 'iSpark',
-              () => go(const LearningView(), 'iSpark')),
+          // BI26122360 (Sconl, 23 Dec 2026): the menu mirrors the app, from the one manifest (nav_structure.dart):
+          // the five spaces of the bottom bar, their five sub-tabs each, then the Settings folds for views with no tab.
+          for (final g in [...appSpaces, ...settingsFolds]) ...[
+            SectionLabel(g.label),
+            for (final e in g.items)
+              () {
+                final item = findNavItem(e.id);
+                return _item(ctx, item.icon, e.label, () => go(item.builder(), e.label),
+                    badge: switch (e.id) {
+                      'inbox' => inboxCount > 0 ? '$inboxCount' : null,
+                      'codex' => ideasCount > 0 ? '$ideasCount' : null,
+                      _ => null,
+                    },
+                    badgeListenable: e.id == 'outbox' ? services.outbox : null);
+              }(),
+          ],
+          // Screens the phone has that sit inside a space rather than on its own tab.
+          const SectionLabel('Settings · More'),
           _item(ctx, Icons.edit_note_rounded, 'Study notes',
               () => go(const StudyNotesView(), 'Study notes'),
               badgeListenable: services.lessonNotes),
-          _item(ctx, Icons.account_balance_wallet_rounded, 'QFloat',
-              () => go(const FinanceView(), 'QFloat')),
           _item(ctx, Icons.edit_note_rounded, 'QFloat tools',
               () => go(const LedgerToolsScreen(), 'QFloat tools')),
-          // BI26100207: Journal and Ideas are one item, Codex, each still on its own route.
-          _item(ctx, Icons.auto_stories_rounded, 'Codex',
-              () => go(const CodexView(), 'Codex'),
-              badge: ideasCount > 0 ? '$ideasCount' : null),
-          // BI26100207: the archetype spaces live under Identity, as on the web.
           _item(ctx, Icons.health_and_safety_rounded, 'Readiness',
               () => go(const ReadinessHost(), 'Readiness')),
           _item(ctx, Icons.badge_rounded, 'Identity',
               () => go(const IdentityView(), 'Identity')),
-          // ── CIRCLE ───────────────────────────────────────────
-          const SectionLabel('Circle'),
-          _item(ctx, Icons.favorite_rounded, 'Family',
-              () => go(const CircleView(ring: 'family'), 'Family')),
-          _item(ctx, Icons.work_rounded, 'Professional',
-              () => go(const CircleView(ring: 'professional'), 'Professional')),
-          _item(ctx, Icons.celebration_rounded, 'Social',
-              () => go(const CircleView(ring: 'social'), 'Social')),
+          _item(ctx, Icons.language_rounded, 'QSail',
+              () => go(const QSailView(), 'QSail')),
+          _item(ctx, Icons.dashboard_rounded, 'Channels at a glance',
+              () => go(const ChannelsHomeView(), 'Channels')),
+          _item(ctx, Icons.flag_rounded, 'Surfaced',
+              () => go(const SurfacedView(), 'Surfaced')),
           _item(ctx, Icons.hub_outlined, 'Circle tools',
               () => go(const CircleToolsScreen(), 'Circle tools')),
           _item(ctx, Icons.description_rounded, 'Documents',
               () => go(const DocumentsScreen(), 'Documents')),
           _item(ctx, Icons.contacts_rounded, 'Contacts',
               () => go(const ContactsView(), 'Contacts')),
-          // ── SPACES ───────────────────────────────────────────
-          const SectionLabel('Spaces'),
-          _item(ctx, Icons.hub_rounded, 'All Spaces',
-              () => go(const SpacesView(), 'Spaces')),
-          // ── SYSTEMS ──────────────────────────────────────────
-          // BN26090611: "System" -> "Systems", matching the web panel's
-          // own rename (RG26090501). Ops added (new this session, wasn't
-          // reachable from the drawer before). Articles/Decisions & Risks/
-          // Services/Outbox have no literal web left-panel counterpart
-          // (Outbox is a mobile-only offline-queue concept; Services
-          // overlaps with the new Ops view but isn't identical -- kept as
-          // real, working mobile features rather than dropped to force a
-          // 1:1 match with a panel that doesn't have a slot for them) --
-          // flagged rather than guessed, see build.md's BN26090611 note.
-          const SectionLabel('Systems'),
-          // BG26091020: Ops + Security merged into one "Opsec" entry --
-          // Security's stub content now renders as a section inside OpsView.
-          _item(ctx, Icons.dns_rounded, 'OpSec',
-              () => go(const OpsView(), 'OpSec')),
-          _item(ctx, Icons.apps_rounded, 'Services',
-              () => go(const HostedServicesView(), 'Services')),
-          _item(ctx, Icons.folder_rounded, 'xHold',
-              () => go(const HoldSpace(), 'xHold')),
-          _item(ctx, Icons.alternate_email_rounded, 'Accounts',
-              () => go(const AccountsSpace(), 'Accounts')),
-          _item(ctx, Icons.play_circle_filled_rounded, 'Media',
-              () => go(const MediaView(), 'Media')),
-          _item(ctx, Icons.link_rounded, 'Audit',
-              () => go(const AuditView(), 'Audit')),
-          _item(ctx, Icons.article_rounded, 'Articles',
-              () => go(const ArticlesView(), 'Articles')),
-          _item(ctx, Icons.gavel_rounded, 'Decisions & Risks',
-              () => go(const DecisionsView(), 'Decisions & Risks')),
-          _item(ctx, Icons.outbox_rounded, 'Outbox',
-              () => go(const OutboxView(), 'Outbox'),
-              badgeListenable: services.outbox),
           const SizedBox(height: 18),
           const Divider(),
           const SizedBox(height: 10),
