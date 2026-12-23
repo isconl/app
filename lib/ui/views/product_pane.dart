@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
+import '../brand.dart';
 import '../widgets/common.dart';
 import '../shell.dart' show SecondaryScreen;
 import 'circle.dart';
@@ -11,7 +12,10 @@ import 'leads_view.dart';
 /// QBeau (Channels) covers every kind of relationship, so it leads with his circles by ring; QTide (Work) is the CRM.
 /// Both open the product itself in the in-app browser tab, the way the app grid does (BI26111903).
 class ProductPane extends StatelessWidget {
-  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false});
+  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false, this.brand = Brand.float});
+
+  /// BI26122186: the product's own colours.
+  final Brand brand;
 
   /// BI26121307: QTide shows each outreach stream's leads, each with its dossier, offline.
   final bool leads;
@@ -23,6 +27,7 @@ class ProductPane extends StatelessWidget {
           host: 'beau.qprow.com',
           line: 'Every relationship in one place: family, friends, work and the people you are getting to know.',
           icon: Icons.favorite_rounded,
+          brand: Brand.beau,
           rings: const [('family', 'Family'), ('social', 'Social'), ('professional', 'Professional')],
         );
 
@@ -33,6 +38,7 @@ class ProductPane extends StatelessWidget {
           host: 'tide.qprow.com',
           line: 'Leads, outreach streams and the pipeline behind them.',
           icon: Icons.waves_rounded,
+          brand: Brand.tide,
           leads: true,
         );
 
@@ -57,8 +63,8 @@ class ProductPane extends StatelessWidget {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: C.greenBg, borderRadius: BorderRadius.circular(Sz.rCard)),
-              child: Icon(icon, color: C.green),
+              decoration: BoxDecoration(color: brand.tint(), borderRadius: BorderRadius.circular(Sz.rCard)),
+              child: Icon(icon, color: brand.accent),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -96,6 +102,7 @@ class ProductPane extends StatelessWidget {
           child: OutlinedButton.icon(
             key: Key('product-pane-open-${name.toLowerCase()}'),
             onPressed: _open,
+            style: OutlinedButton.styleFrom(foregroundColor: brand.hi, side: BorderSide(color: brand.tint(0.5))),
             icon: const Icon(Icons.open_in_new_rounded, size: 16),
             label: Text('Open $name'),
           ),

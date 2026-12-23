@@ -9,6 +9,7 @@
 /// The note marker carries only the hold paths (`att="..."`, note_entries.dart).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,7 @@ import '../data/db.dart';
 import '../data/hold_data.dart';
 import '../data/hold_offline.dart';
 import '../data/hold_uploads.dart';
+import 'platform.dart';
 
 class NoteAttachments extends ChangeNotifier {
   NoteAttachments._();
@@ -43,7 +45,18 @@ class NoteAttachments extends ChangeNotifier {
         final f = File('${_dir!.path}/${j.name}');
         if (await f.exists()) _queue!.attach(j.id, BytesSource(await f.readAsBytes()));
       }
+      _retryFailed();
     } catch (_) {}
+  }
+
+  /// BI26122181: a failed upload used to stay failed for good, so a photo and a voice note sent before hub could take
+  /// them (0.5.165) never left the phone. Every launch, and every new attachment, gives them another go.
+  void _retryFailed() {
+    final q = _queue;
+    if (q == null) return;
+    for (final j in q.jobs.where((j) => j.state == UploadState.failed).toList()) {
+      q.retry(j);
+    }
   }
 
   static Future<Directory> _localDir() async {
@@ -84,6 +97,7 @@ class NoteAttachments extends ChangeNotifier {
         // Offline or it exists: the upload creates what it needs or waits.
       }
       q.add(folder, fileName, BytesSource(bytes));
+      _retryFailed();
     }
     notifyListeners();
     return path;
@@ -107,6 +121,54 @@ class NoteAttachments extends ChangeNotifier {
       return await _api?.read(path);
     } catch (_) {
       return null;
+    }
+  }
+
+  final _words = <String, String>{};
+
+  /// BI26122182: the words of a voice note. `notes.js pull` transcribes it and leaves the text beside the recording as
+  /// `<file>.txt`, so any device reads it back like the file itself. Null until then, or offline the first time.
+  Future<String?> transcriptOf(String path) async {
+    final known = _words[path];
+    if (known != null) return known;
+    try {
+      final b = await _api?.read('$path.txt');
+      final t = b == null ? '' : utf8.decode(b, allowMalformed: true).trim();
+      if (t.isEmpty) return null;
+      return _words[path] = t;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String mimeOf(String path) => switch (path.split('.').last.toLowerCase()) {
+        'pdf' => 'application/pdf',
+        'txt' || 'md' || 'csv' => 'text/plain',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'mp4' => 'video/mp4',
+        'zip' => 'application/zip',
+        _ => '*/*',
+      };
+
+  /// BI26122181: fetches a file attachment and hands it to the phone's app for it. False when it has not arrived in
+  /// hold yet or nothing on the phone opens it.
+  Future<bool> openFile(String path) async {
+    final bytes = await bytesOf(path);
+    if (bytes == null) return false;
+    try {
+      // The one cache folder the Android file provider shares with other apps.
+      final dir = Directory('${(await getTemporaryDirectory()).path}/exports');
+      await dir.create(recursive: true);
+      final f = File('${dir.path}/${path.split('/').last}');
+      await f.writeAsBytes(bytes, flush: true);
+      return await PlatformBridge.instance.openFile(f.path, mime: mimeOf(path));
+    } catch (_) {
+      return false;
     }
   }
 

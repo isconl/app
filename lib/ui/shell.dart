@@ -1052,7 +1052,7 @@ class MenuSheet extends StatelessWidget {
             ),
           ),
           // ── COMMAND ──────────────────────────────────────────
-          const SectionLabel('Hub'),
+          const SectionLabel('Home'),
           _item(ctx, Icons.bolt_rounded, 'Hub',
               () => go(const HubView(), 'Hub')),
           _item(ctx, Icons.calendar_month_rounded, 'iSignal',

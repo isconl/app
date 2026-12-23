@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../../app_scope.dart';
 import '../../data/db.dart';
 import '../../theme.dart';
+import '../brand.dart';
 import '../../util/tab_memory.dart';
 import 'common.dart';
 import 'space_manifest.dart';
@@ -111,6 +112,9 @@ const Map<String, IconData> spaceTabIcons = {
   'Entities': Icons.business_rounded,
   'Work': Icons.work_rounded,
   'People': Icons.people_alt_rounded,
+  // tide (BI26122186)
+  'Pipeline': Icons.view_kanban_rounded,
+  'This week': Icons.event_note_rounded,
   'Health': Icons.monitor_heart_rounded,
   'Active': Icons.play_circle_rounded,
   'Building': Icons.construction_rounded,
@@ -374,7 +378,7 @@ class _SpaceViewState extends State<SpaceView> {
   @override
   Widget build(BuildContext context) {
     final hasSearch = widget.showSearch && widget.searchHint != null;
-    return ValueListenableBuilder<SpaceNav>(
+    final view = ValueListenableBuilder<SpaceNav>(
       valueListenable: SpaceNavMode.mode,
       builder: (context, mode, _) {
         final rail = mode == SpaceNav.rail;
@@ -410,13 +414,15 @@ class _SpaceViewState extends State<SpaceView> {
                         SpaceViewLabel(
                           space: spaceTitles[widget.space] ?? _titleCase(widget.space),
                           destination: _tabs[_railIndex].label,
+                          brand: spaceBrands[widget.space],
+                          status: spaceStatuses[widget.space],
                           search: searchInLabel || _tabs[_railIndex].actions != null
                               ? Row(mainAxisSize: MainAxisSize.min, children: [
                                   if (_tabs[_railIndex].actions != null) ...[_tabs[_railIndex].actions!, const SizedBox(width: 8)],
                                   if (searchInLabel)
                                     KeyedSubtree(
                                       key: widget.searchKey ?? Key('${widget.space}-search-entry'),
-                                      child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search),
+                                      child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search, brand: spaceBrands[widget.space]),
                                     ),
                                 ])
                               : null,
@@ -452,6 +458,8 @@ class _SpaceViewState extends State<SpaceView> {
         );
       },
     );
+    final brand = spaceBrands[widget.space];
+    return brand == null ? view : Theme(data: brandTheme(context, brand), child: view);
   }
 
   void _remember(int i) {
@@ -467,7 +475,11 @@ String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(
 /// "the first part is the space like ispark and the second part being the rail view itself, the first part in green
 /// light font and the rail label in bold white", with the search "a squirrel on the right side of this row".
 class SpaceViewLabel extends StatelessWidget {
-  const SpaceViewLabel({super.key, required this.space, required this.destination, this.search});
+  const SpaceViewLabel({super.key, required this.space, required this.destination, this.search, this.brand, this.status});
+
+  /// BI26122186: the product's own colour for the space name, and where the product stands (Beta, Pro).
+  final Brand? brand;
+  final ProductStatus? status;
   final String space;
   final String destination;
   final Widget? search;
@@ -480,6 +492,8 @@ class SpaceViewLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 6, 12, 6),
       child: Row(children: [
         Expanded(
+          child: Row(children: [
+        Flexible(
           child: Semantics(
             header: true,
             label: '$space, $destination',
@@ -499,7 +513,7 @@ class SpaceViewLabel extends StatelessWidget {
                 TextSpan(children: [
                   TextSpan(
                     text: space,
-                    style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w400, color: C.greenBright),
+                    style: T.headline.copyWith(fontSize: 20, fontWeight: FontWeight.w400, color: brand?.hi ?? C.greenBright),
                   ),
                   // BI26121237 (Sconl, 12 Dec 2026): "the labels for the overview rails need to be like 'Docket . Overview'
                   // not just docket... the dot separator in all of them".
@@ -520,6 +534,9 @@ class SpaceViewLabel extends StatelessWidget {
             ),
           ),
         ),
+        if (status != null) ...[const SizedBox(width: 8), StatusPill(status!, brand: brand ?? Brand.float)],
+          ]),
+        ),
         if (search != null) ...[const SizedBox(width: 10), search!],
       ]),
     );
@@ -528,7 +545,8 @@ class SpaceViewLabel extends StatelessWidget {
 
 /// BI26121210: the search as a squircle icon at the right end of the view label row.
 class SpaceSearchButton extends StatelessWidget {
-  const SpaceSearchButton({super.key, required this.hint, required this.onTap});
+  const SpaceSearchButton({super.key, required this.hint, required this.onTap, this.brand});
+  final Brand? brand;
   final String hint;
   final VoidCallback onTap;
 
@@ -539,12 +557,12 @@ class SpaceSearchButton extends StatelessWidget {
     return Tooltip(
       message: hint,
       child: Material(
-        color: C.greenBg2,
+        color: brand?.solid(0.16) ?? C.greenBg2,
         shape: shape,
         child: InkWell(
           customBorder: shape,
           onTap: onTap,
-          child: const SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: C.greenBright)),
+          child: SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: brand?.hi ?? C.greenBright)),
         ),
       ),
     );
@@ -685,11 +703,12 @@ class SpaceRail extends StatelessWidget {
   }
 
   Widget _rail(BuildContext context) {
+    final brand = spaceBrands[space];
     return Material(
       key: ValueKey('$space-rail'),
       // Sconl, 29 Nov 2026: no outline, and the whole rail filled with the secondary buttons' green (NavTint.fabBg);
       // the selected destination keeps its green fill and round border.
-      color: NavTint.fabBg,
+      color: brand?.solid(0.14) ?? NavTint.fabBg,
       elevation: 3,
       shadowColor: Colors.black54,
       shape: const StadiumBorder(),
@@ -708,6 +727,7 @@ class SpaceRail extends StatelessWidget {
                     label: tabs[i].label,
                     icon: spaceTabIconFor(tabs[i]),
                     selected: i == index,
+                    brand: brand,
                     onTap: () => onSelect(i),
                   ),
                 ),
@@ -720,8 +740,9 @@ class SpaceRail extends StatelessWidget {
 }
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({super.key, required this.label, required this.icon, required this.selected, required this.onTap});
+  const _RailItem({super.key, required this.label, required this.icon, required this.selected, required this.onTap, this.brand});
 
+  final Brand? brand;
   final String label;
   final IconData icon;
   final bool selected;
@@ -741,12 +762,12 @@ class _RailItem extends StatelessWidget {
           width: SpaceRail.item,
           height: SpaceRail.item,
           child: Material(
-            color: selected ? NavTint.bgOn : Colors.transparent,
-            shape: StadiumBorder(side: selected ? const BorderSide(color: NavTint.border) : BorderSide.none),
+            color: selected ? (brand?.solid(0.3) ?? NavTint.bgOn) : Colors.transparent,
+            shape: StadiumBorder(side: selected ? BorderSide(color: brand?.lo ?? NavTint.border) : BorderSide.none),
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: onTap,
-              child: Icon(icon, size: 22, color: selected ? NavTint.fg : C.text3),
+              child: Icon(icon, size: 22, color: selected ? (brand?.hi ?? NavTint.fg) : C.text3),
             ),
           ),
         ),

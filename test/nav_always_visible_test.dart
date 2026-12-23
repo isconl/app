@@ -178,7 +178,7 @@ void main() {
       expect(r.height, greaterThan(40), reason: '$where: bar height ${r.height}');
       expect(r.bottom, lessThanOrEqualTo(2400 / 2.625 + 0.5), reason: '$where: bar bottom ${r.bottom}');
     }
-    navVisible('Hub');
+    navVisible('Home');
 
     for (final t in ['Channels', 'Personal', 'Work', 'Systems']) {
       await tester.tap(find.bySemanticsLabel(t).first);

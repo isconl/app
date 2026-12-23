@@ -1,7 +1,8 @@
 /// BI26122184 (Sconl, 21 Dec 2026): tide in the app, the first step to mobile-ready products.
 ///
-/// One structure, two shapes: the web menu's groups (Today, Outreach, Leaflet) become the tabs here, in the same
-/// order and with the same names, so a person who knows one knows the other. Every figure is tide's own, read through
+/// BI26122186 (Sconl, 21 Dec 2026): "instead of the top tabs... let us have it using the rail, with overview and
+/// activity as the first and last... the other three should corelate with three of tide's main functions". The rail is
+/// Overview, People, Pipeline, This week, Activity; Leaflet opens from its card on Overview. Every figure is tide's own, read through
 /// hub's relay to tide's MCP (`/api/tide/t/<tool>`, hub 0.5.164); the app computes nothing but the "Do next" lines,
 /// which restate tide's own counts. Writes (a logged conversation, a stage) go through the same relay and are on
 /// tide.qprow.com the moment they land. Colours are sail's brand registry entry for tide (ui/brands/brands.json).
@@ -17,8 +18,11 @@ import '../../../app_scope.dart';
 import '../../../data/store.dart';
 import '../../../theme.dart';
 import '../../../util/fmt.dart' as fmt;
+import '../../brand.dart';
 import '../../widgets/centered_card.dart';
 import '../../widgets/common.dart';
+import '../../widgets/dashboard/space_dashboard.dart';
+import '../../widgets/space_header.dart';
 
 /// tide's brand, from sail's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
@@ -44,51 +48,54 @@ String _initials(String name) {
 void _openWeb([String hash = '/overview']) =>
     launchUrl(Uri.parse('https://tide.qprow.com/app#$hash'), mode: LaunchMode.inAppBrowserView);
 
-/// The Tide destination: header, then Today, People, Pipeline and Leaflet.
-class TideHome extends StatelessWidget {
+/// The Tide destination, on the rail.
+class TideHome extends StatefulWidget {
   const TideHome({super.key});
+  @override
+  State<TideHome> createState() => _TideHomeState();
+}
+
+class _TideHomeState extends State<TideHome> {
+  final _tabs = SpaceTabController();
 
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Column(key: const Key('tide-home'), children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 0),
-          child: Row(children: [
-            ShaderMask(
-              shaderCallback: (r) => TideC.grad.createShader(r),
-              child: const Icon(Icons.waves_rounded, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 8),
-            Text('QTide', style: T.w600(T.title).copyWith(color: C.text)),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(color: TideC.tint(), borderRadius: BorderRadius.circular(99), border: Border.all(color: TideC.tint(0.4))),
-              child: Text('beta', style: T.tiny.copyWith(color: TideC.accent, fontWeight: FontWeight.w600)),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Open tide on the web',
-              icon: const Icon(Icons.open_in_new_rounded, size: 18, color: C.text3),
-              onPressed: () => _openWeb(),
-            ),
-          ]),
-        ),
-        const TabBar(
-          isScrollable: false,
-          indicatorColor: TideC.accent,
-          labelColor: TideC.accent,
-          unselectedLabelColor: C.text3,
-          dividerColor: C.border,
-          tabs: [Tab(text: 'Today'), Tab(text: 'People'), Tab(text: 'Pipeline'), Tab(text: 'Leaflet')],
-        ),
-        const Expanded(child: TabBarView(children: [TideToday(), TidePeople(), TidePipeline(), TideLeaflet()])),
-      ]),
-    );
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => SpaceView(
+        key: const Key('tide-home'),
+        space: 'tide',
+        searchHint: 'Search people',
+        onSearch: (ctx) => _push(ctx, 'People', const TidePeople(autofocus: true)),
+        controller: _tabs,
+        tabs: [
+          SpaceTab(
+            'Overview',
+            TideOverview(onOpen: _tabs.select),
+            actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open tide on the web', onTap: () => _openWeb()),
+          ),
+          const SpaceTab('People', TidePeople()),
+          const SpaceTab('Pipeline', TidePipeline()),
+          const SpaceTab('This week', TideThisWeek()),
+          const SpaceTab('Activity', TideActivity()),
+        ],
+      );
 }
+
+/// A tide screen of its own, in tide's colours.
+void _push(BuildContext context, String title, Widget body) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (ctx) => Theme(
+        data: brandTheme(ctx, Brand.tide),
+        child: Scaffold(
+          backgroundColor: C.bg,
+          appBar: AppBar(backgroundColor: C.bg, foregroundColor: C.text, title: Text(title, style: T.w600(T.title))),
+          body: body,
+        ),
+      ),
+    ));
 
 Snapshot _overview(BuildContext context, int days) =>
     AppScope.of(context).store.of('tideOverview$days', '/api/tide/t/overview?days=$days');
@@ -124,22 +131,22 @@ class _SnapBody extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- Today
+// ---------------------------------------------------------------- Overview
 
-class TideToday extends StatefulWidget {
-  const TideToday({super.key});
+class TideOverview extends StatefulWidget {
+  const TideOverview({super.key, this.onOpen});
+
+  /// Opens one of the rail's destinations (1 People, 2 Pipeline, 3 This week, 4 Activity).
+  final void Function(int tab)? onOpen;
   @override
-  State<TideToday> createState() => _TideTodayState();
+  State<TideOverview> createState() => _TideOverviewState();
 }
 
-class _TideTodayState extends State<TideToday> with AutomaticKeepAliveClientMixin {
+class _TideOverviewState extends State<TideOverview> {
   int _days = 30;
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return _SnapBody(
       snap: _overview(context, _days),
       builder: (d) {
@@ -148,71 +155,199 @@ class _TideTodayState extends State<TideToday> with AutomaticKeepAliveClientMixi
         final keys = [for (final x in fmt.l(d['keys'])) '$x'];
         List<double> ser(String n) => [for (final v in fmt.l(daily[n])) fmt.d(v)];
         final steps = doNext(k, fmt.lm(d['due']).length);
+        DashStat stat(String label, String key, {String? before, IconData? icon, Color color = TideC.accent, int? tab, String? sub}) => DashStat(
+              label: label,
+              value: fmt.d(k[key]),
+              icon: icon,
+              color: color,
+              delta: before == null ? null : tideDelta(fmt.i(k[key]), fmt.i(k[before])),
+              sub: sub,
+              onTap: tab == null ? null : () => widget.onOpen?.call(tab),
+            );
         return ListView(
-          key: const Key('tide-today'),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
+          key: const Key('tide-overview'),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           children: [
-            Row(children: [
-              Expanded(child: Text('The last $_days days', style: T.small.copyWith(color: C.text3))),
-              for (final n in const [7, 30, 90])
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: ChoiceChip(
-                    key: Key('tide-range-$n'),
-                    label: Text('${n}d'),
-                    selected: _days == n,
-                    selectedColor: TideC.tint(0.22),
-                    labelStyle: T.tiny.copyWith(color: _days == n ? TideC.accent : C.text2),
-                    side: BorderSide(color: _days == n ? TideC.tint(0.5) : C.border),
-                    onSelected: (_) => setState(() => _days = n),
-                  ),
-                ),
-            ]),
-            const SizedBox(height: 10),
-            if (steps.isNotEmpty) ...[_DoNext(steps), const SizedBox(height: 12)],
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.45,
-              children: [
-                _Kpi('Messages sent', fmt.i(k['sent']), fmt.i(k['sent_before']), ser('sent')),
-                _Kpi('Replies', fmt.i(k['replies']), fmt.i(k['replies_before']), ser('replies')),
-                _Kpi('Calls and meetings', fmt.i(k['talks']), null, ser('talks')),
-                _Kpi('People added', fmt.i(k['added']), fmt.i(k['added_before']), ser('added')),
+            SpaceDashboard(
+              key: const Key('tide-dashboard'),
+              top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(child: Text('The last $_days days', style: T.small.copyWith(color: C.text3))),
+                  for (final n in const [7, 30, 90])
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: ChoiceChip(
+                        key: Key('tide-range-$n'),
+                        label: Text('${n}d'),
+                        selected: _days == n,
+                        selectedColor: TideC.tint(0.22),
+                        labelStyle: T.tiny.copyWith(color: _days == n ? TideC.accent : C.text2),
+                        side: BorderSide(color: _days == n ? TideC.tint(0.5) : C.border),
+                        onSelected: (_) => setState(() => _days = n),
+                      ),
+                    ),
+                ]),
+                if (steps.isNotEmpty) ...[const SizedBox(height: 10), _DoNext(steps)],
+              ]),
+              hero: DashHero(
+                main: stat('Messages sent', 'sent', before: 'sent_before', icon: Icons.send_rounded, tab: 4),
+                second: stat('replies', 'replies', icon: Icons.reply_rounded, color: TideC.accent2),
+              ),
+              side: [
+                stat('Calls and meetings', 'talks', icon: Icons.call_rounded, color: TideC.accent2, tab: 4),
+                stat('People added', 'added', before: 'added_before', icon: Icons.person_add_alt_1_rounded, tab: 1),
               ],
-            ),
-            const SizedBox(height: 12),
-            Panel(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Activity', style: T.w600(T.body2)),
-                const SizedBox(height: 2),
-                Text('Touch the chart to read a day', style: T.tiny.copyWith(color: C.text3)),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 170,
-                  child: TideLineChart(keys: keys, series: [
-                    ChartSeries('Sent', ser('sent'), TideC.accent),
-                    ChartSeries('Replies', ser('replies'), TideC.accent2),
+              tri: [
+                stat('open deals', 'open_deals', tab: 2),
+                stat('follow-ups', 'followups', color: TideC.accent2, tab: 3),
+                stat('overdue', 'overdue', color: fmt.i(k['overdue']) > 0 ? C.amber : C.text2, tab: 3),
+              ],
+              blocks: [
+                DashBlock(
+                  section: 'Momentum',
+                  title: 'Sent and replies',
+                  caption: 'Touch the chart to read a day.',
+                  accent: TideC.accent,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(
+                      height: 170,
+                      child: TideLineChart(keys: keys, series: [
+                        ChartSeries('Sent', ser('sent'), TideC.accent),
+                        ChartSeries('Replies', ser('replies'), TideC.accent2),
+                      ]),
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(children: [_Key('Sent', TideC.accent), SizedBox(width: 14), _Key('Replies', TideC.accent2)]),
                   ]),
                 ),
-                const SizedBox(height: 8),
-                Row(children: const [_Key('Sent', TideC.accent), SizedBox(width: 14), _Key('Replies', TideC.accent2)]),
+                DashBlock(
+                  section: 'Leaflet',
+                  title: 'Your newsletter',
+                  caption: 'Readers and issues. Tap to open.',
+                  accent: TideC.accent2,
+                  onTap: () => _push(context, 'Leaflet', const TideLeaflet()),
+                  child: Row(key: const Key('tide-leaflet-card'), children: [
+                    _Figure(fmt.thousands(fmt.i(k['readers'])), 'readers'),
+                    _Figure('+${fmt.i(k['readers_new'])}', 'joined, 30 days'),
+                    _Figure('${fmt.lm(d['latest_issues']).length}', 'latest issues'),
+                  ]),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The change against the period before, as a fraction; null when there is nothing to compare with.
+double? tideDelta(int now, int before) => before <= 0 ? null : (now - before) / before;
+
+class _Figure extends StatelessWidget {
+  const _Figure(this.value, this.label);
+  final String value, label;
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: T.w600(T.title).copyWith(color: C.text)),
+          Text(label, style: T.tiny.copyWith(color: C.text3)),
+        ]),
+      );
+}
+
+// ---------------------------------------------------------------- This week
+
+/// Who to reach, who to follow up and which next steps fall due: tide's own `this_week` list.
+class TideThisWeek extends StatelessWidget {
+  const TideThisWeek({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _SnapBody(
+      snap: AppScope.of(context).store.of('tideThisWeek', '/api/tide/t/this_week'),
+      builder: (d) {
+        final reach = fmt.lm(d['reach']), follow = fmt.lm(d['follow_up']), next = fmt.lm(d['next_steps']);
+        final late = next.where((r) => (fmt.daysUntil(r['next_date']) ?? 0) < 0).length;
+        return ListView(
+          key: const Key('tide-this-week'),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          children: [
+            _Week(mine: fmt.i(d['sent_this_week']), cap: fmt.i(d['weekly_cap']), overdue: late, followups: follow.length, reach: reach.length),
+            if (next.isNotEmpty) ...[
+              const DashSection('Next steps'),
+              for (final r in next) _DueTile(r),
+            ],
+            if (follow.isNotEmpty) ...[
+              const DashSection('Follow up'),
+              for (final r in follow) _ReachTile(r, line: [fmt.s(r['company']), fmt.s(r['offer_name'])].where((x) => x.isNotEmpty).join(' · ')),
+            ],
+            if (reach.isNotEmpty) ...[
+              const DashSection('Reach out'),
+              for (final r in reach)
+                _ReachTile(r, line: [fmt.s(r['position']), fmt.s(r['company'])].where((x) => x.isNotEmpty).join(' · '), trailing: fmt.s(r['offer_name'])),
+            ],
+            if (reach.isEmpty && follow.isEmpty && next.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 24),
+                child: EmptyState('The week is clear', 'New people, follow-ups and next steps appear here as they fall due.', icon: Icons.event_available_rounded),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ReachTile extends StatelessWidget {
+  const _ReachTile(this.r, {required this.line, this.trailing = ''});
+  final Map<String, dynamic> r;
+  final String line, trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Panel(
+          onTap: () => openTidePerson(context, fmt.s(r['id'])),
+          child: Row(children: [
+            _Avatar(_name(r)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_name(r), style: T.w600(T.body2)),
+                if (line.isNotEmpty) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
+                if (trailing.isNotEmpty) Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: TideC.accent)),
               ]),
             ),
-            const SizedBox(height: 12),
-            _Week(mine: fmt.i(k['mine_week']), cap: fmt.i(k['cap']), overdue: fmt.i(k['overdue']), followups: fmt.i(k['followups']), open: fmt.i(k['open_deals'])),
-            const SizedBox(height: 12),
-            if (fmt.lm(d['due']).isNotEmpty) ...[
-              const SectionLabel('Due next'),
-              for (final r in fmt.lm(d['due']).take(6)) _DueTile(r),
-              const SizedBox(height: 8),
-            ],
-            if (fmt.lm(d['recent']).isNotEmpty) ...[
-              const SectionLabel('Latest conversations'),
-              for (final r in fmt.lm(d['recent']).take(8)) _ConversationTile(r),
+          ]),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------- Activity
+
+/// What happened, newest first, under the day it happened.
+class TideActivity extends StatelessWidget {
+  const TideActivity({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _SnapBody(
+      snap: _overview(context, 30),
+      builder: (d) {
+        final recent = fmt.lm(d['recent']);
+        String? day;
+        return ListView(
+          key: const Key('tide-activity'),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+          children: [
+            if (recent.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 24),
+                child: EmptyState('No conversations yet', 'Messages, replies and calls appear here as they are logged.', icon: Icons.forum_rounded),
+              ),
+            for (final r in recent) ...[
+              if (fmt.shortDate(r['at']) != day) DashSection(day = fmt.shortDate(r['at'])),
+              _ConversationTile(r),
             ],
           ],
         );
@@ -275,54 +410,6 @@ class _DoNext extends StatelessWidget {
   }
 }
 
-class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, this.before, this.series);
-  final String label;
-  final int value;
-  final int? before;
-  final List<double> series;
-
-  @override
-  Widget build(BuildContext context) {
-    String? delta;
-    Color dc = C.text3;
-    final b = before;
-    if (b != null) {
-      if (b == 0) {
-        delta = value > 0 ? 'new' : null;
-        dc = TideC.accent2;
-      } else {
-        final r = value / b;
-        delta = r >= 4 ? '▲ ${r.toStringAsFixed(r >= 10 ? 0 : 1)}×' : '${value >= b ? '▲' : '▼'} ${((value - b) * 100 / b).abs().round()}%';
-        dc = value >= b ? TideC.accent2 : C.amber;
-      }
-    }
-    return Container(
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(Sz.rCard), border: Border.all(color: C.border)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(height: 2, decoration: const BoxDecoration(gradient: TideC.grad)),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: T.tiny.copyWith(color: C.text3), maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 2),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fmt.thousands(value), style: T.w600(T.headline).copyWith(color: C.text)),
-                const Spacer(),
-                if (delta != null) Text(delta, style: T.tiny.copyWith(color: dc, fontWeight: FontWeight.w600)),
-              ]),
-              const Spacer(),
-              SizedBox(height: 22, child: CustomPaint(size: Size.infinite, painter: _SparkPainter(series))),
-            ]),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
 class _Key extends StatelessWidget {
   const _Key(this.label, this.color);
   final String label;
@@ -336,8 +423,8 @@ class _Key extends StatelessWidget {
 }
 
 class _Week extends StatelessWidget {
-  const _Week({required this.mine, required this.cap, required this.overdue, required this.followups, required this.open});
-  final int mine, cap, overdue, followups, open;
+  const _Week({required this.mine, required this.cap, required this.overdue, required this.followups, required this.reach});
+  final int mine, cap, overdue, followups, reach;
   @override
   Widget build(BuildContext context) {
     final frac = cap <= 0 ? 0.0 : (mine / cap).clamp(0.0, 1.0);
@@ -371,7 +458,7 @@ class _Week extends StatelessWidget {
             Row(children: [
               stat('$overdue', 'overdue', overdue > 0 ? C.amber : C.text2),
               stat('$followups', 'follow-ups', C.text2),
-              stat('$open', 'open deals', C.text2),
+              stat('$reach', 'to reach', C.text2),
             ]),
           ]),
         ),
@@ -475,7 +562,8 @@ class _Avatar extends StatelessWidget {
 // ---------------------------------------------------------------- People
 
 class TidePeople extends StatefulWidget {
-  const TidePeople({super.key, this.stage = ''});
+  const TidePeople({super.key, this.stage = '', this.autofocus = false});
+  final bool autofocus;
   final String stage;
   @override
   State<TidePeople> createState() => _TidePeopleState();
@@ -545,6 +633,7 @@ class _TidePeopleState extends State<TidePeople> with AutomaticKeepAliveClientMi
         child: TextField(
           key: const Key('tide-search'),
           controller: _q,
+          autofocus: widget.autofocus,
           style: T.body2.copyWith(color: C.text),
           decoration: InputDecoration(
             isDense: true,
@@ -1222,33 +1311,6 @@ Path smoothPath(List<Offset> p) {
     path.cubicTo(p[i].dx + h / 3, p[i].dy + m[i] * h / 3, p[i + 1].dx - h / 3, p[i + 1].dy - m[i + 1] * h / 3, p[i + 1].dx, p[i + 1].dy);
   }
   return path;
-}
-
-class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.v);
-  final List<double> v;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (v.length < 2) return;
-    final hi = v.fold<double>(0, math.max);
-    final top = hi <= 0 ? 1.0 : hi;
-    final pts = [for (var i = 0; i < v.length; i++) Offset(size.width * i / (v.length - 1), size.height - 2 - (size.height - 4) * v[i] / top)];
-    final line = smoothPath(pts);
-    final area = Path.from(line)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    final rect = Offset.zero & size;
-    canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [TideC.tint(0.25), TideC.tint(0)]).createShader(rect));
-    canvas.drawPath(line, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..shader = TideC.grad.createShader(rect));
-  }
-
-  @override
-  bool shouldRepaint(_SparkPainter o) => o.v != v;
 }
 
 class _RingPainter extends CustomPainter {

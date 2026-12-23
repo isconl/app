@@ -18,6 +18,8 @@ const Map<String, List<String>> spaceDestinations = {
   'calendar': ['Overview', 'Equicycle', 'Planner', 'Compass', 'Activity'],
   'compass': ['Overview', 'Now', 'Next', 'Later', 'Activity'],
   'inbox': ['Overview', 'Unread', 'Waiting', 'All', 'Activity'],
+  // BI26122186: tide on the rail, its three main functions between.
+  'tide': ['Overview', 'People', 'Pipeline', 'This week', 'Activity'],
   'deck': ['Overview', 'Boards', 'Drafts', 'Sent', 'Activity'],
   'teams': ['Overview', 'Health', 'People', 'Work', 'Activity'],
   'tools': ['Overview', 'Jira', 'Social', 'GitHub', 'Activity'],
@@ -46,6 +48,7 @@ const Map<String, String> spaceTitles = {
   'calendar': 'iSignal',
   'compass': 'Compass',
   'inbox': 'Inbox',
+  'tide': 'QTide',
   'deck': 'Deck',
   'teams': 'Teams',
   'tools': 'Tools',

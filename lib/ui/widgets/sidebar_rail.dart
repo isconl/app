@@ -54,7 +54,7 @@ class NavGroup {
 /// desktop chrome can't regress the shipped mobile menu. Hub/Tasks/Alerts
 /// are added here (mobile reaches those via its bottom tab bar instead).
 final List<NavGroup> navGroups = [
-  NavGroup('Hub', [
+  NavGroup('Home', [
     NavItem('hub', Icons.bolt_rounded, 'Hub', () => const HubView()),
     NavItem('calendar', Icons.calendar_month_rounded, 'iSignal', () => const CalendarView()),
     NavItem('tasks', Icons.task_alt_rounded, 'xSlate', () => const SlateView()),

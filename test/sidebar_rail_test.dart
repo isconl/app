@@ -39,7 +39,7 @@ void main() {
   test('taxonomy matches MenuSheet\'s (29 items: 26 shared with mobile menu + hub/tasks/alerts)', () {
     expect(allItems.length, 29);
     expect(navGroups.map((g) => g.label), [
-      'Hub',
+      'Home',
       'Inbox',
       'Personal',
       'Circle',
