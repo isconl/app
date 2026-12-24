@@ -75,7 +75,7 @@ void main() {
     for (final l in CorporateView.tabLabels) {
       expect(find.text(l), findsWidgets, reason: l);
     }
-    expect(find.text('Viva Valentia'), findsWidgets);
+    expect(find.textContaining('Viva Valentia'), findsWidgets);
     await end(t);
   });
 

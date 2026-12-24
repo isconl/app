@@ -35,7 +35,8 @@ class _ComeBackCardState extends State<ComeBackCard> {
     if (widget.store != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final app = AppScope.of(context);
+      final app = AppScope.maybeOf(context);
+      if (app == null) return;
       if (!_attached) {
         _attached = true;
         await _s.attach(SnapshotKeyValue(app.db));
@@ -48,7 +49,7 @@ class _ComeBackCardState extends State<ComeBackCard> {
     await _s.answer(i.key, _now);
     if (!mounted) return;
     await Navigator.push<void>(
-        context, MaterialPageRoute(builder: (_) => LessonScreen(course: i.course, file: i.file, title: i.title, status: 'done')));
+        context, MaterialPageRoute(builder: (_) => LessonScreen(course: i.course, file: i.file, title: i.title, status: 'learning')));
   }
 
   @override

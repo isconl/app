@@ -15,6 +15,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
+import 'learning.dart' show LessonScreen;
 
 /// Opens the notes list as its own screen.
 void openStudyNotes(BuildContext context) {
@@ -221,6 +222,13 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     await _load();
   }
 
+  Future<void> _openModule(_Page p) => Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LessonScreen(course: p.spot.course!, file: p.spot.file!, title: p.spot.title, status: 'learning', initialParagraph: p.spot.anchor),
+        ),
+      );
+
   Widget _pageCard(_Page p) {
     final key = '${p.note.course}/${p.note.file}#${p.entry.id}';
     final open = _expanded == key;
@@ -281,6 +289,9 @@ class _StudyNotesViewState extends State<StudyNotesView> {
                     ? Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          // BI26120102: back to the paragraph the note was taken on.
+                          if (p.spot.isModule)
+                            _act(Icons.menu_book_rounded, 'Open the module there', () => _openModule(p), key: Key('note-module-$key')),
                           _act(Icons.edit_rounded, 'Open in the note card', () => _openPage(p), key: Key('note-open-$key')),
                           _act(Icons.move_to_inbox_rounded, 'To inbox',
                               () => _toInbox('Note: ${p.spot.heading}', '${p.entry.text.trim()}\n\n($stamp)')),
