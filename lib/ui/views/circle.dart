@@ -7,6 +7,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show ShellAppBar;
 import '../widgets/circle_depth_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/promises_card.dart';
 import '../widgets/dossier_card.dart';
 import 'social.dart' show SocialView;
 
@@ -385,6 +386,7 @@ class _PersonScreenState extends State<PersonScreen> {
             ),
             // BI26121218: the dossier: who they are, how he knows them, what is known and researched, kept on the phone.
             // BI26121332: the dossier, his full read of this person, leads; the register's fields follow as On file.
+            PromisesCard(personId: id, name: name),
             const SectionLabel('Dossier'),
             DossierCard(personId: id, name: name, person: person),
             if (dossierFields(person).isNotEmpty) ...[

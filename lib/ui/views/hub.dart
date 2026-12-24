@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../services/cycle_word.dart';
 
+import '../widgets/come_back_card.dart';
 import 'continue_reading.dart';
 import 'package:flutter/material.dart';
 import 'leads_view.dart' show OutreachTodayCard;
@@ -167,6 +168,7 @@ class _HubViewState extends State<HubView> with WidgetsBindingObserver {
             // BI26111595: birthdays in the next two weeks, first thing on Hub.
             BirthdayReminders(clock: widget.clock),
             const ContinueReadingCard(),
+            const ComeBackCard(),
             // ---- hero — date/due/review card, always first ----
             // BI26100541: no card behind the date, badges and strip; they sit on the page.
             Padding(

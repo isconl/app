@@ -9,6 +9,7 @@ import '../widgets/space_header.dart';
 import 'codex_books.dart';
 import 'ideas.dart';
 import 'journal.dart';
+import 'study_notes_view.dart';
 
 /// BI26092651 and BI26100207: Codex, "what you thought, and what you did about it".
 /// Journal and Ideas merged into one place, as on the web console on 16 Sep 2026
@@ -51,7 +52,8 @@ class CodexView extends StatelessWidget {
         SpaceTab('Overview', CodexDashboard()),
         // BI26121330: the autobiography and the memoir, read like modules.
         SpaceTab('Books', CodexBooksView()),
-        SpaceTab('Journals', JournalView()),
+        // BI26120102: study notes live with the journal, each keeping its module and paragraph.
+        SpaceTab('Journals', JournalAndNotes()),
         SpaceTab('Ideas', IdeasView()),
         SpaceTab('Scans', CodexScansView()),
       ],
@@ -263,4 +265,29 @@ class _CodexControlsState extends State<CodexControls> {
       ],
     );
   }
+}
+
+/// BI26120102 (Sconl, 30 Nov 2026: "if I should open my notes journals and ideas space, I should be able to find all
+/// these notes, the only variation should be the source or the anchor"). The journal and every study note, side by side.
+class JournalAndNotes extends StatefulWidget {
+  const JournalAndNotes({super.key});
+
+  @override
+  State<JournalAndNotes> createState() => _JournalAndNotesState();
+}
+
+class _JournalAndNotesState extends State<JournalAndNotes> {
+  bool _notes = false;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Wrap(spacing: 6, children: [
+            Pill('Journal', key: const Key('codex-journal'), selected: !_notes, onTap: () => setState(() => _notes = false)),
+            Pill('Study notes', key: const Key('codex-study-notes'), selected: _notes, onTap: () => setState(() => _notes = true)),
+          ]),
+        ),
+        Expanded(child: _notes ? const StudyNotesView() : const JournalView()),
+      ]);
 }

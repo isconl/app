@@ -14,7 +14,6 @@ import '../../app_scope.dart';
 import '../../data/hold_data.dart';
 import '../../data/store.dart' show Snapshot;
 import '../../services/activity_timer.dart';
-import '../../services/circle_depth.dart';
 import '../../services/engagement_stats.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
@@ -626,7 +625,8 @@ Future<void> logTouchSheet(BuildContext context, {required String personId, requ
   if (ok != true || !context.mounted) return;
   final app = AppScope.of(context);
   try {
-    await HubCircleDepthApi(app.api).logSent(personId, channel: channel, summary: line.text.trim().isEmpty ? channel : line.text.trim());
+    final r = await app.mutations.logTouch(personId: personId, channel: channel, summary: line.text.trim().isEmpty ? channel : line.text.trim());
+    if (!r.ok) throw r.error!;
     // The phone shows it now; the next sync brings circle's own record.
     await app.store.circle.patchLocal((v) {
       final m = Map<String, dynamic>.from(fmt.m(v));
@@ -635,7 +635,7 @@ Future<void> logTouchSheet(BuildContext context, {required String personId, requ
       ];
       return m;
     });
-    if (context.mounted) toast(context, app.sync.online ? 'Saved to circle' : 'Kept on the phone; it reaches circle when back online');
+    if (context.mounted) toast(context, !r.queued ? 'Saved to circle' : 'Kept on the phone; it reaches circle when back online');
   } catch (e) {
     if (context.mounted) toast(context, 'Could not save: $e');
   }

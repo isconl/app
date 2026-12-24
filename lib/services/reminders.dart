@@ -66,6 +66,8 @@ class ReminderItem {
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   bool dueOn(DateTime day) {
+    // BI26121525: a promise does not lapse. It stays due every day after its own until it is kept.
+    if (once != null && link.startsWith('promise:') && !day.isBefore(once!)) return done.isEmpty || doneOn(day);
     if (once != null) return once!.year == day.year && once!.month == day.month && once!.day == day.day;
     return weekdays.isEmpty || weekdays.contains(day.weekday);
   }

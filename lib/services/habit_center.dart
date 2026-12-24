@@ -14,6 +14,7 @@ import '../data/analytics.dart';
 import '../util/fmt.dart' as fmt;
 import 'alerts.dart';
 import 'habit_answers.dart' show drainHabitAnswers;
+import 'come_back.dart';
 import 'focus_session.dart';
 import 'habit_plan.dart';
 import 'health_metrics.dart';
@@ -61,6 +62,7 @@ class HabitCenter {
     // BI26121322: the reminders, kept on the phone, replanned whenever one changes.
     await ReminderStore.instance.attach(SnapshotKeyValue(s.db));
     ReminderStore.instance.addListener(_soon);
+    ComeBackStore.instance.addListener(_soon);
     // BI26121320: answers given from the notification while the app was closed wait in a queue on the phone.
     WidgetsBinding.instance.addObserver(_Resume(() => unawaited(drainAnswers())));
     await drainAnswers();
@@ -94,7 +96,12 @@ class HabitCenter {
     if (a.habitId.startsWith(reminderQueuePrefix)) {
       final day = DateTime.tryParse(a.date);
       if (a.answer == 'done' && day != null) {
-        await ReminderStore.instance.checkOff(a.habitId.substring(reminderQueuePrefix.length), day);
+        final id = a.habitId.substring(reminderQueuePrefix.length);
+        if (id.startsWith(ComeBackStore.idPrefix)) {
+          await ComeBackStore.instance.answer(id.substring(ComeBackStore.idPrefix.length), DateTime.now());
+        } else {
+          await ReminderStore.instance.checkOff(id, day);
+        }
       }
       return;
     }
@@ -152,7 +159,7 @@ class HabitCenter {
       }
     }
     try {
-      await AlertService.instance.scheduleReminders(planReminderFires(ReminderStore.instance.items, now));
+      await AlertService.instance.scheduleReminders(planReminderFires([...ReminderStore.instance.items, ...ComeBackStore.instance.reminders(now)], now));
     } catch (_) {}
     final plan = planHabitNudges(habits, logs, now, evidence: evidence);
     await AlertService.instance.scheduleHabitNudges([

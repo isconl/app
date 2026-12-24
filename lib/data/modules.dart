@@ -83,6 +83,9 @@ class ModuleLibrary extends ChangeNotifier {
   static String keyOf(String course, String file) => '$course/$file';
   static String snapshotKey(String course, String file) => 'lesson:$course/$file';
 
+  /// Every module on this device, "course/file" to its revision.
+  Map<String, String> get localRevisions => Map.unmodifiable(_local);
+
   /// How many modules are readable with no connection.
   int get downloadedCount => _local.length;
 

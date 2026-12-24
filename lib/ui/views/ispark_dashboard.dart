@@ -19,6 +19,7 @@
 /// Everything recomputes when a session is written (every 30 seconds while reading) and every 30 seconds while open.
 library;
 
+import '../widgets/come_back_card.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -441,6 +442,7 @@ class IsparkCharts extends StatelessWidget {
             // (At a glance, Rhythm, Progress) so the long page reads in parts.
             const _Section('At a glance', first: true),
             SpaceDashboard(glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
+            const ComeBackCard(always: true),
             if (notes != null) ...[const _Section('Notes'), notes!],
             const _Section('Rhythm'),
             _last30(s),
