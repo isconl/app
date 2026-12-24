@@ -34,7 +34,7 @@ class KitApp {
   }
 }
 
-/// A name without its system letter: "QDeck" is "Deck", "xSlate" is "Slate", "Quill" keeps its Q (the next letter is lower case).
+/// A name without its system letter: "QDeck" is "Deck", "xSlate" is "Slate", "Quill" would keep its Q (the next letter is lower case).
 String bareName(String name) {
   if (name.length > 1 && 'Qxi'.contains(name[0]) && name[1].toUpperCase() == name[1] && name[1].toLowerCase() != name[1]) {
     return name.substring(1);
@@ -55,11 +55,10 @@ List<KitApp> gridApps({bool owner = false, List<KitApp> from = kitApps}) {
 /// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until sail's ESTATE carries a colour
 /// per app (follow-up row in sail); the generated file is never edited by hand.
 const Map<String, Color> kitAppTints = {
-  'vela': Color(0xFF3FB950), // green: the web
+  'sail': Color(0xFF3FB950), // green: the web
   'deck': Color(0xFFBC8CFF), // violet: documents
   'tide': Color(0xFF4FB0A5), // teal: conversations
   'float': Color(0xFFD29922), // amber: money
-  'quill': Color(0xFFD98A4F), // copper: publishing
   'slate': Color(0xFFBBC5D1), // silver: slate's own accent
   'hold': Color(0xFF58A6FF), // blue: hold's own accent
   'aria': Color(0xFFE07BB0), // rose: video and courses

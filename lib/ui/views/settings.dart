@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'ai_service_view.dart';
 import '../widgets/lights_out_card.dart';
 import '../widgets/sms_import_status.dart';
 import '../widgets/study_model_card.dart';
@@ -459,6 +460,15 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               ],
               if (part == 1) ...[
+              // BI26121522: one AI provider for every AI task, with its usage.
+              const SectionLabel('AI service'),
+              ListTile(
+                key: const Key('ai-service'),
+                title: const Text('AI service'),
+                subtitle: const Text('The provider every AI task uses, what it has used, and notes to journal'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AiServiceScreen())),
+              ),
               const SectionLabel('iSpark'),
               const Panel(child: StandardOnListSwitch()),
               const SizedBox(height: 10),

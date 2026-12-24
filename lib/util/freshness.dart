@@ -8,6 +8,7 @@
 const Map<String, Duration> freshnessBudgets = {
   'day': Duration(minutes: 15),
   'checkpoint': Duration(minutes: 30),
+  'revenue': Duration(minutes: 30),
   'signals': Duration(minutes: 30),
   'orientation': Duration(minutes: 30),
   'vitals': Duration(minutes: 60),

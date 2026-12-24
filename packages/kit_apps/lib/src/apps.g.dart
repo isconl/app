@@ -4,15 +4,14 @@
 import 'app.dart';
 
 /// How many public apps the grid shows (VISIBLE in app_shell.rs).
-const int kitAppsVisible = 7;
+const int kitAppsVisible = 6;
 
 /// Every app, in ESTATE's order. Sort and filter with [gridApps].
 const List<KitApp> kitApps = [
-  KitApp(name: "QSail", weight: 95, ownerOnly: false, live: "https://vela.qprow.com/app", local: "https://sail.local.acexoft.com/app", line: "Websites for your business"),
+  KitApp(name: "QSail", weight: 95, ownerOnly: false, live: "https://sail.qprow.com/app", local: "https://sail.local.acexoft.com/app", line: "Websites for your business"),
   KitApp(name: "QDeck", weight: 90, ownerOnly: false, live: "https://deck.qprow.com/app", local: "https://deck.local.acexoft.com/app", line: "Documents, decks and reviews"),
   KitApp(name: "QTide", weight: 85, ownerOnly: false, live: "https://tide.qprow.com/", local: "https://tide.local.acexoft.com/", line: "Conversations that become clients"),
   KitApp(name: "QFloat", weight: 80, ownerOnly: false, live: "-", local: "https://fiscus.local.acexoft.com/", line: "Get paid and keep your books"),
-  KitApp(name: "Quill", weight: 70, ownerOnly: false, live: "-", local: "https://quill.local.acexoft.com/", line: "Publishing and mail"),
   KitApp(name: "xSlate", weight: 65, ownerOnly: false, live: "https://slate.acexoft.com/app", local: "https://slate.local.acexoft.com/app", line: "Your work queue and decisions"),
   KitApp(name: "xHold", weight: 60, ownerOnly: false, live: "https://hold.acexoft.com/", local: "https://hold.local.acexoft.com/", line: "Your files, kept safe"),
   KitApp(name: "Aria", weight: 75, ownerOnly: true, live: "https://aria.qprow.com/app", local: "https://aria.local.acexoft.com/app", line: "Courses and video, edited in words"),

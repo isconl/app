@@ -4,17 +4,25 @@ import 'package:slate_ui/slate_ui.dart';
 import '../../app_scope.dart';
 import '../../data/accounts_data.dart';
 import '../../services/circle_depth.dart';
+import '../../services/home_focus.dart';
 import '../../services/revenue_actions.dart';
 import '../../services/slate_hub_client.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
-import '../shell.dart' show SecondaryScreen;
+import '../shell.dart' show SecondaryScreen, openNavRoute;
 import '../views/accounts_space.dart';
 import '../views/engagement_analytics.dart';
+import '../views/tide/tide_home.dart' show openTidePerson;
+import 'as_of_line.dart';
 import 'common.dart';
+import 'home_sources.dart';
 
 /// BI26102202: the top of the home. Only the open growth and practice rows, and the days since the last client
 /// conversation, so the first shilling stays in view every morning. No new store: slate holds the rows, circle the people.
+/// BI26122353 (Sconl, 23 Dec 2026: "I want today's revenue actions updated, and always kept adaptive even offline"): the
+/// three come from everything that brings money closer (who tide says is waiting, income that is late, then the open
+/// rows), from copies kept on the phone and read against the present day, so the list is right with no connection and
+/// says how old it is.
 class RevenueActionsCard extends StatefulWidget {
   const RevenueActionsCard({super.key, this.rows, this.clock, this.onOpen, this.spend, this.onOpenAccounts});
 
@@ -31,16 +39,31 @@ class RevenueActionsCard extends StatefulWidget {
   State<RevenueActionsCard> createState() => _RevenueActionsCardState();
 }
 
-class _RevenueActionsCardState extends State<RevenueActionsCard> {
-  Future<List<RowSummary>>? _rows;
+class _RevenueActionsCardState extends State<RevenueActionsCard> with ClockwiseCard<RevenueActionsCard> {
+  List<RowSummary>? _given;
+  bool _asked = false;
   Future<SpendSummary?>? _spend;
+
+  @override
+  void onClock() {
+    if (widget.rows == null) RevenueSources.of(AppScope.of(context).store).ensureFresh();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _rows ??= (widget.rows ?? () => HubSlateClient(AppScope.of(context).api).rows())()
-        .then((all) => pickRevenueRows(all))
-        .catchError((_) => <RowSummary>[]);
+    if (!_asked) {
+      _asked = true;
+      final given = widget.rows;
+      if (given != null) {
+        given().then((r) {
+          if (mounted) setState(() => _given = r);
+        });
+      } else {
+        final sources = RevenueSources.of(AppScope.of(context).store);
+        sources.hydrate().then((_) => sources.ensureFresh());
+      }
+    }
     _spend ??= (widget.spend ?? () => HttpAccountsApi(AppScope.of(context).api).spend())().then<SpendSummary?>((s) => s).catchError((_) => null);
   }
 
@@ -67,11 +90,90 @@ class _RevenueActionsCardState extends State<RevenueActionsCard> {
     );
   }
 
+  void _act(BuildContext context, RevenueAction a) {
+    switch (a.kind) {
+      case RevenueKind.row:
+        _open(context, a.row!);
+      case RevenueKind.person when a.personId.isNotEmpty:
+        openTidePerson(context, a.personId);
+      case RevenueKind.income:
+        openNavRoute(context, 'finance');
+      case RevenueKind.person || RevenueKind.followups:
+        openNavRoute(context, 'tide');
+    }
+  }
+
+  static IconData _icon(RevenueKind k) => switch (k) {
+        RevenueKind.person => Icons.chat_bubble_outline_rounded,
+        RevenueKind.followups => Icons.reply_all_rounded,
+        RevenueKind.income => Icons.payments_outlined,
+        RevenueKind.row => Icons.view_kanban_outlined,
+      };
+
+  Widget _actions(BuildContext context, RevenueSources sources) {
+    final own = widget.rows != null;
+    if (own && _given == null) return const SizedBox(height: 20);
+    final now = _now();
+    final list = own ? revenueActions(rows: _given!, now: now) : sources.actions(now);
+    if (list.isEmpty) {
+      // Never "nothing to do" when the phone simply has not been told yet.
+      final known = own || sources.known;
+      final loading = !known && sources.all.any((s) => s.loading);
+      return Text(
+        known ? 'No revenue actions open' : loading ? 'Reading tide and slate' : 'Not on this phone yet. They stay here once it has synced.',
+        key: Key(known ? 'revenue-empty' : 'revenue-unsynced'),
+        style: T.body2.copyWith(color: C.text3),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, a) in list.indexed)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+          child: Material(
+            color: C.surface,
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: a.late ? C.amber.withValues(alpha: 0.45) : C.border)),
+            child: InkWell(
+              key: Key('revenue-row-${a.key}'),
+              customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+              onTap: () => _act(context, a),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: C.green, shape: BoxShape.circle),
+                    child: Text('${i + 1}', style: T.tiny.copyWith(color: Colors.black, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(a.title,
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600, height: 1.3)),
+                      if (a.line.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(a.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: a.late ? C.amber : C.text3)),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(_icon(a.kind), size: 16, color: C.text3),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      if (!own) AsOfText(snapshotKey: 'revenue', fetchedAt: sources.asOf, onTap: sources.refresh, now: widget.clock),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    final sources = RevenueSources.of(services.store);
     return ListenableBuilder(
-      listenable: services.store.circle,
+      listenable: Listenable.merge([services.store.circle, ...sources.all]),
       builder: (context, _) {
         final people = fmt.lm(fmt.m(services.store.circle.value)['people']);
         final days = daysSinceClientConversation(people, _now());
@@ -98,56 +200,7 @@ class _RevenueActionsCardState extends State<RevenueActionsCard> {
                 Expanded(child: Text("Today's revenue actions", style: T.title)),
               ]),
               const SizedBox(height: 10),
-              FutureBuilder<List<RowSummary>>(
-                future: _rows,
-                builder: (ctx, snap) {
-                  final rows = snap.data ?? const <RowSummary>[];
-                  if (snap.connectionState != ConnectionState.done) return const SizedBox(height: 20);
-                  if (rows.isEmpty) {
-                    return Text('No revenue actions open', key: const Key('revenue-empty'), style: T.body2.copyWith(color: C.text3));
-                  }
-                  return Column(children: [
-                    for (var i = 0; i < rows.length; i++)
-                      Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                        child: Material(
-                          color: C.surface,
-                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: C.border)),
-                          child: InkWell(
-                            key: Key('revenue-row-${rows[i].id}'),
-                            customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
-                            onTap: () => _open(ctx, rows[i]),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(color: C.green, shape: BoxShape.circle),
-                                  child: Text('${i + 1}', style: T.tiny.copyWith(color: Colors.black, fontWeight: FontWeight.w700)),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(rows[i].title,
-                                        maxLines: 2, overflow: TextOverflow.ellipsis, style: T.body2.copyWith(color: C.text, fontWeight: FontWeight.w600, height: 1.3)),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      [rows[i].project, if ((rows[i].subset ?? '').isNotEmpty) rows[i].subset!].join(' · '),
-                                      style: T.tiny.copyWith(color: C.text3),
-                                    ),
-                                  ]),
-                                ),
-                                const Icon(Icons.chevron_right_rounded, size: 18, color: C.text3),
-                              ]),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ]);
-                },
-              ),
+              _actions(context, sources),
               FutureBuilder<SpendSummary?>(
                 future: _spend,
                 builder: (ctx, snap) {

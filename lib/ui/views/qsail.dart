@@ -24,7 +24,7 @@ import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/common.dart' show MiniSpinner, toast;
 
 /// The sail API base.
-const sailBase = 'https://vela.qprow.com';
+const sailBase = 'https://sail.qprow.com';
 
 class SailSite {
   const SailSite({required this.host, required this.name, required this.kind, required this.engine, this.id});
@@ -33,16 +33,18 @@ class SailSite {
   bool get isPortal => kind == 'portal';
 }
 
-/// The estate's live hosts (Slate doc ESTATE.md, 29 Nov 2026): what sail's tenant must hold (BV26112902).
+/// The estate's live hosts (Slate doc ESTATE.md, read again 24 Dec 2026): what sail's tenant must hold (BV26112902).
 const estateSites = <SailSite>[
   SailSite(host: 'sconl.acexoft.com', name: 'iArc site', kind: 'site', engine: 'practice'),
-  SailSite(host: 'vela.qprow.com', name: 'vela', kind: 'portal', engine: 'vela'),
-  SailSite(host: 'tide.qprow.com', name: 'QProw Tide', kind: 'portal', engine: 'tide'),
+  SailSite(host: 'sail.qprow.com', name: 'QSail', kind: 'portal', engine: 'sail'),
+  SailSite(host: 'tide.qprow.com', name: 'QTide', kind: 'portal', engine: 'tide'),
   SailSite(host: 'deck.qprow.com', name: 'QDeck', kind: 'portal', engine: 'deck'),
-  SailSite(host: 'quill.qprow.com', name: 'quill', kind: 'site', engine: 'quill'),
+  SailSite(host: 'aria.qprow.com', name: 'Aria', kind: 'portal', engine: 'aria'),
+  SailSite(host: 'cove.qprow.com', name: 'Cove', kind: 'portal', engine: 'cove'),
+  SailSite(host: 'beau.qprow.com', name: 'Beau', kind: 'site', engine: 'beau'),
   SailSite(host: 'isconl.acexoft.com', name: 'iSconl hub', kind: 'portal', engine: 'hub'),
   SailSite(host: 'slate.acexoft.com', name: 'xSlate', kind: 'portal', engine: 'slate'),
-  SailSite(host: 'id.acexoft.com', name: 'QAce ID', kind: 'portal', engine: 'guard'),
+  SailSite(host: 'id.acexoft.com', name: 'QAce ID', kind: 'portal', engine: 'portus'),
   SailSite(host: 'bearing.acexoft.com', name: 'bearing', kind: 'portal', engine: 'bearing'),
   SailSite(host: 'ledger.acexoft.com', name: 'ledger', kind: 'portal', engine: 'ledger'),
   SailSite(host: 'abacus.acexoft.com', name: 'abacus', kind: 'portal', engine: 'abacus'),

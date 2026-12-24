@@ -137,9 +137,11 @@ class HubSlateClient implements SlateClient {
   @override
   Future<List<RowSummary>> rows({String? type, String? project}) async {
     final q = [if (type != null) 'type=$type', if (project != null) 'project=${Uri.encodeQueryComponent(project)}'];
-    final res = await api.getJson('/api/slate/rows${q.isEmpty ? '' : '?${q.join('&')}'}');
-    return [for (final r in _l(res, 'rows')) parseRow(_m(r))];
+    return parseRows(await api.getJson('/api/slate/rows${q.isEmpty ? '' : '?${q.join('&')}'}'));
   }
+
+  /// A rows answer, or the copy of one the phone kept.
+  static List<RowSummary> parseRows(Object? res) => [for (final r in _l(res, 'rows')) parseRow(_m(r))];
 
   @override
   Future<RowDetail> row(String id, String project) async {
