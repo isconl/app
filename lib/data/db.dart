@@ -278,6 +278,23 @@ class AppDb {
   /// Keys only, for building an index of what is already on the device without
   /// decoding every cached body. The module library uses it to answer "what can
   /// I read offline" in one query.
+  /// The stored text of one snapshot, not decoded, for work that decodes it off the screen's thread.
+  Future<String?> getSnapshotJson(String key) async {
+    try {
+      return await readTextCursorSafe(_db, table: 'snapshots', column: 'json', where: 'key = ?', whereArgs: [key]);
+    } catch (e) {
+      debugPrint('snapshot "$key" unreadable, skipped: $e');
+      return null;
+    }
+  }
+
+  /// Every key with [prefix] and when its copy was saved (ms).
+  Future<Map<String, int>> snapshotStampsWithPrefix(String prefix) async {
+    final rows = await _db.query('snapshots',
+        columns: ['key', 'fetched_at'], where: 'key LIKE ?', whereArgs: ['$prefix%']);
+    return {for (final r in rows) r['key'] as String: (r['fetched_at'] as int?) ?? 0};
+  }
+
   Future<List<String>> snapshotKeysWithPrefix(String prefix) async {
     final rows = await _db.query('snapshots',
         columns: ['key'], where: 'key LIKE ?', whereArgs: ['$prefix%']);

@@ -38,7 +38,7 @@ List<VocabWord> vocabularyFrom(List<ModuleDoc> docs) {
     for (final t in d.terms) {
       final k = t.term.trim().toLowerCase();
       if (k.isEmpty || by.containsKey(k)) continue;
-      by[k] = VocabWord(t.term.trim(), t.definition, usage: usageOf(d, t.term), course: d.course, module: d.title, file: d.file);
+      by[k] = VocabWord(t.term.trim(), t.definition, usage: t.usage ?? usageOf(d, t.term), course: d.course, module: d.title, file: d.file);
     }
   }
   final out = by.values.toList()..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
@@ -46,16 +46,7 @@ List<VocabWord> vocabularyFrom(List<ModuleDoc> docs) {
 }
 
 /// The first sentence in [d] that uses [term], or ''.
-String usageOf(ModuleDoc d, String term) {
-  final t = term.toLowerCase();
-  for (final p in d.paras) {
-    if (!p.text.toLowerCase().contains(t)) continue;
-    for (final s in p.text.split(RegExp(r'(?<=[.!?])\s+'))) {
-      if (s.toLowerCase().contains(t)) return s.trim().length > 240 ? '${s.trim().substring(0, 239)}…' : s.trim();
-    }
-  }
-  return '';
-}
+String usageOf(ModuleDoc d, String term) => sentenceUsing(d.paras, term);
 
 /// The word of the day: the same word all day, a different one each day.
 VocabWord? wordOfTheDay(List<VocabWord> words, DateTime now) {
@@ -114,6 +105,9 @@ class VocabCache extends ChangeNotifier {
   final Map<String, VocabWord> words = {};
   bool _loaded = false;
 
+  /// BI26122415: true once the words kept on this phone have been read, so an empty list can say why it is empty.
+  bool ready = false;
+
   Future<void> attach(ConsoleKeyValue kv) async {
     if (_loaded) return;
     _kv = kv;
@@ -133,15 +127,30 @@ class VocabCache extends ChangeNotifier {
         }
       }
     } catch (_) {}
+    ready = true;
+    _sorted = null;
     notifyListeners();
   }
 
-  /// The live words merged over the kept ones, A to Z; saves when the live list brings anything new.
+  List<VocabWord>? _sorted;
+  List<ModuleDoc>? _from;
+
+  /// BI26122415: every word, A to Z. The work is done once per change of [docs], not on every redraw.
+  List<VocabWord> listFor(List<ModuleDoc> docs) {
+    // Before the kept words are read, a merge would save a shorter list over them.
+    if (!ready) return const [];
+    if (_sorted != null && identical(_from, docs)) return _sorted!;
+    _from = docs;
+    return _sorted = merge(vocabularyFrom(docs));
+  }
+
+  /// The live words merged over the kept ones, A to Z; saves when the live list brings anything new or changed.
   List<VocabWord> merge(List<VocabWord> live) {
     var grew = false;
     for (final w in live) {
       final k = w.term.toLowerCase();
-      if (!words.containsKey(k)) grew = true;
+      final had = words[k];
+      if (had == null || had.meaning != w.meaning || had.usage != w.usage || had.file != w.file) grew = true;
       words[k] = w;
     }
     if (grew) _save();
@@ -204,9 +213,10 @@ class _VocabularyViewState extends State<VocabularyView> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final app = AppScope.of(context);
-        StudyIndex.instance.ensureBuilt(app.db);
-        VocabProgress.instance.attach(SnapshotKeyValue(app.db));
+        // The kept words first: they show at once, with or without a connection; the modules are looked at behind them.
         VocabCache.instance.attach(SnapshotKeyValue(app.db));
+        VocabProgress.instance.attach(SnapshotKeyValue(app.db));
+        StudyIndex.instance.ensureBuilt(app.db);
       });
     }
   }
@@ -216,27 +226,30 @@ class _VocabularyViewState extends State<VocabularyView> {
     return ListenableBuilder(
       listenable: Listenable.merge([StudyIndex.instance, VocabProgress.instance, VocabCache.instance]),
       builder: (context, _) {
-        final live = vocabularyFrom(widget.docs ?? StudyIndex.instance.docs);
         // BI26122363: the test seam keeps its own list; the live view adds every word kept on the phone.
-        final words = widget.docs != null ? live : VocabCache.instance.merge(live);
+        final words = widget.docs != null ? vocabularyFrom(widget.docs!) : VocabCache.instance.listFor(StudyIndex.instance.docs);
         Map<String, (String, String, Color)> tracks = const {};
         try {
           tracks = vocabTracks(AppScope.of(context).store.learning.value);
         } catch (_) {}
         _tracks = tracks;
         final p = VocabProgress.instance;
-        final counts = {for (final s in VocabState.values) s: words.where((w) => p.of(w.term) == s).length};
+        final counts = {for (final s in VocabState.values) s: 0};
+        for (final w in words) {
+          final s = p.of(w.term);
+          counts[s] = counts[s]! + 1;
+        }
         final shown = _filter == null ? words : [for (final w in words) if (p.of(w.term) == _filter) w];
         final today = wordOfTheDay(words, widget.now ?? DateTime.now());
         if (words.isEmpty) {
+          final looking = widget.docs == null && !(VocabCache.instance.ready && StudyIndex.instance.ready);
           return Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Words appear here as modules saved on this phone use them.', style: T.small.copyWith(color: C.text3)),
+            child: Text(looking ? 'Opening your words…' : 'Words appear here as modules saved on this phone use them.', style: T.small.copyWith(color: C.text3)),
           );
         }
-        return ListView(
-          key: const Key('vocabulary-view'),
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
+        final head = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (today != null) _WordOfTheDay(word: today),
             const SizedBox(height: 12),
@@ -251,8 +264,14 @@ class _VocabularyViewState extends State<VocabularyView> {
                 ),
             ]),
             const SizedBox(height: 8),
-            for (final w in shown) _WordTile(word: w, state: p.of(w.term)),
           ],
+        );
+        // Only the words in view are drawn.
+        return ListView.builder(
+          key: const Key('vocabulary-view'),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
+          itemCount: shown.length + 1,
+          itemBuilder: (_, i) => i == 0 ? head : _WordTile(word: shown[i - 1], state: p.of(shown[i - 1].term)),
         );
       },
     );

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/db.dart';
@@ -15,9 +17,13 @@ class Para {
 }
 
 class GlossTerm {
-  GlossTerm(this.term, this.definition);
+  GlossTerm(this.term, this.definition, {this.usage});
   final String term;
   final String definition;
+
+  /// BI26122415: the sentence that uses it, found while the module is indexed (off the screen's thread). Null when
+  /// it was not looked for.
+  final String? usage;
 }
 
 class ModuleDoc {
@@ -35,19 +41,28 @@ class ModuleDoc {
 
 final _jargon = RegExp(r'\[\[(?!link:)([^\]|]+)\|([^\]]+)\]\]');
 
+final _linkMark = RegExp(r'\[\[link:([^\]|]*)\|?([^\]]*)\]\]');
+final _mdLink = RegExp(r'!?\[([^\]]*)\]\([^)]*\)');
+final _marks = RegExp(r'[*_`>#]+');
+final _listMark = RegExp(r'^\s*(?:[-+]|\d+[.)])\s+', multiLine: true);
+final _spaces = RegExp(r'\s+');
+final _blank = RegExp(r'\n\s*\n');
+final _headingLine = RegExp(r'^(#{1,6})\s+(.*)$');
+final _sentenceEnd = RegExp(r'(?<=[.!?])\s+');
+
 /// Markdown to plain words: no emphasis marks, link targets or jargon markers.
 String plain(String md) {
   var t = md;
   t = t.replaceAllMapped(_jargon, (m) => m[1]!);
-  t = t.replaceAllMapped(RegExp(r'\[\[link:([^\]|]*)\|?([^\]]*)\]\]'), (m) => m[2]!.isNotEmpty ? m[2]! : m[1]!);
-  t = t.replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!);
-  t = t.replaceAll(RegExp(r'[*_`>#]+'), '');
-  t = t.replaceAll(RegExp(r'^\s*(?:[-+]|\d+[.)])\s+', multiLine: true), '');
-  return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  t = t.replaceAllMapped(_linkMark, (m) => m[2]!.isNotEmpty ? m[2]! : m[1]!);
+  t = t.replaceAllMapped(_mdLink, (m) => m[1]!);
+  t = t.replaceAll(_marks, '');
+  t = t.replaceAll(_listMark, '');
+  return t.replaceAll(_spaces, ' ').trim();
 }
 
 ModuleDoc indexModule(String course, String file, String markdown, {String? title}) {
-  final chunks = markdown.split(RegExp(r'\n\s*\n')).where((p) => p.trim().isNotEmpty).toList();
+  final chunks = markdown.split(_blank).where((p) => p.trim().isNotEmpty).toList();
   var heading = '';
   var docTitle = title ?? '';
   final paras = <Para>[];
@@ -56,7 +71,7 @@ ModuleDoc indexModule(String course, String file, String markdown, {String? titl
   for (var i = 0; i < chunks.length; i++) {
     final raw = chunks[i].trim();
     final firstLine = raw.split('\n').first;
-    final h = RegExp(r'^(#{1,6})\s+(.*)$').firstMatch(firstLine);
+    final h = _headingLine.firstMatch(firstLine);
     if (h != null) {
       heading = plain(h[2]!);
       if (docTitle.isEmpty && h[1] == '#') docTitle = heading;
@@ -68,7 +83,39 @@ ModuleDoc indexModule(String course, String file, String markdown, {String? titl
     final text = plain(raw);
     if (text.isNotEmpty) paras.add(Para(i, heading, text));
   }
-  return ModuleDoc(course, file, docTitle.isEmpty ? file : docTitle, paras, terms, chunks.length);
+  final used = [for (final t in terms) GlossTerm(t.term, t.definition, usage: sentenceUsing(paras, t.term))];
+  return ModuleDoc(course, file, docTitle.isEmpty ? file : docTitle, paras, used, chunks.length);
+}
+
+/// The first sentence in [paras] that uses [term], or ''.
+String sentenceUsing(List<Para> paras, String term) {
+  final t = term.toLowerCase();
+  for (final p in paras) {
+    if (!p.text.toLowerCase().contains(t)) continue;
+    for (final s in p.text.split(_sentenceEnd)) {
+      if (s.toLowerCase().contains(t)) return s.trim().length > 240 ? '${s.trim().substring(0, 239)}…' : s.trim();
+    }
+  }
+  return '';
+}
+
+/// BI26122415: indexes saved module bodies (snapshot key, stored JSON). Top level so it runs in another isolate; one
+/// unreadable body is skipped and never stops the rest. The answer lines up with [rows]; null means nothing to index.
+List<ModuleDoc?> indexSnapshots(List<(String, String)> rows) => [for (final r in rows) _indexSnapshot(r.$1, r.$2)];
+
+ModuleDoc? _indexSnapshot(String key, String json) {
+  try {
+    final id = key.substring('lesson:'.length);
+    final slash = id.indexOf('/');
+    if (slash < 0) return null;
+    final m = fmt.m(jsonDecode(json));
+    final content = fmt.s(m['content']);
+    if (content.isEmpty) return null;
+    final title = fmt.s(m['title']);
+    return indexModule(id.substring(0, slash), id.substring(slash + 1), content, title: title.isEmpty ? null : title);
+  } catch (_) {
+    return null;
+  }
 }
 
 class ModuleHit {
@@ -166,7 +213,11 @@ SearchResults searchDocs(List<ModuleDoc> docs, String query, {int textLimit = 30
   return ('$prefix$s$suffix', marks);
 }
 
-/// Index of every module body on the device, built on first use and rebuilt when the count changes.
+/// Index of every module body on the device, built on first use.
+///
+/// BI26122415 (Sconl, 24 Dec 2026: Words "seems to load slow"): the parsing used to run on the screen's own thread,
+/// one module after another, and nothing showed until all were done. It now runs in another isolate, in batches, and
+/// only for modules saved since the last look, so a refreshed module is picked up too.
 class StudyIndex extends ChangeNotifier {
   StudyIndex._() : _frozen = false;
   static final StudyIndex instance = StudyIndex._();
@@ -175,32 +226,48 @@ class StudyIndex extends ChangeNotifier {
   @visibleForTesting
   StudyIndex.forTesting(this.docs) : _frozen = true;
 
+  /// An empty index that does scan.
+  @visibleForTesting
+  StudyIndex.live() : _frozen = false;
+
+  static const _batch = 60;
+
   final bool _frozen;
   List<ModuleDoc> docs = const [];
-  int _builtFor = -1;
+
+  /// snapshot key -> when its copy was saved, and what it indexed to.
+  final Map<String, (int, ModuleDoc?)> _known = {};
   bool building = false;
+
+  /// True once a full look at the device has finished.
+  bool ready = false;
 
   Future<void> ensureBuilt(AppDb db) async {
     if (building || _frozen) return;
     building = true;
     try {
-      final keys = await db.snapshotKeysWithPrefix('lesson:');
-      if (keys.length == _builtFor) return;
-      final out = <ModuleDoc>[];
-      for (final key in keys) {
-        final row = await db.getSnapshot(key);
-        if (row == null) continue;
-        final id = key.substring('lesson:'.length);
-        final slash = id.indexOf('/');
-        if (slash < 0) continue;
-        final m = fmt.m(row.$1);
-        final content = fmt.s(m['content']);
-        if (content.isEmpty) continue;
-        out.add(indexModule(id.substring(0, slash), id.substring(slash + 1), content, title: fmt.s(m['title']).isEmpty ? null : fmt.s(m['title'])));
+      final stamps = await db.snapshotStampsWithPrefix('lesson:');
+      final before = _known.length;
+      _known.removeWhere((k, _) => !stamps.containsKey(k));
+      var changed = _known.length != before;
+      final todo = [for (final e in stamps.entries) if (_known[e.key]?.$1 != e.value) e.key];
+      for (var i = 0; i < todo.length; i += _batch) {
+        final rows = <(String, String)>[];
+        for (final key in todo.skip(i).take(_batch)) {
+          final json = await db.getSnapshotJson(key);
+          if (json != null) rows.add((key, json));
+        }
+        final indexed = await compute(indexSnapshots, rows);
+        for (var j = 0; j < rows.length; j++) {
+          _known[rows[j].$1] = (stamps[rows[j].$1]!, indexed[j]);
+        }
+        changed = true;
       }
-      docs = out;
-      _builtFor = keys.length;
-      notifyListeners();
+      if (changed) docs = [for (final k in stamps.keys) if (_known[k]?.$2 != null) _known[k]!.$2!];
+      if (changed || !ready) {
+        ready = true;
+        notifyListeners();
+      }
     } catch (_) {
       // A failed scan leaves the old index in place.
     } finally {
