@@ -320,7 +320,15 @@ class _HeroCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(children: [
                 if (s.icon != null) ...[Icon(s.icon, size: 14, color: s.color), const SizedBox(width: 6)],
-                DashCountUp(s.value, format: s.format, style: T.title.copyWith(fontWeight: FontWeight.w700, color: s.color)),
+                // A long amount shrinks to fit rather than pushing its label off the card.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 92),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: DashCountUp(s.value, format: s.format, style: T.title.copyWith(fontWeight: FontWeight.w700, color: s.color)),
+                  ),
+                ),
                 const SizedBox(width: 6),
                 Expanded(child: Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3))),
               ]),

@@ -5,11 +5,17 @@ import 'projects_dash_model.dart' show ProjectsDash;
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
-import '../shell.dart' show ShellAppBar;
+import '../../data/store.dart' show Snapshot;
+import '../../services/activity_timer.dart';
+import '../../services/engagement_stats.dart';
+import '../shell.dart' show SecondaryScreen, ShellAppBar;
+import '../widgets/activity_timer_card.dart';
 import '../widgets/common.dart';
+import '../widgets/privacy_veil.dart';
 import '../widgets/space_header.dart';
 import 'docket_across.dart';
 import 'docket_engagement.dart';
+import 'docket_workspace.dart';
 
 /// Corporate Engagements, from /api/corporate.
 ///
@@ -370,71 +376,151 @@ class _ConnectionsPanel extends StatelessWidget {
 /// BI26112931: Docket's dashboard. The square is the engagements on the docket, how many are active beneath; beside
 /// it QProw and XKeel (tap to open); the strip counts iArchitect, all projects and engagement roles; then each
 /// engagement with its role, and the projects by family.
-class DocketDashboard extends StatelessWidget {
+class DocketDashboard extends StatefulWidget {
   const DocketDashboard({super.key, this.onOpenSub});
   final void Function(int sub)? onOpenSub;
 
   @override
+  State<DocketDashboard> createState() => _DocketDashboardState();
+}
+
+/// BI26122355: the overview leads with what needs him across every engagement, then the figures for all of them
+/// together, then a card each. All of it from copies on the phone.
+class _DocketDashboardState extends State<DocketDashboard> {
+  Snapshot? _tide;
+  ActivityTimer? _timer;
+  final Map<String, (Snapshot?, Snapshot?)> _snaps = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_timer != null) return;
+    _timer = ActivityTimerCard.of(context)..load();
+    _tide = tideOverviewOf(context);
+    _tide!.hydrate().then((_) => _tide!.ensureFresh(maxAge: const Duration(minutes: 15)));
+  }
+
+  /// Each engagement's rows and record, asked for once per visit.
+  void _follow(List<DocketEngagement> all) {
+    final store = AppScope.of(context).store;
+    for (final e in all) {
+      if (_snaps.containsKey(e.key)) continue;
+      final pair = (e.work(store), e.registry(store));
+      _snaps[e.key] = pair;
+      for (final s in [pair.$1, pair.$2]) {
+        s?.hydrate().then((_) => s.ensureFresh(maxAge: const Duration(minutes: 10)));
+      }
+    }
+  }
+
+  void _open(DocketEngagement e, EngagementTab tab) => Navigator.push(
+      context, MaterialPageRoute<void>(builder: (_) => SecondaryScreen(title: e.name, child: EngagementView(engagement: e, initial: tab))));
+
+  @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context).store;
+    final onOpenSub = widget.onOpenSub;
     return ListenableBuilder(
-      listenable: Listenable.merge([store.corporate, store.projects]),
+      listenable: Listenable.merge([store.corporate, store.projects, store.circle, store.state]),
       builder: (context, _) {
-        final engagements = fmt.lm(fmt.m(store.corporate.value)['engagements']);
-        final projects = fmt.lm(fmt.m(store.projects.value)['projects']);
-        final dash = ProjectsDash.from(projects);
-        final active = engagements.where((e) {
-          final st = fmt.s(e['status']).toLowerCase();
-          return st.isEmpty || st == 'active' || st == 'live' || st == 'ongoing';
-        }).length;
-        final roles = {for (final e in engagements) fmt.s(e['name']): fmt.s(e['role'])};
-        final families = {
-          'QProw': dash.byCategory['Product'] ?? 0,
-          'xKeel': dash.byCategory['Platform'] ?? 0,
-          'iArc': dash.byCategory['Practice'] ?? 0,
-          'Corporate': dash.byCategory['Corporate'] ?? 0,
-        };
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-          child: SpaceDashboard(
-            layout: DashLayout.banner,
-            key: const Key('docket-dashboard'),
-            hero: DashHero(
-              main: DashStat(label: 'Engagements', value: engagements.length.toDouble(), icon: Icons.handshake_rounded,
-                  sub: engagements.isEmpty ? 'none on record yet' : engagements.map((e) => fmt.s(e['name'])).where((n) => n.isNotEmpty).take(2).join(', ')),
-              second: DashStat(label: 'active', value: active.toDouble(), icon: Icons.bolt_rounded, color: C.amber),
-            ),
-            side: [
-              DashStat(label: 'QProw products', value: families['QProw']!.toDouble(), icon: Icons.widgets_rounded, color: const Color(0xFF58A6FF),
-                  onTap: onOpenSub == null ? null : () => onOpenSub!(2)),
-              DashStat(label: 'xKeel platforms', value: families['xKeel']!.toDouble(), icon: Icons.hub_rounded, color: const Color(0xFFBC8CFF),
-                  onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
-            ],
-            tri: [
-              DashStat(label: 'iArc', value: families['iArc']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub!(3)),
-              DashStat(label: 'projects in all', value: dash.total.toDouble(), color: C.text),
-              DashStat(label: 'roles held', value: roles.values.where((r) => r.isNotEmpty).toSet().length.toDouble(), color: C.amber),
-            ],
-            blocks: [
-              // BI26121237 (Sconl, 12 Dec 2026): "in the docket overview, I want each engagement to have it's own
-              // dedicated card/tile". One tile per engagement: its name and role, what to follow up, due and open,
-              // tap for its workspace (BI26120613).
-              for (final e in docketEngagements(store.corporate.value))
-                DashBlock(
-                  title: e.name,
-                  caption: e.role.isEmpty ? null : e.role,
-                  accent: C.amber,
-                  child: EngagementCard(engagement: e, bare: true),
+        final all = docketEngagements(store.corporate.value);
+        _follow(all);
+        return ListenableBuilder(
+          listenable: Listenable.merge([_tide, _timer, for (final p in _snaps.values) ...[?p.$1, ?p.$2]]),
+          builder: (context, _) {
+            final now = DateTime.now();
+            final dash = ProjectsDash.from(fmt.lm(fmt.m(store.projects.value)['projects']));
+            final families = {
+              'QProw': dash.byCategory['Product'] ?? 0,
+              'xKeel': dash.byCategory['Platform'] ?? 0,
+              'iArc': dash.byCategory['Practice'] ?? 0,
+              'Corporate': dash.byCategory['Corporate'] ?? 0,
+            };
+            final needs = <(DocketEngagement, Attention)>[];
+            final open = <String, num>{}, hours = <String, num>{}, owed = <String, double>{};
+            var mine = 0;
+            final touches = <DateTime?>[];
+            for (final e in all) {
+              final snaps = _snaps[e.key];
+              final work = WorkCount.from(openRows(snaps?.$1?.value).map(rowState));
+              final money = EngagementMoney.from(fmt.lm(fmt.m(snaps?.$2?.value)['receivables']));
+              final last = docketPeople(e, store.circle.value, now).map((p) => p.lastTouch).toList();
+              final digest = EngagementDigest.from(e.key, circle: store.circle.value, state: store.state.value, now: now);
+              touches.addAll(last);
+              mine += work.mine;
+              open[e.name] = work.total;
+              hours[e.name] = engagementHours(_timer!, e).inMinutes;
+              if (money.owed > 0) owed[money.currency] = (owed[money.currency] ?? 0) + money.owed;
+              for (final a in attentionFor(
+                  money: money, work: work, overduePeople: digest.overdue.length, cover: ContactCover.from(last, now), outreach: e.inTide ? OutreachStats.from(_tide!.value) : null)) {
+                needs.add((e, a));
+              }
+            }
+            needs.sort((a, b) => (b.$2.urgent ? 1 : 0) - (a.$2.urgent ? 1 : 0));
+            final cover = ContactCover.from(touches, now);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
+              child: SpaceDashboard(
+                layout: DashLayout.banner,
+                key: const Key('docket-dashboard'),
+                hero: DashHero(
+                  main: DashStat(label: 'Engagements', value: all.length.toDouble(), icon: Icons.handshake_rounded,
+                      sub: all.isEmpty ? 'none on record yet' : all.map((e) => e.name).take(2).join(', ')),
+                  second: DashStat(label: 'rows wait on you', value: mine.toDouble(), icon: Icons.front_hand_rounded, color: mine > 0 ? C.amber : C.text2),
                 ),
-              if (engagements.isEmpty)
-                DashBlock(
-                  title: 'Engagements',
-                  accent: C.amber,
-                  child: Text('Engagements appear here from the career vault.', style: T.small.copyWith(color: C.text3)),
-                ),
-              DashBlock(title: 'Projects by family', accent: const Color(0xFF58A6FF), child: DashBreakdown(items: families)),
-            ],
-          ),
+                side: [
+                  DashStat(label: 'People in touch', value: (cover.warm ?? 0).toDouble(), format: (v) => cover.warm == null ? '-' : '${v.round()}%',
+                      sub: 'of ${cover.total}, last 30 days', icon: Icons.groups_rounded, color: C.cyan),
+                  DashStat(label: 'Hours, 7 days', value: hours.values.fold<num>(0, (a, b) => a + b).toDouble(), format: dashMins, icon: Icons.timer_outlined, color: C.violet),
+                ],
+                tri: [
+                  DashStat(label: 'open rows', value: open.values.fold<num>(0, (a, b) => a + b).toDouble(), color: C.text),
+                  DashStat(label: 'products', value: families['QProw']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub(2)),
+                  DashStat(label: 'platforms', value: families['xKeel']!.toDouble(), color: C.violet, onTap: onOpenSub == null ? null : () => onOpenSub(3)),
+                ],
+                blocks: [
+                  if (needs.isNotEmpty)
+                    DashBlock(
+                      section: 'Needs you',
+                      lead: true,
+                      title: 'Across every engagement',
+                      caption: owed.isEmpty ? null : 'Money late on ${owed.length == 1 ? 'one currency' : '${owed.length} currencies'}, amounts below.',
+                      accent: C.amber,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (final (i, (e, a)) in needs.take(6).indexed)
+                          AttentionLine(key: Key('docket-need-$i-${e.key}-${a.tab.name}'), title: a.text, sub: '${e.name}. ${a.why}', color: a.urgent ? C.amber : C.text3, onTap: () => _open(e, a.tab)),
+                        for (final o in owed.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: VeilText('Owed ${fmt.money(o.value, currency: o.key)}', style: T.w600(T.body2).copyWith(color: C.amber)),
+                          ),
+                      ]),
+                    ),
+                  // BI26121237 (Sconl, 12 Dec 2026): "in the docket overview, I want each engagement to have it's own
+                  // dedicated card/tile". One tile per engagement: its name and role, what to follow up, due and open,
+                  // tap for its workspace (BI26120613).
+                  for (final e in all)
+                    DashBlock(
+                      title: e.name,
+                      caption: e.role.isEmpty ? null : e.role,
+                      accent: C.amber,
+                      child: EngagementCard(engagement: e, bare: true),
+                    ),
+                  if (all.isEmpty)
+                    DashBlock(
+                      title: 'Engagements',
+                      accent: C.amber,
+                      child: Text('Engagements appear here from the career vault.', style: T.small.copyWith(color: C.text3)),
+                    ),
+                  if (open.values.any((v) => v > 0))
+                    DashBlock(section: 'Load', title: 'Open work by engagement', accent: C.greenBright, child: DashBreakdown(items: open)),
+                  if (hours.values.any((v) => v > 0))
+                    DashBlock(title: 'Hours by engagement, 7 days', accent: C.violet, child: DashBreakdown(items: hours, format: dashMins)),
+                  DashBlock(title: 'Projects by family', accent: const Color(0xFF58A6FF), child: DashBreakdown(items: families)),
+                ],
+              ),
+            );
+          },
         );
       },
     );

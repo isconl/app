@@ -14,11 +14,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:slate_ui/slate_ui.dart' show RowDetailScreen;
 
 import '../../app_scope.dart';
-import '../../data/hold_data.dart';
 import '../../data/store.dart' show Store, Snapshot;
 import '../../services/slate_hub_client.dart';
 import '../../theme.dart';
@@ -26,8 +24,7 @@ import '../../util/fmt.dart' as fmt;
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/privacy_veil.dart';
 import '../widgets/common.dart';
-import 'hold_space.dart' show openHoldEntry;
-import 'circle.dart' show CircleView;
+import 'docket_workspace.dart' show EngagementView;
 import 'social.dart';
 
 /// An engagement on the docket: [key] is the word his records tag it with.
@@ -41,6 +38,9 @@ class DocketEngagement {
   final String corporateId;
   /// The slate project its work lives in.
   final String slateProject;
+
+  /// BI26122355: tide's workspace holds this engagement's outreach.
+  bool get inTide => key == 'wabba';
 
   /// slate's rows for the engagement, value order (first page).
   Snapshot work(Store store) => store.detail('slaterows', slateProject, '/api/slate/rows?project=${Uri.encodeQueryComponent(slateProject)}');
@@ -214,7 +214,7 @@ class EngagementDigest {
   final List<Map<String, dynamic>> tasks;
 
   int get people => overdue.length + thisWeek.length + others.length;
-  int get overdueTasks => tasks.where((t) => (_taskDueIn(t, DateTime.now()) ?? 0) < 0).length;
+  int get overdueTasks => tasks.where((t) => (taskDueIn(t, DateTime.now()) ?? 0) < 0).length;
 
   static EngagementDigest from(String key, {required Object? circle, required Object? state, required DateTime now}) {
     final overdue = <EngagementPerson>[], week = <EngagementPerson>[], rest = <EngagementPerson>[];
@@ -239,7 +239,7 @@ class EngagementDigest {
       return _mentions('${fmt.s(t['TAG'])} ${fmt.s(t['TITLE'])} ${fmt.s(t['PROJECT'])}', key);
     }).toList()
       ..sort((a, b) {
-        final da = _taskDueIn(a, now), db = _taskDueIn(b, now);
+        final da = taskDueIn(a, now), db = taskDueIn(b, now);
         if (da == null && db == null) return fmt.s(a['TITLE']).compareTo(fmt.s(b['TITLE']));
         if (da == null) return 1;
         if (db == null) return -1;
@@ -249,7 +249,7 @@ class EngagementDigest {
   }
 }
 
-int? _taskDueIn(Map<String, dynamic> t, DateTime now) {
+int? taskDueIn(Map<String, dynamic> t, DateTime now) {
   final d = DateTime.tryParse(fmt.s(t['DUE_DATE']));
   if (d == null) return null;
   return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
@@ -307,235 +307,6 @@ class EngagementCard extends StatelessWidget {
             const SizedBox(height: 8),
             pills,
           ]),
-        );
-      },
-    );
-  }
-}
-
-/// One engagement, in full.
-class EngagementView extends StatefulWidget {
-  const EngagementView({super.key, required this.engagement, this.holdApi});
-  final DocketEngagement engagement;
-  final HoldApi? holdApi;
-
-  @override
-  State<EngagementView> createState() => _EngagementViewState();
-}
-
-class _EngagementViewState extends State<EngagementView> {
-  HoldApi? _hold;
-  List<HoldEntry>? _files;
-  String? _filesError;
-  Snapshot? _work;
-  Snapshot? _registry;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_hold == null) {
-      final app = AppScope.of(context);
-      _hold = widget.holdApi ?? HttpHoldApi(app.api);
-      _work = widget.engagement.work(app.store);
-      _registry = widget.engagement.registry(app.store);
-      for (final s in [_work, _registry]) {
-        if (s != null) s.hydrate().then((_) => s.refresh());
-      }
-      _loadFiles();
-    }
-  }
-
-  Future<void> _loadFiles() async {
-    try {
-      final hits = await _hold!.search(widget.engagement.key, limit: 60);
-      final files = hits.where((e) => !e.isFolder && !e.trashed).toList()
-        ..sort((a, b) {
-          final pa = a.kind == 'pdf' ? 0 : 1, pb = b.kind == 'pdf' ? 0 : 1;
-          if (pa != pb) return pa - pb;
-          return (b.modified ?? DateTime(0)).compareTo(a.modified ?? DateTime(0));
-        });
-      if (mounted) setState(() => _files = files);
-    } catch (e) {
-      if (mounted) setState(() => _filesError = e is HoldException ? e.message : 'hold could not be reached');
-    }
-  }
-
-  Future<void> _share(HoldEntry e) async {
-    try {
-      final s = await _hold!.share(e.path);
-      await Clipboard.setData(ClipboardData(text: s.url));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Link copied, expires ${fmt.fullDate(s.expires)}')));
-      }
-    } on HoldException catch (x) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(x.message)));
-    }
-  }
-
-  void _openPerson(EngagementPerson p) => Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-          builder: (_) => SecondaryScreen(
-              title: 'Circle',
-              child: SingleChildScrollView(padding: const EdgeInsets.all(14), child: CircleView(ring: p.ring)))));
-
-  Widget _personRow(EngagementPerson p, {bool due = false}) => ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(p.name, style: T.body2.copyWith(color: C.text)),
-        subtitle: p.role.isEmpty ? null : Text(p.role, style: T.small.copyWith(color: C.text3)),
-        trailing: due
-            ? Text(dueWords(p.dueIn), style: T.small.copyWith(color: (p.dueIn ?? 1) <= 0 ? C.amber : C.text2))
-            : null,
-        onTap: () => _openPerson(p),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final store = AppScope.of(context).store;
-    return ListenableBuilder(
-      listenable: Listenable.merge([store.circle, store.state, ?_work, ?_registry]),
-      builder: (context, _) {
-        final now = DateTime.now();
-        final work = openRows(_work?.value);
-        final mineFirst = [...work]..sort((a, b) => (rowState(a) == 'waits on you' ? 0 : 1) - (rowState(b) == 'waits on you' ? 0 : 1));
-        final reg = fmt.m(_registry?.value);
-        final regPeople = fmt.lm(reg['people']);
-        final decisions = fmt.lm(reg['decisions']);
-        final risks = fmt.lm(reg['risks']);
-        final d = EngagementDigest.from(widget.engagement.key, circle: store.circle.value, state: store.state.value, now: now);
-        final files = _files;
-        return RefreshIndicator(
-          onRefresh: () async {
-            await Future.wait([store.circle.refresh(), store.state.refresh(), if (_work != null) _work!.refresh(), if (_registry != null) _registry!.refresh()]);
-            await _loadFiles();
-          },
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
-            children: [
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                Pill('${d.overdue.length} to follow up', color: d.overdue.isEmpty ? C.text3 : C.amber),
-                Pill('${d.thisWeek.length} this week', color: C.text2),
-                Pill('${work.length} open rows', color: C.text2),
-                Pill('${d.tasks.length} open tasks', color: C.text2),
-                Pill('${d.people + regPeople.length} people', color: C.text3),
-                Pill('${files?.length ?? 0} documents', color: C.text3),
-              ]),
-              const SizedBox(height: 14),
-              SectionLabel('The work (${work.length} open in slate)'),
-              Panel(
-                child: _work?.value == null
-                    ? (_work?.error != null
-                        ? Text('slate could not be reached: ${_work!.error}', style: T.small.copyWith(color: C.text3))
-                        : const Padding(padding: EdgeInsets.all(8), child: Center(child: MiniSpinner())))
-                    : work.isEmpty
-                        ? Text('No open slate row for ${widget.engagement.name}.', style: T.small.copyWith(color: C.text3))
-                        : Column(children: [
-                            for (final r in mineFirst.take(15)) SlateRowTile(r),
-                            if (work.length > 15)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text('and ${work.length - 15} more in xSlate', style: T.small.copyWith(color: C.text3)),
-                              ),
-                          ]),
-              ),
-              if (regPeople.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SectionLabel('Key people (${regPeople.length})'),
-                Panel(
-                  child: Column(children: [
-                    for (final p in regPeople)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(fmt.s(p['name']), style: T.body2.copyWith(color: C.text)),
-                        subtitle: fmt.s(p['role']).isEmpty ? null : Text(fmt.s(p['role']), style: T.small.copyWith(color: C.text3)),
-                      ),
-                  ]),
-                ),
-              ],
-              // BI26121324 (Sconl, 13 Dec 2026: "About what wabba owes me, have it documented in my entities or
-              // engagements information"): the registry's receivables, month by month, veiled like every amount.
-              if (fmt.lm(reg['receivables']).isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SectionLabel('Owed to you · ${receivablesOutstanding(fmt.lm(reg['receivables']))}'),
-                Veiled(child: Panel(child: ReceivablesTable(rows: fmt.lm(reg['receivables'])))),
-              ],
-              if (decisions.isNotEmpty || risks.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const SectionLabel('Decisions and risks'),
-                Panel(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final x in decisions) KvRow('Decision', fmt.s(x['title'])),
-                    for (final x in risks) KvRow('Risk', fmt.s(x['title'])),
-                  ]),
-                ),
-              ],
-              const SizedBox(height: 12),
-              const SectionLabel('Follow up now'),
-              Panel(
-                child: d.overdue.isEmpty
-                    ? Text('Nobody is due a touch.', style: T.small.copyWith(color: C.text3))
-                    : Column(children: [for (final p in d.overdue) _personRow(p, due: true)]),
-              ),
-              if (d.thisWeek.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const SectionLabel('Coming up this week'),
-                Panel(child: Column(children: [for (final p in d.thisWeek) _personRow(p, due: true)])),
-              ],
-              const SizedBox(height: 12),
-              const SectionLabel('Tasks and reminders'),
-              Panel(
-                child: d.tasks.isEmpty
-                    ? Text('No open task names this engagement.', style: T.small.copyWith(color: C.text3))
-                    : Column(children: [
-                        for (final t in d.tasks)
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(fmt.s(t['TITLE']), style: T.body2.copyWith(color: C.text)),
-                            trailing: Text(dueWords(_taskDueIn(t, now)),
-                                style: T.small.copyWith(color: (_taskDueIn(t, now) ?? 1) < 0 ? C.amber : C.text3)),
-                          ),
-                      ]),
-              ),
-              const SizedBox(height: 12),
-              const SectionLabel('Documents'),
-              Panel(
-                child: files == null
-                    ? (_filesError != null
-                        ? Text(_filesError!, style: T.small.copyWith(color: C.text3))
-                        : const Padding(padding: EdgeInsets.all(8), child: Center(child: MiniSpinner())))
-                    : files.isEmpty
-                        ? Text('No file in hold names this engagement yet.', style: T.small.copyWith(color: C.text3))
-                        : Column(children: [
-                            for (final f in files)
-                              ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(f.kind == 'pdf' ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_rounded,
-                                    color: f.kind == 'pdf' ? C.amber : C.text3, size: 20),
-                                title: Text(f.name, style: T.body2.copyWith(color: C.text), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(
-                                    [if (f.modified != null) fmt.fullDate(f.modified!), fmt.bytesLabel(f.size)].join(' · '),
-                                    style: T.small.copyWith(color: C.text3)),
-                                trailing: IconButton(
-                                  tooltip: 'Share link (24 h)',
-                                  icon: const Icon(Icons.ios_share_rounded, size: 18, color: C.text2),
-                                  onPressed: () => _share(f),
-                                ),
-                                onTap: () => openHoldEntry(context, _hold!, f),
-                              ),
-                          ]),
-              ),
-              if (d.others.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SectionLabel('Everyone on it (${d.others.length})'),
-                Panel(child: Column(children: [for (final p in d.others) _personRow(p)])),
-              ],
-            ],
-          ),
         );
       },
     );

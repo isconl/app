@@ -25,6 +25,7 @@ import 'channel_subs.dart' show DeckDraft, DeckDraftScreen, DeckStudio;
 import 'circle.dart' show CircleView;
 import 'corporate.dart' show docketEntities;
 import 'docket_engagement.dart';
+import 'docket_workspace.dart' show EngagementView;
 import 'hold_space.dart' show openHoldEntry;
 
 // ── Pure model, tested ─────────────────────────────────────────────────────

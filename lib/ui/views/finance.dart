@@ -280,7 +280,7 @@ class _FinanceViewState extends State<FinanceView> {
         ],
         tri: [
           DashStat(label: 'net this month', value: flow, format: money, color: flow >= 0 ? C.greenBright : C.red),
-          DashStat(label: 'savings rate', value: month['savingsRate'] == null ? 0 : fmt.d(month['savingsRate']) * 100,
+          DashStat(label: 'savings rate', value: month['savingsRate'] == null ? 0 : fmt.d(month['savingsRate']),
               format: (v) => month['savingsRate'] == null ? '-' : '${v.round()}%', color: C.amber, onTap: () => openTab(2)),
           DashStat(label: 'accounts', value: accounts.length.toDouble(), color: const Color(0xFF58A6FF)),
         ],
