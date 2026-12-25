@@ -25,6 +25,7 @@ import '../../widgets/dashboard/space_dashboard.dart';
 import '../../widgets/space_header.dart';
 
 part 'tide_live.dart';
+part 'tide_approvals.dart';
 
 /// tide's brand, from sail's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
@@ -190,6 +191,7 @@ class _TideOverviewState extends State<TideOverview> {
                       ),
                     ),
                 ]),
+                const _ApprovalsCard(),
                 if (steps.isNotEmpty) ...[const SizedBox(height: 10), _DoNext(steps)],
               ]),
               hero: DashHero(
@@ -249,6 +251,13 @@ class _TideOverviewState extends State<TideOverview> {
                     for (final c in fmt.lm(d['channels']).take(3)) _Figure('${fmt.i(c['n'])}', 'by ${fmt.s(c['k'])}'),
                     if (fmt.lm(d['channels']).isEmpty) const _Figure('0', 'messages in range'),
                   ]),
+                ),
+                const DashBlock(
+                  section: 'Team',
+                  title: 'Weekly winner',
+                  caption: 'The last four weeks.',
+                  accent: TideC.accent2,
+                  child: _WeeklyWinner(),
                 ),
                 DashBlock(
                   section: 'Leaflet',
@@ -626,7 +635,9 @@ class _TidePeopleState extends State<TidePeople> with AutomaticKeepAliveClientMi
   Widget build(BuildContext context) {
     super.build(context);
     return Column(children: [
-      Padding(
+      // BI26122502 (Sconl, 25 Dec 2026): the People tab has the header's search button, so the field lives only where
+      // that button leads, and inside a pipeline stage, which has no header of its own.
+      if (widget.autofocus || widget.stage.isNotEmpty) Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: TextField(
           key: const Key('tide-search'),
@@ -704,12 +715,18 @@ class _PersonTile extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
             ]),
           ),
-          if (stage.isNotEmpty) _StagePill(stage),
+          _CampaignPills(_tags(p)),
+          if (stage.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: _StagePill(stage)),
         ]),
       ),
     );
   }
 }
+
+/// tide sends tags as a list or as one comma-separated line.
+List<String> _tags(Map<String, dynamic> p) => p['tags'] is List
+    ? [for (final t in p['tags'] as List) '$t']
+    : [for (final t in fmt.s(p['tags']).split(',')) t.trim()];
 
 class _StagePill extends StatelessWidget {
   const _StagePill(this.stage);

@@ -102,7 +102,9 @@ class _NeedsYou extends StatelessWidget {
     final hot = const ['reply', 'late'].contains(fmt.s(n['kind']));
     return InkWell(
       borderRadius: BorderRadius.circular(Sz.rSm),
-      onTap: fmt.s(n['contact']).isEmpty ? null : () => openTideConversation(context, fmt.s(n['contact'])),
+      onTap: fmt.s(n['kind']) == 'approve'
+          ? () => openTideApprovals(context)
+          : fmt.s(n['contact']).isEmpty ? null : () => openTideConversation(context, fmt.s(n['contact'])),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -246,7 +248,10 @@ class _TideActivityState extends State<TideActivity> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.body2)),
+                          Row(children: [
+                            Flexible(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.body2))),
+                            _CampaignPills(_tags(r)),
+                          ]),
                           Text('${fmt.s(r['direction']) == 'out' ? 'You: ' : ''}${fmt.s(r['summary'])}',
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
                         ]),
@@ -333,7 +338,7 @@ class TideConversation extends StatelessWidget {
         final lines = [...fmt.lm(d['items']), for (final c in fmt.lm(d['calls'])) {...c, 'kind': 'call', 'direction': '', 'summary': [fmt.s(c['title']), fmt.s(c['summary'])].where((x) => x.isNotEmpty).join('\n')}]
           ..sort((a, b) => fmt.s(b['at']).compareTo(fmt.s(a['at'])));
         final drafts = fmt.lm(d['drafts']);
-        final camps = [for (final c in fmt.lm(d['campaigns'])) fmt.s(c['name'])];
+        final camps = [for (final c in fmt.lm(d['campaigns'])) fmt.s(c['label']).isEmpty ? fmt.s(c['name']) : fmt.s(c['label'])];
         // Newest at the bottom and in view, as a chat opens: the list is reversed.
         return ListView(
           key: const Key('tide-thread'),
@@ -427,7 +432,7 @@ class _DraftBubble extends StatelessWidget {
           Text('${ok ? 'Approved, ready to send' : 'Draft, waiting for a yes'} · ${fmt.s(r['channel'])}', style: T.tiny.copyWith(color: ok ? TideC.accent2 : C.amber, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           SelectableText(fmt.s(r['text']), style: T.body2.copyWith(color: C.text)),
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _openWeb('/contact/$person'), child: Text(ok ? 'Send on the web' : 'Approve on the web'))),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: ok ? () => _openWeb('/contact/$person') : () => openTideApprovals(context), child: Text(ok ? 'Send on the web' : 'See approvals'))),
         ]),
       ),
     );
@@ -462,7 +467,7 @@ class TideCampaigns extends StatelessWidget {
       child: Panel(
         onTap: () => _openWeb('/campaign/${fmt.s(c['id'])}'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text(fmt.s(c['name']), style: T.w600(T.body2))), _StagePill(fmt.s(c['status']))]),
+          Row(children: [Expanded(child: Text(fmt.s(c['name']), style: T.w600(T.body2))), _CampaignPills([fmt.s(c['tag'])]), const SizedBox(width: 6), _StagePill(fmt.s(c['status']))]),
           if (fmt.s(c['goal']).isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 4), child: Text(fmt.s(c['goal']), maxLines: 3, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3))),
           const SizedBox(height: 10),
@@ -500,7 +505,7 @@ class _CalendarWeek extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Panel(
-                onTap: () => _openWeb('/calendar'),
+                onTap: i['own'] == true && fmt.s(i['id']).isNotEmpty ? () => openTideEvent(context, i, onChanged: snap.refresh) : () => _openWeb('/calendar'),
                 child: Row(children: [
                   Icon(fmt.s(i['kind']) == 'call' ? Icons.call_outlined : Icons.event_rounded, size: 18, color: TideC.accent),
                   const SizedBox(width: 10),
