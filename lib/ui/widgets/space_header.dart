@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../brand.dart';
 import '../../util/tab_memory.dart';
 import 'common.dart';
+import 'quick_pins_menu.dart' show showPinMenu;
 import 'space_manifest.dart';
 import 'sub_tabs.dart';
 import 'global_fab.dart';
@@ -432,6 +433,7 @@ class _SpaceViewState extends State<SpaceView> {
                         SpaceViewLabel(
                           space: spaceTitles[widget.space] ?? _titleCase(widget.space),
                           destination: _tabs[_railIndex].label,
+                          onName: spaceViewExists(widget.space, _tabs[_railIndex].label) ? () => showPinMenu(context, widget.space, _tabs[_railIndex].label) : null,
                           brand: headerBrandOf(widget.space),
                           status: spaceStatuses[widget.space],
                           search: searchInLabel || _tabs[_railIndex].actions != null
@@ -495,7 +497,10 @@ String _titleCase(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(
 /// "the first part is the space like ispark and the second part being the rail view itself, the first part in green
 /// light font and the rail label in bold white", with the search "a squirrel on the right side of this row".
 class SpaceViewLabel extends StatelessWidget {
-  const SpaceViewLabel({super.key, required this.space, required this.destination, this.search, this.brand, this.status});
+  const SpaceViewLabel({super.key, required this.space, required this.destination, this.search, this.brand, this.status, this.onName});
+
+  /// BI26122572: a tap on the name opens the view's menu (Pin to Revisit).
+  final VoidCallback? onName;
 
   /// BI26122186: the product's own colour for the space name, and where the product stands (Beta, Pro).
   final Brand? brand;
@@ -517,6 +522,9 @@ class SpaceViewLabel extends StatelessWidget {
           child: Semantics(
             header: true,
             label: '$space, $destination',
+            button: onName != null,
+            onTap: onName,
+            onTapHint: onName == null ? null : 'open its menu',
             excludeSemantics: true,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -529,8 +537,11 @@ class SpaceViewLabel extends StatelessWidget {
               ),
               // BI26122543: with a pill and three buttons beside it, a phone has no room for the whole title at full size.
               // It gets smaller instead of losing its end.
-              child: FittedBox(
+              child: GestureDetector(
                 key: ValueKey('$space/$destination'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onName,
+                child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text.rich(
@@ -555,7 +566,7 @@ class SpaceViewLabel extends StatelessWidget {
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              )),
+              ))),
             ),
           ),
         ),
@@ -792,6 +803,7 @@ class SpaceRail extends StatelessWidget {
                     selected: i == index,
                     brand: brand,
                     onTap: () => onSelect(i),
+                    onHold: spaceViewExists(space, tabs[i].label) ? () => showPinMenu(context, space, tabs[i].label) : null,
                   ),
                 ),
             ],
@@ -803,8 +815,10 @@ class SpaceRail extends StatelessWidget {
 }
 
 class _RailItem extends StatelessWidget {
-  const _RailItem({super.key, required this.label, required this.icon, required this.selected, required this.onTap, this.brand});
+  const _RailItem({super.key, required this.label, required this.icon, required this.selected, required this.onTap, this.brand, this.onHold});
 
+  /// BI26122572: holding a view opens its menu (Pin to Revisit), which also names it.
+  final VoidCallback? onHold;
   final Brand? brand;
   final String label;
   final IconData icon;
@@ -817,10 +831,13 @@ class _RailItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onLongPress: onHold,
+      onLongPressHint: onHold == null ? null : 'pin to Revisit',
       excludeSemantics: true,
       child: Tooltip(
         message: label,
         preferBelow: false,
+        triggerMode: onHold == null ? null : TooltipTriggerMode.manual, // a mouse still shows it on hover
         child: SizedBox(
           width: SpaceRail.item,
           height: SpaceRail.item,
@@ -830,6 +847,7 @@ class _RailItem extends StatelessWidget {
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: onTap,
+              onLongPress: onHold,
               child: Icon(icon, size: 22, color: selected ? (brand?.hi ?? NavTint.fg) : C.text3),
             ),
           ),

@@ -55,6 +55,7 @@ const Map<String, String> spaceTitles = {
   'practice': 'iArc',
   'corporate': 'Docket',
   'projects-product': 'Products',
+  'projects-platform': 'xKeel',
   'rhythm': 'Rhythm',
   'study': 'iSpark',
   'ledger': 'QFloat',
@@ -65,6 +66,21 @@ const Map<String, String> spaceTitles = {
   'opsec': 'OpSec',
   'isocial': 'iSocial',
 };
+
+/// Spaces whose rail differs from their list, because a view of their own holds a slot (see [fiveDestinations]).
+const Map<String, List<String>> _spaceViews = {
+  'calendar': ['Overview', 'Equicycle', 'Agenda', 'Compass', 'Activity'],
+  'codex': ['Overview', 'Journals', 'Ideas', 'Scans', 'Books'],
+  'hold': ['Overview', 'Gallery', 'Browse', 'Audio', 'Activity'],
+  'projects-platform': ['Active', 'Building', 'Shipped'],
+};
+
+/// BI26122572: the views a space's rail offers, and so the ones that can be pinned to Revisit.
+List<String> spaceViewsOf(String space) => _spaceViews[space] ?? spaceDestinations[space] ?? const [];
+
+/// Every space but the hub, where Revisit sits.
+final List<String> pinnableSpaces = [for (final s in {...spaceDestinations.keys, ..._spaceViews.keys}) if (s != 'hub') s];
+bool spaceViewExists(String space, String tab) => space != 'hub' && spaceViewsOf(space).contains(tab);
 
 /// Destinations renamed into a slot by the adopted list ("was X"): space -> old label -> slot.
 const Map<String, Map<String, String>> spaceRenames = {

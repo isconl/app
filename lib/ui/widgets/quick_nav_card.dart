@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 
 import '../../data/analytics.dart';
 import '../../services/quick_nav.dart';
+import '../../services/quick_pins.dart';
 import '../../theme.dart';
 import '../shell.dart' show ShellJump;
 import 'common.dart';
+import 'quick_pins_menu.dart';
 import 'space_header.dart';
 import 'space_manifest.dart';
 
@@ -44,16 +46,8 @@ class _QuickNavCardState extends State<QuickNavCard> {
       days = const [];
       secs = const [];
     }
-    final ranked = rankQuickNav(days, seconds: secs);
-    // Fewer than five with history: top up with a sensible first set, never repeating one already there.
-    if (ranked.length < 5) {
-      for (final (space, tab) in quickNavStarters) {
-        if (ranked.length >= 6) break;
-        if (ranked.any((r) => r.space == space && r.tab == tab)) continue;
-        ranked.add(QuickNavItem(space: space, tab: tab, score: 0));
-      }
-    }
-    return ranked;
+    // Enough ranked views to fill every automatic place even when the pins repeat the top of the list.
+    return rankQuickNav(days, seconds: secs, max: QuickPins.places + QuickPins.most);
   }
 
   void _open(QuickNavItem item) {
@@ -63,10 +57,15 @@ class _QuickNavCardState extends State<QuickNavCard> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: QuickPins.instance, builder: (context, _) => _card(context));
+  }
+
+  Widget _card(BuildContext context) {
     return FutureBuilder<List<QuickNavItem>>(
       future: _items,
       builder: (context, snap) {
-        final items = snap.data ?? const <QuickNavItem>[];
+        final pins = QuickPins.instance.pins;
+        final items = snap.hasData ? revisitItems(pins, snap.data!) : pins;
         if (items.isEmpty) return const SizedBox.shrink();
         final half = (items.length / 2).ceil();
         final rows = [items.sublist(0, half), items.sublist(half)];
@@ -78,6 +77,13 @@ class _QuickNavCardState extends State<QuickNavCard> {
               const Icon(Icons.bolt_rounded, size: 15, color: C.green),
               const SizedBox(width: 6),
               Text('REVISIT', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
+              const Spacer(),
+              InkWell(
+                key: const Key('revisit-edit'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => showPinsCard(context),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: Text('Edit pins', style: T.tiny.copyWith(color: C.text3))),
+              ),
             ]),
             const SizedBox(height: 10),
             for (var r = 0; r < rows.length; r++)
@@ -87,7 +93,7 @@ class _QuickNavCardState extends State<QuickNavCard> {
                   child: Row(children: [
                     for (var i = 0; i < rows[r].length; i++) ...[
                       if (i > 0) const SizedBox(width: 8),
-                      Expanded(child: _Chip(item: rows[r][i], onTap: () => _open(rows[r][i]))),
+                      Expanded(child: _Chip(item: rows[r][i], pinned: r * half + i < pins.length, onTap: () => _open(rows[r][i]))),
                     ],
                     // A short second row keeps the first row's widths.
                     for (var pad = rows[r].length; pad < half; pad++) ...[const SizedBox(width: 8), const Expanded(child: SizedBox())],
@@ -101,7 +107,8 @@ class _QuickNavCardState extends State<QuickNavCard> {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.item, required this.onTap});
+  const _Chip({required this.item, required this.onTap, this.pinned = false});
+  final bool pinned;
   final QuickNavItem item;
   final VoidCallback onTap;
 
@@ -109,17 +116,28 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = spaceTitles[item.space] ?? item.space;
     final icon = spaceTabIcons[item.tab] ?? Icons.arrow_outward_rounded;
-    return Material(
+    return Semantics(
+      button: true,
+      label: '$title, ${item.tab}${pinned ? ', pinned' : ''}',
+      onTap: onTap,
+      onLongPress: () => showPinMenu(context, item.space, item.tab),
+      excludeSemantics: true,
+      child: Material(
       color: C.surface,
       shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: C.border)),
       child: InkWell(
         key: Key('quick-nav-${item.space}-${item.tab}'),
         customBorder: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
         onTap: onTap,
+        onLongPress: () => showPinMenu(context, item.space, item.tab),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: C.greenBright),
+            Row(children: [
+              Icon(icon, size: 16, color: C.greenBright),
+              const Spacer(),
+              if (pinned) const Icon(Icons.push_pin_rounded, key: Key('revisit-pin-mark'), size: 12, color: C.text3),
+            ]),
             const SizedBox(height: 6),
             // One text, two lines: the space in light green, the view in bold.
             Text.rich(
@@ -134,6 +152,6 @@ class _Chip extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    ));
   }
 }

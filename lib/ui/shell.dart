@@ -252,6 +252,10 @@ class _ShellState extends State<Shell> {
         if (sp == 'projects-product') openQProwBoard(context);
         return;
       }
+      // A space with no tab of its own (Teams) opens on its own page; the view asked for is picked there.
+      if (viewForNavRoute(sp) case final v?) {
+        Navigator.push<void>(context, MaterialPageRoute(builder: (_) => SecondaryScreen(title: v.$2, child: v.$1)));
+      }
       return;
     }
     final t = ShellJump.instance.target;
