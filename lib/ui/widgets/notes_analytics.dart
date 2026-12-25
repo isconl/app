@@ -156,7 +156,7 @@ class _NotesAnalyticsState extends State<NotesAnalytics> {
       initialDateRange: DateTimeRange(start: now.subtract(const Duration(days: 13)), end: now),
     );
     if (r == null || !mounted) return;
-    setState(() => _period = NotesPeriod('${_dm(r.start)} – ${_dm(r.end)}', from: r.start, to: r.end));
+    setState(() => _period = NotesPeriod('${_dm(r.start)} to ${_dm(r.end)}', from: r.start, to: r.end));
   }
 
   @override
