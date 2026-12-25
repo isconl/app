@@ -23,8 +23,11 @@ import 'privacy_veil.dart';
 /// ([ViewFab]) still stack on its centre line.
 /// One extra button in the logo's fan (BI26120611), stacked between the pen and the chat.
 class GlobalFabExtra {
-  const GlobalFabExtra({required this.icon, required this.tip, required this.key, required this.onTap, this.selected = false});
+  const GlobalFabExtra({required this.icon, required this.tip, required this.key, required this.onTap, this.selected = false, this.label});
   final IconData icon;
+
+  /// Words shown beside the button while the fan is open (BI26122543); without them it is the icon alone.
+  final String? label;
   final String tip;
   final Key key;
   final VoidCallback onTap;
@@ -72,7 +75,7 @@ class GlobalFab extends ChangeNotifier {
   void setViewButton(Object owner, int slot, GlobalFabExtra button) {
     final had = _viewButtons[owner];
     _viewButtons[owner] = (slot, button);
-    if (had == null || had.$2.icon != button.icon || had.$2.tip != button.tip || had.$1 != slot) _later();
+    if (had == null || had.$2.icon != button.icon || had.$2.tip != button.tip || had.$2.label != button.label || had.$1 != slot) _later();
   }
 
   void clearViewButton(Object owner) {
@@ -320,7 +323,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
                 // Bottom to top: the pen, any view extras (the module view: scroll to top, tutor), then the chat.
                 _mini(g.extras.length + 1, Icons.forum_outlined, 'Chat with the agent', const Key('gfab-chat'), _chat),
                 for (var i = g.extras.length - 1; i >= 0; i--)
-                  _mini(i + 1, g.extras[i].icon, g.extras[i].tip, g.extras[i].key, () => _extra(g.extras[i]), selected: g.extras[i].selected),
+                  _mini(i + 1, g.extras[i].icon, g.extras[i].tip, g.extras[i].key, () => _extra(g.extras[i]), selected: g.extras[i].selected, label: g.extras[i].label),
                 _mini(0, Icons.edit_outlined, 'Take a note', const Key('gfab-note'), _note),
                 _primary(),
               ],
@@ -332,7 +335,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
   }
 
   /// A fanned-out button: index 0 sits just above the logo, 1 above that. They rise and fade in, staggered.
-  Widget _mini(int i, IconData icon, String tip, Key key, VoidCallback on, {bool selected = false}) {
+  Widget _mini(int i, IconData icon, String tip, Key key, VoidCallback on, {bool selected = false, String? label}) {
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
@@ -352,7 +355,26 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
                 child: Semantics(
                   button: true,
                   label: tip,
-                  child: Material(
+                  excludeSemantics: label != null,
+                  onTap: label != null ? on : null,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (label != null) ...[
+                      Material(
+                        color: NavTint.fabBg,
+                        borderRadius: BorderRadius.circular(10),
+                        elevation: 4,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: on,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: Text(label, style: T.small.copyWith(color: NavTint.fg)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Material(
                     key: key,
                     color: selected ? NavTint.fabBgOn : NavTint.fabBg,
                     // BI26120611 (Sconl, 6 Dec): the small buttons carry no thin green outline.
@@ -364,6 +386,7 @@ class _GlobalFabLayerState extends State<_GlobalFabLayer> with SingleTickerProvi
                       child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 19, color: NavTint.fg)),
                     ),
                   ),
+                  ]),
                 ),
               ),
             ),

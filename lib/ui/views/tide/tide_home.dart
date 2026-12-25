@@ -793,17 +793,11 @@ class _TidePersonScreenState extends State<TidePersonScreen> {
           IconButton(tooltip: 'Open on the web', icon: const Icon(Icons.open_in_new_rounded, size: 18), onPressed: () => _openWeb('/people/${widget.id}')),
         ],
       ),
-      floatingActionButton: d == null
-          ? null
-          : FloatingActionButton.extended(
-              key: const Key('tide-log'),
-              backgroundColor: TideC.accent,
-              foregroundColor: TideC.on,
-              icon: const Icon(Icons.edit_note_rounded),
-              label: const Text('Log'),
-              onPressed: () => logTideConversation(context, widget.id, onSaved: _load),
-            ),
-      body: d == null
+      // BI26122543 (Sconl, 25 Dec 2026: "we have a log fab, fold it into one of the secondary fabs in that view"): Log is
+      // a labelled button in the logo's fan, beside the note and the chat. Nothing of its own floats here.
+      body: Stack(children: [
+        Positioned.fill(
+          child: d == null
           ? Center(child: _error != null ? Text(_error!, style: T.small.copyWith(color: C.text3)) : const MiniSpinner())
           : RefreshIndicator(
               color: TideC.accent,
@@ -872,6 +866,16 @@ class _TidePersonScreenState extends State<TidePersonScreen> {
                 ],
               ),
             ),
+        ),
+        if (d != null)
+          ViewFab(
+            fabKey: const Key('tide-log'),
+            icon: Icons.edit_note_rounded,
+            tooltip: 'Log a conversation',
+            label: 'Log a conversation',
+            onPressed: () => logTideConversation(context, widget.id, onSaved: _load),
+          ),
+      ]),
     );
   }
 }

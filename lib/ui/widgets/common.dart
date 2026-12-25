@@ -686,7 +686,7 @@ class CircleFab extends StatelessWidget {
 /// green Assistant button (the one primary on every tab). Views place it with no positioning of
 /// their own; put it as a Stack child.
 class ViewFab extends StatefulWidget {
-  const ViewFab({super.key, required this.icon, required this.tooltip, required this.onPressed, this.slot = 0, this.busy = false, this.fabKey});
+  const ViewFab({super.key, required this.icon, required this.tooltip, required this.onPressed, this.slot = 0, this.busy = false, this.fabKey, this.label});
 
   final IconData icon;
   final String tooltip;
@@ -698,6 +698,9 @@ class ViewFab extends StatefulWidget {
   /// Shows a small spinner in place of the icon (an import or export running).
   final bool busy;
   final Key? fabKey;
+
+  /// Words beside the button in the logo's fan.
+  final String? label;
 
   /// A small button is 40 dp; slots are 10 dp apart.
   static const double slotStep = 50;
@@ -734,6 +737,7 @@ class _ViewFabState extends State<ViewFab> {
       GlobalFabExtra(
         icon: widget.icon,
         tip: widget.tooltip,
+        label: widget.label,
         key: widget.fabKey ?? (widget.slot == 0 ? const Key('view-fab') : Key('view-fab-${widget.slot}')),
         onTap: () => widget.onPressed(),
       ),
