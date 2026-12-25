@@ -133,5 +133,6 @@ flutter:
   assets:
     - assets/icons/
     - assets/icons/nav/
+    - assets/flags/ # public domain, from flagcdn.com; one per world clock city
     - assets/whats_new.json
     - assets/logos/

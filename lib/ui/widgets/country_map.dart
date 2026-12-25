@@ -44,7 +44,7 @@ const worldClockPins = <String, (double, double)>{
 };
 
 class CountryMap extends StatelessWidget {
-  const CountryMap({super.key, required this.cityId, required this.color, this.span = 18});
+  const CountryMap({super.key, required this.cityId, required this.color, this.span = 18, this.shift = Offset.zero});
 
   final String cityId;
   final Color color;
@@ -52,14 +52,18 @@ class CountryMap extends StatelessWidget {
   /// Degrees of longitude shown at the least; a big country widens it so it fits.
   final double span;
 
+  /// Moves the country off centre by a fraction of the box, so it stands clear of something in a corner.
+  final Offset shift;
+
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(key: Key('country-map-$cityId'), painter: _CountryMapPainter(cityId, color, span), size: Size.infinite),
+        child: CustomPaint(key: Key('country-map-$cityId'), painter: _CountryMapPainter(cityId, color, span, shift), size: Size.infinite),
       );
 }
 
 class _CountryMapPainter extends CustomPainter {
-  _CountryMapPainter(this.id, this.color, this.span);
+  _CountryMapPainter(this.id, this.color, this.span, this.shift);
+  final Offset shift;
   final String id;
   final Color color;
   final double span;
@@ -94,7 +98,7 @@ class _CountryMapPainter extends CustomPainter {
       cols = rows * size.width / size.height;
     }
     final cell = size.width / cols;
-    final top = cr - rows / 2, left = cc - cols / 2;
+    final top = cr - rows * (0.5 + shift.dy), left = cc - cols * (0.5 + shift.dx);
     final land = Paint()..color = C.text3.withValues(alpha: 0.28);
     final mine = Paint()..color = color;
     final dot = cell * 0.36;
@@ -114,5 +118,5 @@ class _CountryMapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CountryMapPainter o) => o.id != id || o.color != color || o.span != span;
+  bool shouldRepaint(_CountryMapPainter o) => o.id != id || o.color != color || o.span != span || o.shift != shift;
 }

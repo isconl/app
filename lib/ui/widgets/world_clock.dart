@@ -61,20 +61,6 @@ Color worldClockColor(WorldCity c) {
   return C.text2;
 }
 
-/// The faint flag wash behind a card or tile.
-LinearGradient worldClockWash(WorldCity c, {double alpha = 0.12}) {
-  final flag = [for (final f in worldClockFlags[c.id] ?? <Color>[C.blue]) if (HSLColor.fromColor(f).saturation >= 0.15) _readable(f)];
-  final colours = flag.isEmpty ? [C.blue] : flag;
-  return LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      for (var i = 0; i < colours.length; i++) colours[i].withValues(alpha: alpha * (1 - i / (colours.length + 1))),
-      colours.last.withValues(alpha: 0.02),
-    ],
-  );
-}
-
 /// 5 Dec 2026 (Sconl: "I need to be able to select the three cards to pin, not hard coded"): the three pinned
 /// cities, kept on the phone. The first three markets until he picks.
 class WorldClockPins extends ValueNotifier<List<String>> {
@@ -219,9 +205,15 @@ class _WorldClockStripState extends State<WorldClockStrip> {
             Row(children: [
               Icon(Icons.public_rounded, size: 14, color: C.text3),
               const SizedBox(width: 6),
-              Text('WORLD CLOCK', style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10)),
-              const Spacer(),
-              Text('Nairobi ${_two(home.local.hour)}:${_two(home.local.minute)}', style: T.small.copyWith(color: C.text3)),
+              Expanded(child: Text('WORLD CLOCK', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.label.copyWith(color: C.text3, letterSpacing: 0.9, fontSize: 10))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text('Nairobi ${home.local.hour}:${_two(home.local.minute)}', style: T.small.copyWith(color: C.text3)),
+                ),
+              ),
               InkWell(
                 key: const Key('world-clock-pin'),
                 customBorder: const CircleBorder(),
@@ -234,57 +226,12 @@ class _WorldClockStripState extends State<WorldClockStrip> {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < main.length; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
-                Expanded(child: _StripItem(time: cityTimeAt(main[i], now), home: home)),
+                Expanded(child: WorldClockCard(key: Key('world-clock-strip-${main[i].id}'), time: cityTimeAt(main[i], now), home: home, onTap: () => showAllWorldClocks(context, now: widget.now))),
               ],
             ]),
           ]),
         ),
       ),
-    );
-  }
-}
-
-class _StripItem extends StatelessWidget {
-  const _StripItem({required this.time, required this.home});
-  final CityTime time, home;
-
-  @override
-  Widget build(BuildContext context) {
-    final city = time.city;
-    final c = worldClockColor(city);
-    final l = time.local;
-    final diff = time.offset - home.offset;
-    final h = diff.inMinutes / 60;
-    final diffLabel = diff == Duration.zero ? 'same' : '${h > 0 ? '+' : '−'}${h.abs() == h.abs().roundToDouble() ? h.abs().round() : h.abs()} h';
-    return Container(
-      key: Key('world-clock-strip-${city.id}'),
-      // BI26121329 (Sconl, 13 Dec 2026): no colour wash inside the card; the country's map sits in a small rounded
-      // chip at the top left whose corner follows the card's (card radius 12 less the 6 of padding).
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: C.surface,
-        border: Border.all(color: c.withValues(alpha: 0.28)),
-      ),
-      padding: const EdgeInsets.fromLTRB(6, 6, 8, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          key: Key('world-clock-map-chip-${city.id}'),
-          width: 58,
-          height: 38,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: C.bgRaised, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.border)),
-          child: CountryMap(cityId: city.id, color: worldMapColor),
-        ),
-        const SizedBox(height: 6),
-        Text(city.city, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: c, fontWeight: FontWeight.w700)),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('${_two(l.hour)}:${_two(l.minute)}',
-              style: T.headline.copyWith(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15, fontFeatures: const [FontFeature.tabularFigures()])),
-        ),
-        Text('$diffLabel · ${time.abbreviation}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
-      ]),
     );
   }
 }
@@ -347,7 +294,7 @@ class _WorldClockSectionState extends State<WorldClockSection> {
       children: [
         Row(children: [
           const Expanded(child: SectionLabel('World clock')),
-          Text('Nairobi ${_two(home.local.hour)}:${_two(home.local.minute)} ${home.abbreviation}',
+          Text('Nairobi ${home.local.hour}:${_two(home.local.minute)} ${home.abbreviation}',
               key: const Key('world-clock-home'), style: T.small.copyWith(color: C.text3)),
           TextButton(
             key: const Key('world-clock-all'),
@@ -355,26 +302,9 @@ class _WorldClockSectionState extends State<WorldClockSection> {
             child: Text('All ${worldCities.length}'),
           ),
         ]),
-        ..._grid(context, main, now, home),
+        _ClockGrid(cities: main, now: now, home: home),
       ],
     );
-  }
-
-  List<Widget> _grid(BuildContext context, List<WorldCity> cities, DateTime now, CityTime home) {
-    if (cities.isEmpty) return const [];
-    final out = <Widget>[WorldClockCard(time: cityTimeAt(cities.first, now), home: home, wide: true)];
-    for (var r = 1; r < cities.length; r += 2) {
-      out.add(const SizedBox(height: 8));
-      out.add(IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: WorldClockCard(time: cityTimeAt(cities[r], now), home: home)),
-          const SizedBox(width: 8),
-          Expanded(
-              child: r + 1 < cities.length ? WorldClockCard(time: cityTimeAt(cities[r + 1], now), home: home) : const SizedBox()),
-        ]),
-      ));
-    }
-    return out;
   }
 
   void _allSheet(BuildContext context) => showAllWorldClocks(context, now: widget.now);
@@ -428,23 +358,7 @@ class _AllClocksState extends State<_AllClocks> {
       final cities = worldCities.where((c) => c.group == g).toList();
       children.add(const SizedBox(height: 14));
       children.add(SectionLabel(label));
-      final first = g == 'main';
-      var i = 0;
-      if (first) {
-        children.add(WorldClockCard(time: cityTimeAt(cities.first, now), home: home, wide: true));
-        i = 1;
-      }
-      for (; i < cities.length; i += 2) {
-        if (i > 0) children.add(const SizedBox(height: 8));
-        children.add(IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: WorldClockCard(time: cityTimeAt(cities[i], now), home: home)),
-            const SizedBox(width: 8),
-            Expanded(
-                child: i + 1 < cities.length ? WorldClockCard(time: cityTimeAt(cities[i + 1], now), home: home) : const SizedBox()),
-          ]),
-        ));
-      }
+      children.add(_ClockGrid(cities: cities, now: now, home: home));
     }
     return ListView(
       key: const Key('world-clock-all-list'),
@@ -455,114 +369,110 @@ class _AllClocksState extends State<_AllClocks> {
   }
 }
 
-/// One city: the time large, seconds small, the zone pill (GST · UTC+4), the country and city, the line on why it is
-/// here, the date, and how far it is from Nairobi. Tap for the full detail.
+/// Cards three across, or two when his text is large.
+class _ClockGrid extends StatelessWidget {
+  const _ClockGrid({required this.cities, required this.now, required this.home});
+  final List<WorldCity> cities;
+  final DateTime now;
+  final CityTime home;
+
+  @override
+  Widget build(BuildContext context) {
+    final across = MediaQuery.textScalerOf(context).scale(10) > 13 ? 2 : 3;
+    return Column(children: [
+      for (var r = 0; r < cities.length; r += across)
+        Padding(
+          padding: EdgeInsets.only(top: r == 0 ? 0 : 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = r; i < r + across; i++) ...[
+              if (i > r) const SizedBox(width: 8),
+              Expanded(child: i < cities.length ? WorldClockCard(time: cityTimeAt(cities[i], now), home: home) : const SizedBox()),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// BI26121607: one city, to Sconl's own drawing (16 Dec 2026, note nhp4gsildtm). The flag fills the top left corner with
+/// no gap and one rounded inner corner; the country's map fills the rest of the upper half; a dotted line; then the city,
+/// the time, and how far it is from Nairobi beside the zone. A tap opens the full detail unless [onTap] says otherwise.
 class WorldClockCard extends StatelessWidget {
-  const WorldClockCard({super.key, required this.time, required this.home, this.wide = false});
+  const WorldClockCard({super.key, required this.time, required this.home, this.onTap});
 
   final CityTime time;
   final CityTime home;
-  final bool wide;
+  final VoidCallback? onTap;
+
+  /// "+1h", "−2h", "+30m", "+0h" for the same time.
+  static String shortDifference(Duration d) {
+    final m = d.inMinutes.abs();
+    final h = m ~/ 60, r = m % 60;
+    return '${d.isNegative ? '−' : '+'}${h == 0 && r > 0 ? '' : '${h}h'}${r == 0 ? '' : '${r}m'}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final city = time.city;
     final c = worldClockColor(city);
     final l = time.local;
-    final pill = Container(
-      key: Key('world-clock-zone-${city.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-      child: Text('${time.abbreviation} · ${time.utcLabel}',
-          style: T.label.copyWith(color: c, fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 0.9)),
-    );
-    final clock = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '${_two(l.hour)}:${_two(l.minute)}'),
-          TextSpan(
-              text: ':${_two(l.second)}',
-              style: TextStyle(fontSize: wide ? 18 : 14, fontWeight: FontWeight.w600, color: C.text3)),
-        ]),
-        key: Key('world-clock-time-${city.id}'),
-        style: T.headline.copyWith(
-            fontSize: wide ? 40 : 30, fontWeight: FontWeight.w800, color: C.text, height: 1.0, letterSpacing: -0.5,
-            fontFeatures: const [FontFeature.tabularFigures()]),
-      ),
-    );
-    final country = Row(children: [
-      Icon(time.isDay ? Icons.wb_sunny_rounded : Icons.nightlight_round, size: 11, color: c),
-      const SizedBox(width: 4),
-      Expanded(
-        child: Text(city.country.toUpperCase(),
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: T.label.copyWith(color: c, fontSize: 9, letterSpacing: 0.8)),
-      ),
-    ]);
-    final name = Text(city.city,
-        maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: (wide ? T.body : T.body2).copyWith(fontWeight: FontWeight.w700, color: C.text, height: 1.2));
-    final about = Text(city.about,
-        key: Key('world-clock-about-${city.id}'), maxLines: 2, overflow: TextOverflow.ellipsis,
-        style: T.tiny.copyWith(color: C.text2, height: 1.35, fontSize: 10.5));
-    final when = Text('${_dayLine(l)} · ${differenceLabel(time.offset, home.offset)}',
-        key: Key('world-clock-diff-${city.id}'), maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: T.small.copyWith(color: C.text3));
-
-    return InkWell(
-      key: Key('world-clock-card-${city.id}'),
-      borderRadius: BorderRadius.circular(Sz.rCard),
-      onTap: () => _detail(context),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(14, wide ? 15 : 10, 10, wide ? 17 : 12),
-        decoration: BoxDecoration(
-          // BI26121329: no gradient inside the country cards.
-          color: C.surface,
-          border: Border.all(color: c.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(Sz.rCard),
+    final clock = '${l.hour}:${_two(l.minute)}';
+    const radius = Radius.circular(Sz.rCard);
+    // Each line keeps its height when a long word shrinks to fit, so cards side by side stay level.
+    Widget line(String s, TextStyle style, {Key? key}) => SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(style.fontSize!) * 1.2,
+          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(s, key: key, maxLines: 1, style: style.copyWith(height: 1.2))),
+        );
+    return Semantics(
+      button: true,
+      label: '${city.city}, $clock, ${differenceLabel(time.offset, home.offset)}',
+      onTap: onTap ?? () => _detail(context),
+      excludeSemantics: true,
+      child: Material(
+        color: C.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.all(radius),
+        child: InkWell(
+          key: Key('world-clock-card-${city.id}'),
+          onTap: onTap ?? () => _detail(context),
+          child: Container(
+            foregroundDecoration: BoxDecoration(borderRadius: const BorderRadius.all(radius), border: Border.all(color: C.border)),
+            child: LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  height: w * 0.54,
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: ClipRect(child: CountryMap(cityId: city.id, color: worldMapColor, span: _mapSpan[city.id] ?? 18, shift: const Offset(0.13, 0.08))),
+                    ),
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      width: w * 0.42,
+                      height: w * 0.25,
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.only(bottomRight: radius),
+                        child: Image.asset('assets/flags/${city.id}.png',
+                            key: Key('world-clock-flag-${city.id}'), fit: BoxFit.cover, alignment: _flagFocus[city.id] ?? Alignment.center, filterQuality: FilterQuality.medium),
+                      ),
+                    ),
+                  ]),
+                ),
+                SizedBox(key: Key('world-clock-dots-${city.id}'), height: 9, child: const CustomPaint(painter: _DotsPainter())),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(w * 0.1, 1, 6, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    line(city.city, T.small.copyWith(color: c, fontWeight: FontWeight.w700)),
+                    line(clock, T.headline.copyWith(fontSize: 24, fontWeight: FontWeight.w800, color: C.text, letterSpacing: -0.3, fontFeatures: const [FontFeature.tabularFigures()]),
+                        key: Key('world-clock-time-${city.id}')),
+                    line('${shortDifference(time.offset - home.offset)}  ${time.abbreviation}', T.tiny.copyWith(color: C.text2), key: Key('world-clock-diff-${city.id}')),
+                  ]),
+                ),
+              ]);
+            }),
+          ),
         ),
-        child: wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 110, maxWidth: 150),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    pill,
-                    const SizedBox(height: 6),
-                    clock,
-                  ]),
-                ),
-                Container(width: 1, height: 66, margin: const EdgeInsets.symmetric(horizontal: 14), color: c.withValues(alpha: 0.25)),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    country,
-                    const SizedBox(height: 2),
-                    name,
-                    const SizedBox(height: 3),
-                    about,
-                    const SizedBox(height: 4),
-                    when,
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(width: 78, height: 66, child: CountryMap(cityId: city.id, color: worldMapColor)),
-              ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Align(alignment: Alignment.topLeft, child: pill)),
-                  SizedBox(width: 56, height: 36, child: CountryMap(cityId: city.id, color: worldMapColor)),
-                ]),
-                const SizedBox(height: 4),
-                clock,
-                const SizedBox(height: 8),
-                country,
-                const SizedBox(height: 2),
-                name,
-                const SizedBox(height: 3),
-                about,
-                const SizedBox(height: 3),
-                when,
-              ]),
       ),
     );
   }
@@ -600,7 +510,7 @@ class WorldClockCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(city.about, style: T.body2.copyWith(color: C.text2)),
           const SizedBox(height: 14),
-          row('Local time', '${_two(l.hour)}:${_two(l.minute)} on ${_dayLine(l)}'),
+          row('Local time', '${l.hour}:${_two(l.minute)} on ${_dayLine(l)}'),
           row('Time zone', '${time.abbreviation} (${time.dst ? 'summer time' : city.std == city.summer ? 'no summer time' : 'standard time'})'),
           row('Offset', '${time.utcLabel} (GMT ${time.utcLabel.substring(3).isEmpty ? '+0' : time.utcLabel.substring(3)})'),
           row('From Nairobi', differenceLabel(time.offset, home.offset)),
@@ -610,4 +520,33 @@ class WorldClockCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Flags whose mark sits at the hoist keep that side when the wide ones are trimmed to the corner.
+const _flagFocus = <String, Alignment>{
+  'dubai': Alignment.centerLeft,
+  'kuwait': Alignment.centerLeft,
+  'doha': Alignment.centerLeft,
+  'johannesburg': Alignment.centerLeft,
+  'istanbul': Alignment.centerLeft,
+  'athens': Alignment.topLeft,
+};
+
+/// Countries too small to see at the usual width are drawn closer.
+const _mapSpan = <String, double>{'kuwait': 9, 'doha': 7};
+
+/// The dotted line between the map and the clock.
+class _DotsPainter extends CustomPainter {
+  const _DotsPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = C.text2;
+    final n = ((size.width - 16) / 7).floor().clamp(2, 200);
+    for (var i = 0; i <= n; i++) {
+      canvas.drawCircle(Offset(8 + (size.width - 16) * i / n, size.height / 2), 1.1, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotsPainter o) => false;
 }
