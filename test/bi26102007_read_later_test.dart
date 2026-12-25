@@ -108,7 +108,7 @@ void main() {
     expect(readLaterCacheTarget('module', 'c1/03 heart.md')!.id, 'c1/03 heart.md');
     expect(readLaterCacheTarget('slate', 'ESTATE.md')!.kind, 'slatedoc');
     expect(readLaterCacheTarget('deck', 'board:b1')!.path, '/api/deck/board/b1/items');
-    expect(readLaterCacheTarget('deck', 'draft:d1')!.kind, 'deckdraft');
+    expect(readLaterCacheTarget('deck', 'draft:d1')!.kind, 'deckdoc');
     expect(readLaterCacheTarget('web', 'https://a.io'), isNull);
   });
 }

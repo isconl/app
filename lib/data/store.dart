@@ -299,6 +299,10 @@ class Store {
   Snapshot get checkpoint => of('checkpoint', '/api/checkpoint');
   Snapshot get opsStatus => of('opsStatus', '/api/ops/status');
   Snapshot get deckStudio => of('deckStudio', '/api/deck/studio');
+  // BI26122541: every document in the tenant, and the archived ones.
+  Snapshot get deckLibrary => of('deckLibrary', '/api/deck/app/library');
+  Snapshot get deckArchive => of('deckArchive', '/api/deck/app/library?archived=1');
+  Snapshot deckDoc(String id) => detail('deckdoc', id, '/api/deck/app/doc/${Uri.encodeComponent(id)}');
 
   // Domains
   Snapshot get jira => of('jira', '/api/jira/issues');
@@ -382,6 +386,8 @@ class Store {
     hostedServices,
     dataHealth,
     wishlist,
+    deckLibrary,
+    deckStudio,
   ];
 
   Future<void> clearAll() async {

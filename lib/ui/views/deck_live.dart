@@ -11,8 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/deck_docs.dart';
 import '../../theme.dart';
-import '../../util/fmt.dart' as fmt;
 import '../brand.dart';
 import '../widgets/common.dart';
 
@@ -26,31 +26,17 @@ class DeckEvent {
   final String id;
 }
 
-/// Drafts touched and documents sent, newest first. [drafts] are `(id, title, updatedAt)`; [sentDocs] are hub's
-/// published documents (`{id,title,space,version,updated}`).
-List<DeckEvent> deckEvents(List<(String, String, DateTime?)> drafts, List<Map<String, dynamic>> sentDocs) {
-  final out = <DeckEvent>[
-    for (final d in drafts)
-      if (d.$3 != null) DeckEvent(d.$3!, d.$2, false, id: d.$1, detail: 'draft updated'),
-    for (final x in sentDocs)
-      if (fmt.parseDate(x['updated']) != null)
-        DeckEvent(fmt.parseDate(x['updated'])!, fmt.s(x['title']), true,
-            id: fmt.s(x['id']),
-            detail: ['sent', fmt.s(x['space']), fmt.s(x['version'])].where((e) => e.isNotEmpty).join(' · ')),
-  ];
-  out.sort((a, b) => b.at.compareTo(a.at));
-  return out;
-}
+/// What changed on deck, newest first: a document edited, or one sent.
+List<DeckEvent> deckEvents(List<DeckDoc> docs) => [
+      for (final d in docs)
+        if (d.updated != null) DeckEvent(d.updated!, d.title, d.sent == 'sent', id: d.id, detail: [d.sent == 'sent' ? 'sent' : 'edited', d.place, d.version].where((e) => e.isNotEmpty).join(' · ')),
+    ]..sort((a, b) => b.at.compareTo(a.at));
 
-/// The "do next" lines, restating deck's own counts: the oldest unapproved draft, boards with work staged, and a quiet
-/// week. At most three.
-List<String> deckDoNext({required int drafts, required int staleDrafts, required int boardsWithWork, required int stagedCards, required int sentThisWeek}) {
-  final out = <String>[];
-  if (staleDrafts > 0) out.add('$staleDrafts ${staleDrafts == 1 ? 'draft has' : 'drafts have'} waited over 3 days for approval');
-  if (boardsWithWork > 0) out.add('$stagedCards ${stagedCards == 1 ? 'card is' : 'cards are'} staged on $boardsWithWork ${boardsWithWork == 1 ? 'board' : 'boards'}, ready to compose');
-  if (sentThisWeek == 0 && drafts > 0) out.add('Nothing sent this week: approve one of $drafts drafts');
-  return out.take(3).toList();
-}
+/// What to do next, from deck's own figures.
+List<String> deckDoNext({required int waiting, required int boardsWithWork, required int stagedCards}) => [
+      if (waiting > 0) '$waiting ${waiting == 1 ? 'document is' : 'documents are'} ready and waiting to send',
+      if (boardsWithWork > 0) '$stagedCards ${stagedCards == 1 ? 'card is' : 'cards are'} staged on $boardsWithWork ${boardsWithWork == 1 ? 'board' : 'boards'}, ready to compose',
+    ];
 
 void openDeckWeb([String path = '']) =>
     launchUrl(Uri.parse('https://deck.qprow.com/$path'), mode: LaunchMode.inAppBrowserView);

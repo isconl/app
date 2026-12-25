@@ -171,7 +171,7 @@ dynamic readLaterMarkLocal(dynamic current, {required String id, required bool r
       final id = ref.contains(':') ? ref.substring(ref.indexOf(':') + 1) : ref;
       return board
           ? (kind: 'deckboard', id: id, path: '/api/deck/board/${Uri.encodeComponent(id)}/items')
-          : (kind: 'deckdraft', id: id, path: '/api/deck/drafts/${Uri.encodeComponent(id)}');
+          : (kind: 'deckdoc', id: id, path: '/api/deck/app/doc/${Uri.encodeComponent(id)}');
   }
   return null;
 }

@@ -7,11 +7,13 @@ import '../../app_scope.dart';
 import '../../data/db.dart';
 import '../../theme.dart';
 import '../brand.dart';
+import '../../data/deck_docs.dart';
+import 'deck_doc.dart';
+import 'deck_library.dart';
 import 'deck_live.dart';
 import '../../util/fmt.dart' as fmt;
 import '../nav_menu.dart' show parseNavGroups;
 import '../widgets/common.dart';
-import '../widgets/reader.dart';
 import '../widgets/space_header.dart';
 import 'github.dart';
 import 'jira.dart';
@@ -196,60 +198,87 @@ class DeckStudio {
   }
 }
 
-/// Deck on the phone, under the shared search: Boards, Drafts and Sent (the approved documents).
-class DeckChannelView extends StatelessWidget {
+/// Deck on the phone (BI26122541): Overview, Documents (every document in the tenant), Boards and Activity.
+class DeckChannelView extends StatefulWidget {
   const DeckChannelView({super.key});
 
-  static const tabLabels = ['Boards', 'Drafts', 'Sent'];
+  static const tabLabels = ['Documents', 'Boards', 'Activity'];
+
+  @override
+  State<DeckChannelView> createState() => _DeckChannelViewState();
+}
+
+class _DeckChannelViewState extends State<DeckChannelView> {
+  final _tabs = SpaceTabController();
+  final _filter = DeckFilterState();
+  List<String> _recent = const [];
+  bool _started = false;
 
   /// BI26122186: deck's own colours (sail brands.json).
   static final _bars = [Brand.deck.accent, Brand.deck.hi, Brand.deck.lo];
 
-  static const _publishedPath = '/api/deck/published';
-
-  /// The search finds a board, a draft or a sent document and opens the tab that holds it.
-  static List<SpaceHit> hitsFor(BuildContext context) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     final store = AppScope.of(context).store;
-    final studio = DeckStudio.parse(store.deckStudio.value);
-    return [
-      for (final b in studio.boards) SpaceHit(title: b.title, subtitle: '${b.staged} staged', tab: 1),
-      for (final d in studio.drafts) SpaceHit(title: d.title, subtitle: 'draft', tab: 2),
-      for (final x in fmt.lm(fmt.m(store.detail('deckpublished', 'all', _publishedPath).value)['documents']))
-        if (fmt.s(x['title']).isNotEmpty) SpaceHit(title: fmt.s(x['title']), subtitle: [fmt.s(x['space']), fmt.s(x['version'])].where((e) => e.isNotEmpty).join(' · '), tab: 3),
-    ];
+    store.deckLibrary.hydrate().then((_) => store.deckLibrary.refresh());
+    _readRecent();
   }
 
-  /// BI26112930: Deck's dashboard. BD26122351 (Sconl, 23 Dec 2026): built out like tide's. It opens on what to do
-  /// next, then what waits on him (drafts not yet approved, oldest first; boards with cards staged), then the figures,
-  /// then the latest sent documents. A tap on a figure opens its rail destination.
-  Widget _overview(BuildContext context, SpaceTabController tabs) {
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _filter.dispose();
+    super.dispose();
+  }
+
+  Future<void> _readRecent() async {
+    final v = (await AppScope.of(context).db.getSnapshot(deckRecentKey))?.$1;
+    if (mounted) setState(() => _recent = [for (final x in v is List ? v : const []) '$x']);
+  }
+
+  Future<void> _open(DeckDoc d) async {
+    await openDeckDoc(context, d.id, d.title);
+    if (mounted) await _readRecent();
+  }
+
+  void _documents(DeckFilter f) {
+    _filter.value = f;
+    _tabs.select(1);
+  }
+
+  /// Where he left off first, then what is ready to go out, then what changed, then the spaces and folders to open.
+  Widget _overview(BuildContext context) {
     final store = AppScope.of(context).store;
-    final sent = store.detail('deckpublished', 'all', _publishedPath);
     return ListenableBuilder(
-      listenable: Listenable.merge([store.deckStudio, sent]),
+      listenable: Listenable.merge([store.deckLibrary, store.deckStudio]),
       builder: (context, _) {
+        final lib = DeckLibrary.parse(store.deckLibrary.value);
         final studio = DeckStudio.parse(store.deckStudio.value);
-        final docs = fmt.lm(fmt.m(sent.value)['documents']);
         final now = DateTime.now();
-        final staged = {for (final b in studio.boards) b.title: b.staged};
-        final bySpace = <String, int>{};
-        for (final d in docs) {
-          final sp = fmt.s(d['space']).isEmpty ? 'other' : fmt.s(d['space']);
-          bySpace[sp] = (bySpace[sp] ?? 0) + 1;
-        }
-        final weekDrafts = studio.drafts.where((d) => d.updatedAt != null && now.difference(d.updatedAt!).inDays < 7).length;
-        bool within(Map<String, dynamic> d, int days) {
-          final u = fmt.parseDate(d['updated']);
-          return u != null && now.difference(u).inDays < days;
-        }
-        final monthSent = docs.where((d) => within(d, 30)).length;
-        final weekSent = docs.where((d) => within(d, 7)).length;
-        final waiting = [...studio.drafts]..sort((a, b) => (a.updatedAt ?? now).compareTo(b.updatedAt ?? now));
-        final stale = waiting.where((d) => d.updatedAt != null && now.difference(d.updatedAt!).inDays > 3).length;
+        final waiting = [for (final d in lib.docs) if (d.sent == 'pending_send') d];
+        final sent = lib.docs.where((d) => d.sent == 'sent').length;
+        final open = lib.docs.where((d) => !d.private).length;
+        final week = lib.docs.where((d) => d.updated != null && now.difference(d.updated!).inDays < 7).length;
+        final again = [for (final id in _recent) ?lib.byId(id)];
         final withWork = [for (final b in studio.boards) if (b.staged > 0) b]..sort((a, b) => b.staged.compareTo(a.staged));
-        final stagedCards = staged.values.fold(0, (a, v) => a + v);
-        final steps = deckDoNext(drafts: studio.drafts.length, staleDrafts: stale, boardsWithWork: withWork.length, stagedCards: stagedCards, sentThisWeek: weekSent);
-        final latest = [...docs]..sort((a, b) => (fmt.parseDate(b['updated']) ?? DateTime(0)).compareTo(fmt.parseDate(a['updated']) ?? DateTime(0)));
+        final stagedCards = studio.boards.fold(0, (a, b) => a + b.staged);
+        final steps = deckDoNext(waiting: waiting.length, boardsWithWork: withWork.length, stagedCards: stagedCards);
+        Widget rows(Key key, List<DeckDoc> docs) => Column(key: key, children: [
+              for (final d in docs)
+                DeckRow(
+                  title: d.title,
+                  line: [if (d.place.isNotEmpty) d.place, d.status].join(' · '),
+                  icon: d.private ? Icons.description_rounded : Icons.link_rounded,
+                  trailing: d.updated == null ? '' : fmt.ago(d.updated!.toIso8601String()),
+                  onTap: () => _open(d),
+                ),
+            ]);
+        Widget places(Key key, Map<String, int> of, IconData icon, DeckFilter Function(String) to) => Column(key: key, children: [
+              for (final e in of.entries.take(8)) DeckRow(title: e.key, line: fmt.plural(e.value, 'document'), icon: icon, onTap: () => _documents(to(e.key))),
+            ]);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
           child: SpaceDashboard(
@@ -257,38 +286,24 @@ class DeckChannelView extends StatelessWidget {
             key: const Key('deck-dashboard'),
             top: steps.isEmpty ? null : DeckDoNext(steps),
             hero: DashHero(
-              main: DashStat(label: 'drafts', value: studio.drafts.length.toDouble(), icon: Icons.edit_document, color: Brand.deck.accent,
-                  sub: '${studio.boards.length} boards', onTap: () => tabs.select(2)),
-              second: DashStat(label: 'staged', value: stagedCards.toDouble(), icon: Icons.view_kanban_rounded, color: Brand.deck.hi, onTap: () => tabs.select(1)),
+              main: DashStat(label: 'documents', value: lib.total.toDouble(), icon: Icons.description_rounded, color: Brand.deck.accent,
+                  sub: '${fmt.plural(lib.spaces.length, 'space')} · $week changed this week', onTap: () => _documents(const DeckFilter())),
+              second: DashStat(label: 'staged', value: stagedCards.toDouble(), icon: Icons.view_kanban_rounded, color: Brand.deck.hi, onTap: () => _tabs.select(2)),
             ),
             side: [
-              DashStat(label: 'Sent', value: docs.length.toDouble(), icon: Icons.send_rounded, color: Brand.deck.hi, onTap: () => tabs.select(3)),
-              DashStat(label: 'Boards', value: studio.boards.length.toDouble(), icon: Icons.dashboard_customize_rounded, color: Brand.deck.lo, onTap: () => tabs.select(1)),
+              DashStat(label: 'Open by link', value: open.toDouble(), icon: Icons.link_rounded, color: Brand.deck.hi, onTap: () => _documents(const DeckFilter(sharing: 'shared'))),
+              DashStat(label: 'Boards', value: studio.boards.length.toDouble(), icon: Icons.dashboard_customize_rounded, color: Brand.deck.lo, onTap: () => _tabs.select(2)),
             ],
             tri: [
-              DashStat(label: 'drafts, 7 days', value: weekDrafts.toDouble(), color: C.text, onTap: () => tabs.select(4)),
-              DashStat(label: 'waiting 3+ days', value: stale.toDouble(), color: stale > 0 ? C.amber : C.text2, onTap: () => tabs.select(2)),
-              DashStat(label: 'sent, 30 days', value: monthSent.toDouble(), color: Brand.deck.hi, onTap: () => tabs.select(3)),
+              DashStat(label: 'waiting to send', value: waiting.length.toDouble(), color: waiting.isEmpty ? C.text2 : C.amber, onTap: () => _documents(const DeckFilter(status: 'pending_send'))),
+              DashStat(label: 'sent', value: sent.toDouble(), color: Brand.deck.hi, onTap: () => _documents(const DeckFilter(status: 'sent'))),
+              DashStat(label: 'private', value: (lib.docs.length - open).toDouble(), color: C.text, onTap: () => _documents(const DeckFilter(sharing: 'private'))),
             ],
             blocks: [
+              if (again.isNotEmpty)
+                DashBlock(section: 'Continue', lead: true, title: 'Where you left off', accent: Brand.deck.accent, child: rows(const Key('deck-continue'), again.take(3).toList())),
               if (waiting.isNotEmpty)
-                DashBlock(
-                  section: 'Needs you',
-                  lead: true,
-                  title: '${waiting.length} ${waiting.length == 1 ? 'draft waits' : 'drafts wait'} for approval',
-                  caption: 'Oldest first. Tap one to read it.',
-                  accent: stale > 0 ? C.amber : Brand.deck.accent,
-                  child: Column(key: const Key('deck-needs-you'), children: [
-                    for (final d in waiting.take(4))
-                      DeckRow(
-                        title: d.title,
-                        line: 'draft',
-                        trailing: d.updatedAt == null ? '' : _ago(d.updatedAt!, now),
-                        warm: d.updatedAt != null && now.difference(d.updatedAt!).inDays > 3,
-                        onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckDraftScreen(id: d.id, title: d.title))),
-                      ),
-                  ]),
-                ),
+                DashBlock(section: 'Needs you', title: 'Waiting to send', accent: C.amber, onTap: () => _documents(const DeckFilter(status: 'pending_send')), child: rows(const Key('deck-waiting'), waiting.take(4).toList())),
               if (withWork.isNotEmpty)
                 DashBlock(
                   title: 'Ready to compose',
@@ -305,25 +320,14 @@ class DeckChannelView extends StatelessWidget {
                       ),
                   ]),
                 ),
-              if (latest.isNotEmpty)
-                DashBlock(
-                  section: 'Sent',
-                  title: 'Latest sent',
-                  caption: 'The newest approved documents. Tap for all of them.',
-                  accent: Brand.deck.hi,
-                  onTap: () => tabs.select(3),
-                  child: Column(key: const Key('deck-latest'), children: [
-                    for (final x in latest.take(3))
-                      DeckRow(
-                        title: fmt.s(x['title']),
-                        line: [fmt.s(x['space']), fmt.s(x['version'])].where((e) => e.isNotEmpty).join(' · '),
-                        icon: Icons.send_rounded,
-                        trailing: fmt.parseDate(x['updated']) == null ? '' : _ago(fmt.parseDate(x['updated'])!, now),
-                      ),
-                  ]),
-                ),
-              if (bySpace.isNotEmpty)
-                DashBlock(title: 'Sent by space', accent: Brand.deck.lo, child: DashBreakdown(items: bySpace, colors: _bars)),
+              if (lib.docs.isNotEmpty)
+                DashBlock(title: 'Changed last', caption: 'Tap for every document.', accent: Brand.deck.hi, onTap: () => _documents(const DeckFilter()), child: rows(const Key('deck-latest'), lib.docs.take(4).toList())),
+              if (lib.spaces.isNotEmpty)
+                DashBlock(title: 'Spaces', accent: Brand.deck.lo, child: places(const Key('deck-spaces'), lib.spaces, Icons.workspaces_rounded, (s) => DeckFilter(space: s))),
+              if (lib.folders.isNotEmpty)
+                DashBlock(title: 'Folders', accent: Brand.deck.lo, child: places(const Key('deck-folders'), lib.folders, Icons.folder_rounded, (s) => DeckFilter(folder: s))),
+              if (studio.boards.length > 1)
+                DashBlock(title: 'Staged by board', accent: Brand.deck.lo, child: DashBreakdown(items: {for (final b in studio.boards) b.title: b.staged}, colors: _bars)),
             ],
           ),
         );
@@ -331,42 +335,29 @@ class DeckChannelView extends StatelessWidget {
     );
   }
 
-  /// BD26122351: every draft touched and every document sent, day by day.
-  Widget _activityTab(BuildContext context) {
+  /// BD26122351: what changed on deck, day by day; the newest 100.
+  Widget _activity(BuildContext context) {
     final store = AppScope.of(context).store;
-    final sent = store.detail('deckpublished', 'all', _publishedPath);
     return ListenableBuilder(
-      listenable: Listenable.merge([store.deckStudio, sent]),
+      listenable: store.deckLibrary,
       builder: (context, _) {
-        final studio = DeckStudio.parse(store.deckStudio.value);
-        final events = deckEvents([for (final d in studio.drafts) (d.id, d.title, d.updatedAt)], fmt.lm(fmt.m(sent.value)['documents']));
+        final events = deckEvents(DeckLibrary.parse(store.deckLibrary.value).docs).take(100).toList();
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-          child: DeckActivityList(events, onOpen: (e) {
-            if (!e.sent) Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckDraftScreen(id: e.id, title: e.title)));
-          }),
+          child: DeckActivityList(events, onOpen: (e) => openDeckDoc(context, e.id, e.title)),
         );
       },
     );
   }
 
-  static const _empty = EmptyState('QDeck is not connected yet', 'Boards and drafts appear here once the hub serves the studio.', icon: Icons.dashboard_customize_rounded);
-
-  Widget _studioTab(BuildContext context, {required bool boards}) {
-    final services = AppScope.of(context);
-    return SnapshotView(
-      snapshot: services.store.deckStudio,
-      empty: _empty,
-      builder: (context, data) {
-        final studio = DeckStudio.parse(data);
-        if (studio.isEmpty) {
-          return const EmptyState('Nothing in the studio', 'Boards and drafts appear here as they are made.', icon: Icons.dashboard_customize_rounded);
-        }
-        final now = DateTime.now();
-        if (boards) {
-          if (studio.boards.isEmpty) return const EmptyState('No boards', 'Live-editable boards appear here.', icon: Icons.dashboard_customize_rounded);
+  Widget _boards(BuildContext context) => SnapshotView(
+        snapshot: AppScope.of(context).store.deckStudio,
+        empty: const EmptyState('No boards yet', 'Boards appear here as they are made on deck.', icon: Icons.dashboard_customize_rounded),
+        builder: (context, data) {
+          final boards = DeckStudio.parse(data).boards;
+          if (boards.isEmpty) return const EmptyState('No boards yet', 'Boards appear here as they are made on deck.', icon: Icons.dashboard_customize_rounded);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final b in studio.boards)
+            for (final b in boards)
               Padding(
                 padding: const EdgeInsets.only(bottom: Sz.cardGap),
                 child: Panel(
@@ -379,105 +370,25 @@ class DeckChannelView extends StatelessWidget {
                 ),
               ),
           ]);
-        }
-        if (studio.drafts.isEmpty) return const EmptyState('No drafts', 'Documents that are not yet approved appear here.', icon: Icons.edit_note_rounded);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final d in studio.drafts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Sz.cardGap),
-              child: Panel(
-                key: ValueKey('draft-${d.id}'),
-                onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckDraftScreen(id: d.id, title: d.title))),
-                child: Row(children: [
-                  Expanded(child: Text(d.title, style: T.body2.copyWith(color: C.text))),
-                  Text(d.updatedAt == null ? '' : 'updated ${_ago(d.updatedAt!, now)}', style: T.monoSmall),
-                ]),
-              ),
-            ),
-        ]);
-      },
-    );
-  }
-
-  Widget _sentTab(BuildContext context) {
-    final snap = AppScope.of(context).store.detail('deckpublished', 'all', _publishedPath);
-    return SnapshotView(
-      snapshot: snap,
-      empty: const EmptyState('Nothing sent yet', 'Approved documents appear here.', icon: Icons.send_rounded),
-      builder: (context, data) {
-        final docs = fmt.lm(fmt.m(data)['documents']);
-        if (docs.isEmpty) return const EmptyState('Nothing sent yet', 'Approved documents appear here.', icon: Icons.send_rounded);
-        final now = DateTime.now();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final x in docs)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Sz.cardGap),
-              child: Panel(
-                key: ValueKey('sent-${fmt.s(x['id'])}'),
-                child: Row(children: [
-                  Expanded(child: Text(fmt.s(x['title']), style: T.body2.copyWith(color: C.text))),
-                  Text(
-                    [fmt.s(x['version']), if (fmt.parseDate(x['updated']) != null) _ago(fmt.parseDate(x['updated'])!, now)].where((e) => e.isNotEmpty).join(' · '),
-                    style: T.monoSmall,
-                  ),
-                ]),
-              ),
-            ),
-        ]);
-      },
-    );
-  }
+        },
+      );
 
   @override
-  Widget build(BuildContext context) => _DeckSpace(view: this);
+  Widget build(BuildContext context) => SpaceView(
+        space: 'deck',
+        searchHint: 'Search every document and board',
+        onSearch: (c) => Navigator.push<void>(c, MaterialPageRoute(builder: (_) => const DeckSearchScreen())),
+        controller: _tabs,
+        tabs: [
+          SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context)),
+              actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb())),
+          SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter)),
+          SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
+          SpaceTab(DeckChannelView.tabLabels[2], _activity(context)),
+        ],
+      );
 }
 
-/// Holds the rail's controller so a figure on the Overview can open its destination.
-class _DeckSpace extends StatefulWidget {
-  const _DeckSpace({required this.view});
-  final DeckChannelView view;
-  @override
-  State<_DeckSpace> createState() => _DeckSpaceState();
-}
-
-class _DeckSpaceState extends State<_DeckSpace> {
-  final _tabs = SpaceTabController();
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final v = widget.view;
-    return SpaceView(
-      space: 'deck',
-      searchHint: 'Search boards, drafts and sent documents',
-      hits: DeckChannelView.hitsFor,
-      controller: _tabs,
-      tabs: [
-        // BI26112930: Deck lands on its dashboard; the tenant link line sits on top of it, where it is seen first.
-        // BD26122351: Overview first, Activity last, like tide.
-        SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', v._overview(context, _tabs)),
-            actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb())),
-        SpaceTab(DeckChannelView.tabLabels[0], v._studioTab(context, boards: true)),
-        SpaceTab(DeckChannelView.tabLabels[1], v._studioTab(context, boards: false)),
-        SpaceTab(DeckChannelView.tabLabels[2], v._sentTab(context)),
-        SpaceTab('Activity', v._activityTab(context)),
-      ],
-    );
-  }
-}
-
-String _ago(DateTime t, DateTime now) {
-  final d = now.difference(t);
-  if (d.inMinutes < 1) return 'just now';
-  if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-  if (d.inHours < 48) return '${d.inHours}h ago';
-  return '${d.inDays}d ago';
-}
 
 /// One staged card on a board, as `GET /api/deck/board/<id>/items` serves it.
 class DeckCard {
@@ -566,27 +477,14 @@ class _DeckBoardScreenState extends State<DeckBoardScreen> {
   }
 }
 
-/// A draft, read-only.
+/// A document opened from the Docket or from Read later: deck's own document screen.
 class DeckDraftScreen extends StatelessWidget {
   const DeckDraftScreen({super.key, required this.id, required this.title});
   final String id;
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final services = AppScope.of(context);
-    final snap = services.store.detail('deckdraft', id, '/api/deck/drafts/${Uri.encodeComponent(id)}');
-    return Scaffold(
-      backgroundColor: C.bg,
-      // BI26102007: a draft can be saved to read later.
-      appBar: AppBar(title: Text(title, overflow: TextOverflow.ellipsis), actions: [ReadLaterButton(source: 'deck', ref: 'draft:$id', title: title)]),
-      body: SnapshotView(
-        snapshot: snap,
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 56),
-        builder: (context, data) => ReadingSurface(children: [ReadingBody(fmt.s(fmt.m(data)['content']))]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DeckDocScreen(id: id, title: title);
 }
 
 /// BI26112930: Tools' dashboard. The square is Jira work open, overdue beneath; beside it GitHub notifications and
