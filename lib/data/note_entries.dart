@@ -14,7 +14,7 @@
 library;
 
 class NoteEntry {
-  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = '', this.attachments = const [], this.tags = const []});
+  const NoteEntry({required this.id, required this.text, this.anchor, this.quote = '', this.created, this.edited, this.where = '', this.lat, this.lon, this.distilled = '', this.row = '', this.attachments = const [], this.tags = const [], this.locked = false, this.released = false});
   final String id;
   final String text;
   final int? anchor;
@@ -47,10 +47,20 @@ class NoteEntry {
   /// ideas, journals; more than one allowed). Written on the marker as `tags=slate|ideas`.
   final List<String> tags;
 
+  /// BI26122540: the padlock. A locked entry never carries words here: only which note it is and when ([PrivateNotes] has the
+  /// rest, behind his fingerprint). [released] travels once (`locked=0`), to tell the server he unlocked it.
+  final bool locked, released;
+
+  /// This entry with its words, place, quote, files and tags taken out.
+  NoteEntry toLocked({String? id}) => NoteEntry(id: id ?? this.id, text: privateNoteStub, anchor: anchor, created: created, edited: edited, distilled: distilled, row: row, locked: true);
+
   NoteEntry copyWith({String? text, DateTime? edited, List<String>? attachments, List<String>? tags}) => NoteEntry(
       id: id, text: text ?? this.text, anchor: anchor, quote: quote, created: created, edited: edited ?? this.edited, where: where, lat: lat, lon: lon, distilled: distilled, row: row,
-      attachments: attachments ?? this.attachments, tags: tags ?? this.tags);
+      attachments: attachments ?? this.attachments, tags: tags ?? this.tags, locked: locked, released: released);
 }
+
+/// All a locked note says in the module's text, on the server's file and in any export.
+const privateNoteStub = '[private note]';
 
 final _marker = RegExp(r'^<!-- note ([^\n]*?) -->[ \t]*$', multiLine: true);
 final _attr = RegExp(r'(\w+)=("((?:[^"\\]|\\.)*)"|\S+)');
@@ -75,9 +85,23 @@ List<NoteEntry> parseNoteEntries(String text) {
     for (final a in _attr.allMatches(m.group(1)!)) {
       attrs[a.group(1)!] = a.group(3) != null ? _unesc(a.group(3)!) : a.group(2)!;
     }
+    final body = text.substring(m.end, end).trim();
+    if (attrs['locked'] == '1' || body == privateNoteStub) {
+      out.add(NoteEntry(
+        id: attrs['id'] ?? 'e$i',
+        text: privateNoteStub,
+        anchor: int.tryParse(attrs['anchor'] ?? ''),
+        created: DateTime.tryParse(attrs['created'] ?? ''),
+        edited: DateTime.tryParse(attrs['edited'] ?? ''),
+        distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
+        row: RegExp(r'^[A-Z]{1,3}\d{6,10}[a-z]?$').hasMatch(attrs['row'] ?? '') ? attrs['row']! : '',
+        locked: true,
+      ));
+      continue;
+    }
     out.add(NoteEntry(
       id: attrs['id'] ?? 'e$i',
-      text: text.substring(m.end, end).trim(),
+      text: body,
       anchor: int.tryParse(attrs['anchor'] ?? ''),
       quote: attrs['quote'] ?? '',
       created: DateTime.tryParse(attrs['created'] ?? ''),
@@ -88,6 +112,7 @@ List<NoteEntry> parseNoteEntries(String text) {
       distilled: RegExp(r'^[a-z]{1,12}$').hasMatch(attrs['distilled'] ?? '') ? attrs['distilled']! : '',
       row: RegExp(r'^[A-Z]{1,3}\d{6,10}[a-z]?$').hasMatch(attrs['row'] ?? '') ? attrs['row']! : '',
       attachments: (attrs['att'] ?? '').split('|').where((x) => x.trim().isNotEmpty).toList(),
+      released: attrs['locked'] == '0',
       tags: (attrs['tags'] ?? '').split('|').where((x) => RegExp(r'^[a-z][a-z0-9-]{0,23}$').hasMatch(x)).toList(),
     ));
   }
@@ -103,19 +128,23 @@ String serializeNoteEntries(List<NoteEntry> entries) {
   final b = StringBuffer();
   for (final e in kept) {
     if (b.isNotEmpty) b.write('\n\n');
+    // A locked entry is written as its stub whatever the caller put in it.
+    final open = !e.locked;
     b.write('<!-- note id=${e.id}');
     if (e.anchor != null) b.write(' anchor=${e.anchor}');
     if (e.created != null) b.write(' created=${_iso(e.created!)}');
     if (e.edited != null) b.write(' edited=${_iso(e.edited!)}');
-    if (e.quote.isNotEmpty) b.write(' quote="${_esc(e.quote)}"');
-    if (e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
-    if (e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
+    if (open && e.quote.isNotEmpty) b.write(' quote="${_esc(e.quote)}"');
+    if (open && e.where.isNotEmpty) b.write(' where="${_esc(e.where)}"');
+    if (open && e.lat != null && e.lon != null) b.write(' lat=${e.lat!.toStringAsFixed(6)} lon=${e.lon!.toStringAsFixed(6)}');
     if (e.distilled.isNotEmpty) b.write(' distilled=${e.distilled}');
     if (e.row.isNotEmpty) b.write(' row=${e.row}');
-    if (e.attachments.isNotEmpty) b.write(' att="${_esc(e.attachments.join('|'))}"');
-    if (e.tags.isNotEmpty) b.write(' tags=${e.tags.join('|')}');
+    if (open && e.attachments.isNotEmpty) b.write(' att="${_esc(e.attachments.join('|'))}"');
+    if (open && e.tags.isNotEmpty) b.write(' tags=${e.tags.join('|')}');
+    if (e.locked) b.write(' locked=1');
+    if (open && e.released) b.write(' locked=0');
     b.write(' -->\n');
-    b.write(e.text.trim());
+    b.write(open ? e.text.trim() : privateNoteStub);
   }
   return b.toString();
 }
@@ -125,6 +154,7 @@ String readableNoteText(String text) {
   final es = parseNoteEntries(text);
   if (es.length == 1 && es.first.id == 'legacy') return es.first.text;
   return es.map((e) {
+    if (e.locked) return [if (e.created != null) noteTime(e.created!), 'Private note'].join(' · ');
     final head = [
       if (e.created != null) noteTime(e.created!),
       if (e.edited != null) 'edited',

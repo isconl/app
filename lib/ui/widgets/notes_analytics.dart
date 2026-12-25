@@ -46,13 +46,13 @@ List<NotePoint> notePointsOf(List<LessonNote> notes, {Map<String, int> writeMs =
       out.add(NotePoint(
         id: e.id,
         at: at,
-        words: noteWordCount(text),
+        words: e.locked ? 0 : noteWordCount(text),
         space: space.isEmpty ? 'Other' : space,
         course: course,
         courseTitle: title,
         distilled: e.distilled,
         writeMs: writeMs[e.id] ?? 0,
-        preview: flat.length > 140 ? '${flat.substring(0, 140)}…' : flat,
+        preview: e.locked ? 'Private note' : flat.length > 140 ? '${flat.substring(0, 140)}…' : flat,
       ));
     }
   }

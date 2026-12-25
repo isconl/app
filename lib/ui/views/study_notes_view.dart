@@ -229,8 +229,35 @@ class _StudyNotesViewState extends State<StudyNotesView> {
         ),
       );
 
+  /// BI26122540: a padlocked page in the list: the padlock and its date, nothing else. A tap asks for the fingerprint.
+  Widget _lockedCard(_Page p, String key) => Padding(
+        key: Key('note-$key'),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: C.panel,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _openPage(p),
+            child: Container(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Row(children: [
+                const Icon(Icons.lock_rounded, size: 16, color: C.amber),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(p.entry.created == null ? 'Private note' : noteLongStamp(p.entry.created!),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body2.copyWith(color: C.text2)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _pageCard(_Page p) {
     final key = '${p.note.course}/${p.note.file}#${p.entry.id}';
+    if (p.entry.locked) return _lockedCard(p, key);
     final open = _expanded == key;
     final words = noteWordCount(p.entry.text);
     final stamp = [if (p.entry.created != null) noteLongStamp(p.entry.created!), p.spot.place].join(' · ');
@@ -409,7 +436,7 @@ class _StudyNotesViewState extends State<StudyNotesView> {
     final spaces = counts.keys.toList()..sort();
     final shown = [
       for (final p in all)
-        if ((_space == 'All' || p.spot.space == _space) && _matches(p.spot.heading, p.entry.text, p.spot.place)) p
+        if ((_space == 'All' || p.spot.space == _space) && !(p.entry.locked && _query.isNotEmpty) && _matches(p.spot.heading, p.entry.text, p.spot.place)) p
     ];
     // BI26121103: the last seven days day by day, open; older notes folded by week, Equicycle cycle and year.
     final groups = groupNotes<_Page>(shown, (p) => p.at, now: DateTime.now(), years: EquicycleYears.instance.years);

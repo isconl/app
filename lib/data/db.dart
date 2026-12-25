@@ -764,6 +764,14 @@ class AppDb {
     return at;
   }
 
+  /// BI26122540: what is overwritten in this database is zeroed on disk from here on, so a note's words do not linger in free
+  /// pages once it is locked.
+  Future<void> eraseOverwritten() async {
+    try {
+      await _db.rawQuery('PRAGMA secure_delete = ON');
+    } catch (_) {}
+  }
+
   /// Takes a note that came from the server into the phone, already synced.
   Future<void> adoptLessonNoteFromServer({
     required String course,

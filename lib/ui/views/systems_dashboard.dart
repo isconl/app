@@ -46,7 +46,7 @@ Future<TodayFigures> computeTodayFigures(AppServices services) async {
   try {
     var n = 0;
     for (final row in await services.db.allLessonNotes()) {
-      n += parseNoteEntries(fmt.s(row['text'])).where((e) => !e.isDistilled).length;
+      n += parseNoteEntries(fmt.s(row['text'])).where((e) => !e.isDistilled && !e.locked).length;
     }
     pending = n;
   } catch (_) {}

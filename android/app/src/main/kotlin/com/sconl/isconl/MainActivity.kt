@@ -122,6 +122,12 @@ class MainActivity : AudioServiceFragmentActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
+                // BI26122540: a private note is on screen.
+                "hideScreen" -> {
+                    val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
+                    if (call.argument<Boolean>("on") == true) window.addFlags(secure) else window.clearFlags(secure)
+                    result.success(true)
+                }
                 // BI26112929: the player's state for the quick-settings media tile.
                 "mediaState" -> {
                     MediaTileState.save(

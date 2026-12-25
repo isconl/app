@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 import '../api/client.dart';
 import '../data/db.dart';
 import '../data/outbox.dart';
+import '../data/private_notes.dart';
 import 'prefetch_worker.dart' show prefetchDispatcher;
 import 'session.dart';
 
@@ -44,6 +45,7 @@ Future<bool> runNotesSyncBackground() async {
         // A refusal for one note does not hold back the others; the app shows it in the notes view.
       }
     }
+    await PrivateNotes(apiOf: apiOf).pushAll(mark: false);
     await OutboxService(db, apiOf).drain();
   } catch (_) {
     // Swallowed on purpose, as in the prefetch task: the next run tries again.

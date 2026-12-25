@@ -10,6 +10,7 @@ import 'data/progress_sync.dart';
 import 'data/analytics.dart';
 import 'data/db.dart';
 import 'data/lesson_notes.dart';
+import 'data/private_notes.dart';
 import 'data/modules.dart';
 import 'data/mutations.dart';
 import 'data/outbox.dart';
@@ -130,6 +131,9 @@ class AppServices {
     final sms = SmsIngest(apiOf);
     final updater = UpdateService(apiOf);
     final lessonNotes = LessonNotesRepository(apiOf: apiOf, mutations: mutations, db: db);
+    // BI26122540: the padlocked notes travel on their own, before the module notes that only carry their stubs.
+    final privateNotes = PrivateNotes.instance = PrivateNotes(apiOf: apiOf, db: db);
+    sync.pushers.add(privateNotes.sync);
     sync.pushers.add(lessonNotes.pushAll);
     // BI26122171: module progress made on this phone goes up on every sync until the server confirms it.
     sync.pushers.add(ProgressSync(apiOf: apiOf, db: db).pushAll);

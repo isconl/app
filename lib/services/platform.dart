@@ -20,6 +20,16 @@ class PlatformBridge {
   /// BI26100138: the widget or an icon shortcut opened the app while it was running: "capture", "voice" or "today".
   void Function(String action)? onWidgetAction;
 
+  /// BI26122540: while on, Android takes no screenshot of the app and shows a blank card for it in recent apps.
+  Future<void> hideScreen(bool on) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('hideScreen', {'on': on});
+    } catch (_) {
+      // Not on Android (tests, desktop).
+    }
+  }
+
   void init() {
     if (kIsWeb) return;
     _channel.setMethodCallHandler((call) async {

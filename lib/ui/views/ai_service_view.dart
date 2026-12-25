@@ -15,13 +15,14 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 
-/// The notes written on [day] across every module and space, oldest first, as the distiller takes them. Pure, tested.
+/// The notes written on [day] across every module and space, oldest first, as the distiller takes them. A padlocked note is
+/// never among them (BI26122540). Pure, tested.
 List<Map<String, String>> notesOfDay(List<LessonNote> notes, DateTime day) {
   final out = <(DateTime, Map<String, String>)>[];
   for (final n in notes) {
     for (final e in parseNoteEntries(n.text)) {
       final at = e.created?.toLocal();
-      if (at == null || e.text.trim().isEmpty || at.year != day.year || at.month != day.month || at.day != day.day) continue;
+      if (e.locked || at == null || e.text.trim().isEmpty || at.year != day.year || at.month != day.month || at.day != day.day) continue;
       final hm = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
       out.add((at, {'id': e.id, 'at': hm, 'text': e.text.trim()}));
     }

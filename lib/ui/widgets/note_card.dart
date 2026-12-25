@@ -14,6 +14,7 @@ import '../../data/lesson_notes.dart';
 import '../../data/mutations.dart' show MutationResult;
 import '../../data/note_entries.dart';
 import '../../data/note_time.dart';
+import '../../data/private_notes.dart';
 import '../../services/note_attachments.dart';
 import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
@@ -79,12 +80,16 @@ class NoteCard extends StatefulWidget {
     this.repository,
     this.now,
     this.entryId,
+    this.privateNotes,
   }) : spot =
            spot ??
            NoteSpot(space: 'iSpark', title: title ?? '', course: course, file: file, anchor: anchor, quote: quote);
 
   final NoteSpot spot;
   final LessonNotesRepository? repository;
+
+  /// For tests; the app's own ([PrivateNotes.instance]) otherwise.
+  final PrivateNotes? privateNotes;
 
   /// Open on this page (from the notes list) instead of the newest one in the place.
   final String? entryId;
@@ -96,7 +101,7 @@ class NoteCard extends StatefulWidget {
   State<NoteCard> createState() => _NoteCardState();
 }
 
-class _NoteCardState extends State<NoteCard> {
+class _NoteCardState extends State<NoteCard> with WidgetsBindingObserver {
   static const _localDelay = Duration(milliseconds: 700);
   static const _sendDelay = Duration(seconds: 4);
 
@@ -113,6 +118,25 @@ class _NoteCardState extends State<NoteCard> {
 
   /// BI26122351: tags picked before the page has words; they go onto the entry the moment it exists.
   List<String> _pendingTags = const [];
+  /// BI26122540: the padlock. The entry of a locked page never holds its words; they are here, only while the page is open
+  /// after his fingerprint, and go as soon as he turns the page, closes the card or leaves the app.
+  PrivateNote? _secret;
+  bool _secretDirty = false;
+  bool _pendingLock = false;
+  bool _asking = false;
+  String? _lockError;
+  PrivateNotes? get _private => widget.privateNotes ?? PrivateNotes.instance;
+
+  bool get _onLocked => _current?.locked ?? false;
+
+  /// A locked page still closed: the field and the tools give way to the padlock.
+  bool get _shut => _onLocked && _secret?.id != _currentId;
+
+  /// Whether the page's words must stay off screenshots and recent apps.
+  void _guardScreen() => unawaited(_private?.hideScreen(_pendingLock || (_onLocked && !_shut)) ?? Future<void>.value());
+
+  String _wordsOf(NoteEntry? e) => e == null ? '' : (e.locked ? (_secret?.id == e.id ? _secret!.text : '') : e.text);
+
   String _savedText = '';
   String _lastText = '';
   NoteCardState _state = NoteCardState.loading;
@@ -134,6 +158,7 @@ class _NoteCardState extends State<NoteCard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // BI26120611: a precise fix for the note's metadata, read in the background while the card is open.
     unawaited(NoteLocation.instance.refresh());
     _controller.addListener(_onChanged);
@@ -146,24 +171,77 @@ class _NoteCardState extends State<NoteCard> {
     _repo();
   }
 
+  /// He left the app: whatever private page is open is kept and shut. (Asking for the phone's PIN also leaves the app for a
+  /// moment, but then the page is still shut.)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused && state != AppLifecycleState.hidden) return;
+    if (_secret == null && !_pendingLock) return;
+    _localTimer?.cancel();
+    _sendTimer?.cancel();
+    _applyField();
+    unawaited(_persist(send: true).catchError((_) => MutationResult.queued()));
+    if (_onLocked) setState(_shutSecret);
+  }
+
+  void _shutSecret() {
+    _secret = null;
+    _secretDirty = false;
+    _lockError = null;
+    if (_onLocked) {
+      _setField('');
+      _focus.unfocus();
+    }
+    _guardScreen();
+  }
+
+  /// Everything unsaved, words first: a private page is kept (and read back) before the module's text, which only carries
+  /// its stub, is written over what was there.
+  /// One at a time: a second save must not write the stub while the first is still finding out whether the words are safe.
+  Future<void> _saving = Future.value();
+  String? _keptId;
+  int _keptAt = 0;
+
+  Future<MutationResult> _persist({bool send = false}) {
+    final repo = _repo(), private = _private, secret = _secretDirty ? _secret : null;
+    final text = serializeNoteEntries(_entries), course = _course, file = _file, anchor = _spot.anchor, title = _title;
+    final run = _saving.then((_) async {
+      if (secret != null && private != null && !(_keptId == secret.id && _keptAt == secret.at)) {
+        try {
+          await private.save(secret);
+        } catch (_) {
+          if (mounted) setState(() => _lockError = 'This phone could not keep the private note. Keep this page open and try the sync button.');
+          rethrow;
+        }
+        _keptId = secret.id;
+        _keptAt = secret.at;
+        if (_secret?.id == secret.id && _secret?.at == secret.at) _secretDirty = false;
+        if (send) unawaited(private.pushAll());
+      }
+      if (send) return repo.saveNote(course: course, file: file, text: text, anchor: anchor, title: title);
+      await repo.saveDraft(course: course, file: file, text: text, anchor: anchor, title: title);
+      return MutationResult.queued();
+    });
+    _saving = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _localTimer?.cancel();
     _sendTimer?.cancel();
     final repo = _repoRef;
     if (repo != null && _state != NoteCardState.loading) {
       _applyField();
       final text = serializeNoteEntries(_entries);
-      if (text != _savedText) {
-        unawaited(
-          repo
-              .saveNote(course: _course, file: _file, text: text, anchor: _spot.anchor, title: _title)
-              .catchError((_) => MutationResult.queued()),
-        );
+      if (text != _savedText || _secretDirty) {
+        unawaited(_persist(send: true).catchError((_) => MutationResult.queued()));
       } else if (_state == NoteCardState.savedLocal) {
         unawaited(repo.pushOne(course: _course, file: _file).catchError((_) => MutationResult.queued()));
       }
     }
+    if (_secret != null || _pendingLock) unawaited(_private?.hideScreen(false) ?? Future<void>.value());
     NoteTime.instance.pause();
     _controller.removeListener(_onChanged);
     _controller.dispose();
@@ -194,7 +272,7 @@ class _NoteCardState extends State<NoteCard> {
       final text = note?.text ?? '';
       // Typing has started, or nothing changed: the phone's copy stands, the next save carries it.
       if (text == _savedText || _state == NoteCardState.typing || _state == NoteCardState.savedLocal) return;
-      if (_controller.text != (_current?.text ?? '')) return;
+      if (_controller.text != _wordsOf(_current)) return;
       _show(text, focus: false);
     } catch (_) {}
   }
@@ -208,14 +286,20 @@ class _NoteCardState extends State<NoteCard> {
       if (asked.isNotEmpty) {
         final e = asked.first;
         _pinnedId = e.id;
-        _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
+        if (!e.locked) _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
       }
       final mine = _entriesHere();
-      final pick = asked.isNotEmpty ? asked.first : (mine.isEmpty ? null : mine.last);
+      // The pen opens on something he can write in: a locked page is only shown when he asked for it or turns to it.
+      final keep = _secret != null ? mine.where((e) => e.id == _secret!.id).firstOrNull : null;
+      final pick = asked.isNotEmpty ? asked.first : keep ?? (mine.isEmpty || mine.last.locked ? null : mine.last);
       _currentId = pick?.id;
-      _setField(pick?.text ?? '');
+      _setField(_wordsOf(pick));
       setState(() => _state = _savedText.isEmpty ? NoteCardState.idle : NoteCardState.synced);
-      if (focus) _focusField();
+      if (_shut) {
+        if (focus) unawaited(_openSecret());
+      } else if (focus) {
+        _focusField();
+      }
     }
   }
 
@@ -227,7 +311,7 @@ class _NoteCardState extends State<NoteCard> {
     );
   }
 
-  bool _sameWhere(NoteEntry e) => _spot.isModule ? e.anchor == _spot.anchor : e.where == _spot.place;
+  bool _sameWhere(NoteEntry e) => _spot.isModule ? e.anchor == _spot.anchor : e.locked || e.where == _spot.place;
 
   /// An entry opened on purpose (from All notes or by id); it shows even when it is from another day.
   String? _pinnedId;
@@ -258,6 +342,17 @@ class _NoteCardState extends State<NoteCard> {
     if (i < 0) {
       if (text.trim().isEmpty) return;
       final now = _now();
+      if (_pendingLock) {
+        final id = newNoteId(now);
+        _secret = PrivateNote(id: id, at: now.millisecondsSinceEpoch, text: text, course: _course, file: _file, quote: _spot.quote, where: _spot.isModule ? '' : _spot.place, tags: _pendingTags);
+        _secretDirty = true;
+        _pendingTags = const [];
+        _pendingLock = false;
+        _entries = [..._entries, NoteEntry(id: id, text: privateNoteStub, anchor: _spot.anchor, created: now, locked: true)];
+        _currentId = id;
+        NoteTime.instance.rename(NoteTime.pendingId, id);
+        return;
+      }
       final e = NoteEntry(
         id: newNoteId(now),
         text: text,
@@ -276,6 +371,14 @@ class _NoteCardState extends State<NoteCard> {
       return;
     }
     final old = _entries[i];
+    if (old.locked) {
+      final s = _secret;
+      if (s == null || s.id != old.id || s.text == text) return;
+      final now = _now();
+      _secret = s.copyWith(text: text, at: now.millisecondsSinceEpoch > s.at ? now.millisecondsSinceEpoch : s.at + 1);
+      _secretDirty = true;
+      return;
+    }
     if (old.text == text) return;
     final edited = _savedBefore.contains(old.id) ? _now() : old.edited;
     _entries = [..._entries]..[i] = old.copyWith(text: text, edited: edited);
@@ -327,8 +430,11 @@ class _NoteCardState extends State<NoteCard> {
   Future<void> _saveLocal() async {
     if (!mounted) return;
     _applyField();
-    final text = serializeNoteEntries(_entries);
-    await _repo().saveDraft(course: _course, file: _file, text: text, anchor: _spot.anchor, title: _title);
+    try {
+      await _persist();
+    } catch (_) {
+      return;
+    }
     if (!mounted) return;
     setState(() => _state = NoteCardState.savedLocal);
     _sendTimer?.cancel();
@@ -342,7 +448,13 @@ class _NoteCardState extends State<NoteCard> {
     _applyField();
     final text = serializeNoteEntries(_entries);
     setState(() => _state = NoteCardState.sending);
-    final res = await _repo().saveNote(course: _course, file: _file, text: text, anchor: _spot.anchor, title: _title);
+    final MutationResult res;
+    try {
+      res = await _persist(send: true);
+    } catch (_) {
+      if (mounted) setState(() => _state = NoteCardState.refused);
+      return;
+    }
     if (!mounted) return;
     _savedText = text;
     setState(() {
@@ -359,6 +471,9 @@ class _NoteCardState extends State<NoteCard> {
   /// Add: a fresh page, not another box under the last one.
   /// BI26121516: a photo from the camera or any file, attached to the page being written (one is started if none).
   Future<void> _attach({required bool camera}) async {
+    if (_shut) return _openSecret();
+    _startPrivatePage(camera ? 'Photo' : 'File');
+    final page = _currentId;
     HapticFeedback.selectionClick();
     Uint8List? bytes;
     String name = 'file';
@@ -381,26 +496,64 @@ class _NoteCardState extends State<NoteCard> {
     if (bytes == null || !mounted) return;
     final path = await NoteAttachments.instance.add(bytes, name, at: _now());
     if (!mounted) return;
+    await _addFile(page, path, camera ? 'Photo' : name);
+  }
+
+  /// Puts a file on the page it was picked for. Picking one leaves the app, which shuts a private page, so the file goes to
+  /// that page's own copy even though its words are no longer on screen.
+  Future<void> _addFile(String? page, String path, String caption) async {
+    if (page != null && _entries.any((e) => e.id == page && e.locked) && _secret?.id != page) {
+      final private = _private;
+      final n = await private?.open(page);
+      if (private == null || n == null) return;
+      await private.save(n.copyWith(attachments: [...n.attachments, path], at: _now().millisecondsSinceEpoch > n.at ? _now().millisecondsSinceEpoch : n.at + 1));
+      unawaited(private.pushAll());
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _applyField();
       var i = _entries.indexWhere((e) => e.id == _currentId);
       if (i < 0) {
         // A page needs words to be kept; a bare attachment gets a short caption he can type over.
-        if (_controller.text.trim().isEmpty) _setField(camera ? 'Photo' : name);
+        if (_controller.text.trim().isEmpty) _setField(caption);
         _applyField();
         i = _entries.indexWhere((e) => e.id == _currentId);
       }
       if (i >= 0) {
         final e = _entries[i];
-        _entries = [..._entries]..[i] = e.copyWith(attachments: [...e.attachments, path]);
+        if (e.locked) {
+          _changeSecret((s) => s.copyWith(attachments: [...s.attachments, path]));
+        } else {
+          _entries = [..._entries]..[i] = e.copyWith(attachments: [...e.attachments, path]);
+        }
       }
     });
     await _saveLocal();
   }
 
+  /// A fresh page with the padlock on becomes a page before the camera or a file picker takes over, so what comes back
+  /// lands on it and not on an open one.
+  void _startPrivatePage(String caption) {
+    if (!_pendingLock) return;
+    if (_controller.text.trim().isEmpty) _setField(caption);
+    _applyField();
+  }
+
+  void _changeSecret(PrivateNote Function(PrivateNote) f) {
+    final s = _secret;
+    if (s == null) return;
+    final now = _now().millisecondsSinceEpoch;
+    _secret = f(s).copyWith(at: now > s.at ? now : s.at + 1);
+    _secretDirty = true;
+  }
+
   /// BI26121602 (Sconl, 16 Dec 2026: "one more button, for audio notes, placed beside the attachment button"): records
   /// a voice note on the phone (AAC, mono), then keeps and sends it like any attachment, through hold.
   Future<void> _recordVoice() async {
+    if (_shut) return _openSecret();
+    _startPrivatePage('Voice note');
+    final page = _currentId;
     HapticFeedback.selectionClick();
     final rec = AudioRecorder();
     try {
@@ -423,20 +576,7 @@ class _NoteCardState extends State<NoteCard> {
       if (!mounted || bytes.isEmpty) return;
       final path = await NoteAttachments.instance.add(bytes, name, at: _now());
       if (!mounted) return;
-      setState(() {
-        _applyField();
-        var i = _entries.indexWhere((e) => e.id == _currentId);
-        if (i < 0) {
-          if (_controller.text.trim().isEmpty) _setField('Voice note');
-          _applyField();
-          i = _entries.indexWhere((e) => e.id == _currentId);
-        }
-        if (i >= 0) {
-          final e = _entries[i];
-          _entries = [..._entries]..[i] = e.copyWith(attachments: [...e.attachments, path]);
-        }
-      });
-      await _saveLocal();
+      await _addFile(page, path, 'Voice note');
       try { await File(out).delete(); } catch (_) {}
     } catch (_) {
       try { await rec.stop(); } catch (_) {}
@@ -450,10 +590,12 @@ class _NoteCardState extends State<NoteCard> {
 
   List<String> get _currentTags {
     final i = _entries.indexWhere((e) => e.id == _currentId);
-    return i < 0 ? _pendingTags : _entries[i].tags;
+    if (i < 0) return _pendingTags;
+    return _entries[i].locked ? (_secret?.id == _currentId ? _secret!.tags : const []) : _entries[i].tags;
   }
 
   void _toggleTag(String tag) {
+    if (_shut) return;
     HapticFeedback.selectionClick();
     final cur = _currentTags;
     final next = cur.contains(tag) ? [for (final t in cur) if (t != tag) t] : [...cur, tag];
@@ -461,6 +603,8 @@ class _NoteCardState extends State<NoteCard> {
     setState(() {
       if (i < 0) {
         _pendingTags = next;
+      } else if (_entries[i].locked) {
+        _changeSecret((s) => s.copyWith(tags: next));
       } else {
         _entries = [..._entries]..[i] = _entries[i].copyWith(tags: next);
       }
@@ -468,11 +612,145 @@ class _NoteCardState extends State<NoteCard> {
     if (i >= 0) _saveLocal();
   }
 
-  Widget _tagRow() => Padding(
+  /// The padlock, first on the tag row. On a fresh page it is a choice for what he is about to write; on a written one it
+  /// locks the note, and on a locked one it asks for his fingerprint and then opens it, for good if it was already open.
+  Future<void> _toggleLock() async {
+    HapticFeedback.selectionClick();
+    final private = _private;
+    if (private == null) return;
+    if (_shut) return _openSecret();
+    final cur = _current;
+    if (cur != null && cur.locked) {
+      final s = _secret!;
+      _applyField();
+      final words = _secret!.text;
+      setState(() {
+        final i = _entries.indexWhere((e) => e.id == cur.id);
+        _entries = [..._entries]..[i] = NoteEntry(
+            id: cur.id, text: words, anchor: cur.anchor, created: cur.created, edited: cur.edited, distilled: cur.distilled, row: cur.row,
+            quote: s.quote, where: s.where, tags: s.tags, attachments: s.attachments, released: true);
+        _secret = null;
+        _secretDirty = false;
+      });
+      _guardScreen();
+      try {
+        await _persist();
+      } catch (_) {
+        return; // the private copy stays until its words are safely back in the note
+      }
+      await private.forget(cur.id);
+      if (mounted) await _send();
+      return;
+    }
+    if (cur == null) {
+      setState(() => _pendingLock = !_pendingLock);
+      _guardScreen();
+      return;
+    }
+    _applyField();
+    final old = _current!;
+    final id = old.id == 'legacy' ? newNoteId(_now()) : old.id;
+    setState(() {
+      _secret = PrivateNote(id: id, at: _now().millisecondsSinceEpoch, text: old.text, course: _course, file: _file, quote: old.quote, where: old.where, tags: old.tags, attachments: old.attachments);
+      _secretDirty = true;
+      final i = _entries.indexWhere((e) => e.id == old.id);
+      _entries = [..._entries]..[i] = old.toLocked(id: id);
+      _currentId = id;
+      if (_pinnedId == old.id) _pinnedId = id;
+    });
+    _guardScreen();
+    if (widget.repository == null) await AppScope.maybeOf(context)?.db.eraseOverwritten();
+    await _saveLocal();
+  }
+
+  /// His fingerprint (or the phone's PIN), then the words. A refusal shows nothing but the padlock.
+  Future<void> _openSecret() async {
+    final private = _private, id = _currentId;
+    if (private == null || id == null || _asking) return;
+    _asking = true;
+    try {
+      final got = await private.unlock();
+      if (!mounted || _currentId != id) return;
+      if (got != UnlockResult.ok) {
+        setState(() => _lockError = got == UnlockResult.noScreenLock ? 'Set a fingerprint or a PIN on this phone to open private notes.' : null);
+        return;
+      }
+      PrivateNote? n;
+      try {
+        n = await private.open(id);
+      } catch (_) {}
+      if (!mounted || _currentId != id) return;
+      if (n == null) {
+        setState(() => _lockError = 'These words are not on this phone yet. Try again with a connection.');
+        return;
+      }
+      setState(() {
+        _secret = n;
+        _secretDirty = false;
+        _lockError = null;
+        _setField(n!.text);
+      });
+      _guardScreen();
+    } finally {
+      _asking = false;
+    }
+  }
+
+  Widget _lockChip() {
+    final on = _pendingLock || _onLocked;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Tooltip(
+        message: _shut ? 'Open with your fingerprint' : (on ? 'Unlock this note' : 'Lock this note'),
+        child: FilterChip(
+          key: const Key('note-lock'),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+          label: Icon(on ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: on ? C.amber : C.text3),
+          selected: on,
+          showCheckmark: false,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          selectedColor: C.surface,
+          side: BorderSide(color: on ? C.amber : C.border),
+          onSelected: (_) => _toggleLock(),
+        ),
+      ),
+    );
+  }
+
+  /// A locked page, shut: the padlock, and one button.
+  Widget _shutPage() => Center(
+        key: const Key('note-shut'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.lock_rounded, size: 34, color: C.amber),
+            const SizedBox(height: 10),
+            Text('Private note', style: T.body.copyWith(color: C.text, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const Key('note-open-private'),
+              style: FilledButton.styleFrom(backgroundColor: C.green, foregroundColor: C.textInverse),
+              onPressed: _openSecret,
+              icon: const Icon(Icons.fingerprint_rounded, size: 20),
+              label: const Text('Open'),
+            ),
+            if (_lockError != null) ...[
+              const SizedBox(height: 12),
+              Text(_lockError!, textAlign: TextAlign.center, style: T.small.copyWith(color: C.text2)),
+            ],
+          ]),
+        ),
+      );
+
+  // Scrolls sideways on a narrow phone rather than spilling over.
+  Widget _tagRow() => SingleChildScrollView(
         key: const Key('note-tags'),
+        scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
         child: Row(children: [
-          for (final (tag, label) in noteTags) ...[
+          _lockChip(),
+          if (!_shut) for (final (tag, label) in noteTags) ...[
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: FilterChip(
@@ -496,20 +774,32 @@ class _NoteCardState extends State<NoteCard> {
     if (i < 0) return;
     setState(() {
       final e = _entries[i];
+      if (e.locked) return _changeSecret((s) => s.copyWith(attachments: [for (final a in s.attachments) if (a != path) a]));
       _entries = [..._entries]..[i] = e.copyWith(attachments: [for (final a in e.attachments) if (a != path) a]);
     });
     _saveLocal();
   }
 
+  /// Before the card goes to another page: what is typed is kept, and a private page is saved and shut.
+  void _leavePage() {
+    _applyField();
+    if (_secret == null) return;
+    if (_secretDirty) unawaited(_persist(send: true).catchError((_) => MutationResult.queued()));
+    _secret = null;
+    _lockError = null;
+  }
+
   void _newNote() {
     HapticFeedback.selectionClick();
-    _applyField();
+    _leavePage();
     setState(() {
       _currentId = null;
+      _pendingLock = false;
       _forward = true;
       _pageKey++;
       _setField('');
     });
+    _guardScreen();
     _focusField();
   }
 
@@ -550,7 +840,7 @@ class _NoteCardState extends State<NoteCard> {
   }
 
   void _turn(int delta) {
-    _applyField();
+    _leavePage();
     final pages = _entriesHere();
     final i = pages.indexWhere((e) => e.id == _currentId);
     final at = i < 0 ? pages.length : i;
@@ -561,19 +851,24 @@ class _NoteCardState extends State<NoteCard> {
       _forward = delta > 0;
       _pageKey++;
       _currentId = pages[next].id;
-      _setField(pages[next].text);
+      _pendingLock = false;
+      _setField(_wordsOf(pages[next]));
     });
+    _guardScreen();
   }
 
   void _goTo(NoteEntry e) {
-    _applyField();
+    _leavePage();
     setState(() {
       _pinnedId = e.id;
-      _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
+      if (!e.locked) _spot = _spot.isModule ? _spot.copyWith(anchor: e.anchor, quote: e.quote) : _spot.copyWith(where: e.where);
       _currentId = e.id;
       _pageKey++;
-      _setField(e.text);
+      _pendingLock = false;
+      _setField(_wordsOf(e));
     });
+    _guardScreen();
+    if (_shut) unawaited(_openSecret());
   }
 
   ({IconData icon, String tip, Color color}) get _syncLook => switch (_state) {
@@ -606,7 +901,7 @@ class _NoteCardState extends State<NoteCard> {
   Widget _bar() {
     final sync = _syncLook;
     final when = _current?.created ?? _now();
-    final stamp = '${noteLongStamp(when)} · ${_spot.place}';
+    final stamp = _shut ? noteLongStamp(when) : '${noteLongStamp(when)} · ${_spot.place}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 12, 6, 6),
       child: Row(
@@ -752,13 +1047,11 @@ class _NoteCardState extends State<NoteCard> {
     _sendTimer?.cancel();
     _applyField();
     final text = serializeNoteEntries(_entries);
-    if (text != _savedText) {
+    if (text != _savedText || _secretDirty) {
       _savedText = text;
       // Written on the phone first inside saveNote, then sent; nothing here waits for either.
       unawaited(
-        _repo()
-            .saveNote(course: _course, file: _file, text: text, anchor: _spot.anchor, title: _title)
-            .catchError((_) => MutationResult.queued()),
+        _persist(send: true).catchError((_) => MutationResult.queued()),
       );
     }
     await Navigator.of(context).maybePop();
@@ -860,8 +1153,8 @@ class _NoteCardState extends State<NoteCard> {
                     child: Text(
                       [
                         if (e.created != null) noteTime(e.created!),
-                        if (e.anchor != null) '¶ ${e.anchor! + 1}' else if (e.where.isNotEmpty) e.where,
-                        e.text.split('\n').first,
+                        if (e.locked) 'Private note' else if (e.anchor != null) '¶ ${e.anchor! + 1}' else if (e.where.isNotEmpty) e.where,
+                        if (!e.locked) e.text.split('\n').first,
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -914,6 +1207,8 @@ class _NoteCardState extends State<NoteCard> {
 
   Widget _page() {
     final cur = _current;
+    if (_shut) return _shutPage();
+    final files = cur == null ? const <String>[] : cur.locked ? _secret!.attachments : cur.attachments;
     return KeyedSubtree(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
@@ -923,10 +1218,10 @@ class _NoteCardState extends State<NoteCard> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('edited ${noteTime(cur!.edited!)}', style: T.tiny.copyWith(color: C.text3)),
             ),
-          if ((cur?.attachments ?? const <String>[]).isNotEmpty)
+          if (files.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: NoteAttachmentStrip(paths: cur!.attachments, onRemove: _removeAttachment),
+              child: NoteAttachmentStrip(paths: files, onRemove: _removeAttachment),
             ),
           KeyedSubtree(
             key: _fieldKey,
@@ -950,6 +1245,7 @@ class _NoteCardState extends State<NoteCard> {
               ),
             ),
           ),
+          if (_lockError != null) Text(_lockError!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
           if (_error != null) Text(_error!, style: T.tiny.copyWith(color: Colors.orangeAccent)),
           // BI26121601 (Sconl, 16 Dec 2026): a tap anywhere below the text opens the keyboard at the end of the note,
           // not only a tap on the first lines.
@@ -994,7 +1290,7 @@ class _NoteCardState extends State<NoteCard> {
                   children: [
                     _bar(),
                     _tagRow(),
-                    _tools(),
+                    if (!_shut) _tools(),
                     const Divider(height: 1, color: C.border),
                     Expanded(
                       child: _state == NoteCardState.loading

@@ -123,7 +123,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
       if (e.anchor != null) 'Paragraph ${(e.anchor! + 1).toString().padLeft(2, '0')}' else 'Whole module',
       if (e.edited != null) 'edited',
     ].join(' · ');
-    final open = _expanded.contains(e.id);
+    final open = _expanded.contains(e.id) && !e.locked;
     return Padding(
       key: Key('module-note-${e.id}'),
       padding: const EdgeInsets.only(bottom: 10),
@@ -143,12 +143,12 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Icon(Icons.sticky_note_2_outlined, size: 14, color: C.text3),
+                  Icon(e.locked ? Icons.lock_rounded : Icons.sticky_note_2_outlined, size: 14, color: C.text3),
                   const SizedBox(width: 6),
                   Expanded(child: Text(meta, style: T.tiny.copyWith(color: C.text3), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   // An old plain-text note has no marker to stamp, so it carries no chip rather than a wrong one.
-                  if (e.id != 'legacy') _DistilledChip(status: e.distilled, key: Key('module-note-status-${e.id}')),
-                  InkWell(
+                  if (e.id != 'legacy' && !e.locked) _DistilledChip(status: e.distilled, key: Key('module-note-status-${e.id}')),
+                  if (!e.locked) InkWell(
                     key: Key('module-note-toggle-${e.id}'),
                     customBorder: const CircleBorder(),
                     onTap: () => setState(() => open ? _expanded.remove(e.id) : _expanded.add(e.id)),
@@ -169,7 +169,7 @@ class _ModuleNotesSectionState extends State<ModuleNotesSection> {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  open ? _plain(e.text) : _plain(e.text).replaceAll(RegExp(r'\s*\n\s*'), ' '),
+                  e.locked ? 'Private note' : open ? _plain(e.text) : _plain(e.text).replaceAll(RegExp(r'\s*\n\s*'), ' '),
                   key: Key('module-note-text-${e.id}'),
                   maxLines: open ? null : 1,
                   overflow: open ? TextOverflow.visible : TextOverflow.ellipsis,

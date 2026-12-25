@@ -215,7 +215,7 @@ class NotesDigest {
 
 /// The newest [take] pending notes and the newest [take] notes that carry a row id, from module note texts.
 NotesDigest notesDigest(Iterable<String> texts, {int take = 3}) {
-  final all = [for (final t in texts) ...parseNoteEntries(t).where((e) => e.id != 'legacy' && e.text.trim().isNotEmpty)];
+  final all = [for (final t in texts) ...parseNoteEntries(t).where((e) => e.id != 'legacy' && !e.locked && e.text.trim().isNotEmpty)];
   int byNewest(NoteEntry a, NoteEntry b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0));
   final pending = all.where((e) => !e.isDistilled).toList()..sort(byNewest);
   final filed = all.where((e) => e.row.isNotEmpty).toList()..sort(byNewest);
