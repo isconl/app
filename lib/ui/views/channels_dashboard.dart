@@ -32,7 +32,7 @@ class ChannelsDashboard extends StatelessWidget {
     final now = DateTime.now();
     final days = [for (var i = 6; i >= 0; i--) now.subtract(Duration(days: i))];
     const wd = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    return DashboardGrid(items: [
+    return DashboardGrid(page: 'channels', items: [
       DashItem(StatTile(
         label: 'Unread',
         value: '${dash.unread}',

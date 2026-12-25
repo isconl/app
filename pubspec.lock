@@ -765,6 +765,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  kit_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/kit_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   leak_tracker:
     dependency: transitive
     description:

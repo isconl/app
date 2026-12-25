@@ -132,6 +132,7 @@ class SpaceOverview extends StatelessWidget {
             key: ValueKey('space-overview-$space'),
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
             child: _withTop(top, SpaceDashboard(
+              page: 'space-overview-$space',
               hero: DashHero(
                 main: DashStat(
                   label: 'Today in $title',

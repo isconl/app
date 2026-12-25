@@ -110,6 +110,7 @@ String spaceSyncLabel(String key) => switch (key) {
   'signals' => 'Signals',
   'day' || 'dayBlock' => 'Day plan',
   'deckLibrary' => 'Deck documents',
+  'tileLayouts' => 'Dashboard layouts',
   'deckStudio' => 'Deck boards',
   'notifications' => 'Notifications',
   'orientation' => 'Orientation',

@@ -8,9 +8,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
+import 'package:kit_ui/kit_ui.dart' show KitTile;
 import '../privacy_veil.dart';
 
+import '../../../data/tile_layouts.dart';
 import '../../../theme.dart';
+import '../app_tiles.dart';
 
 /// A number that counts up when it first shows and when it changes.
 class DashCountUp extends StatelessWidget {
@@ -157,7 +160,10 @@ class DashSection extends StatelessWidget {
 enum DashLayout { square, mirror, banner }
 
 class SpaceDashboard extends StatelessWidget {
-  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri, this.layout = DashLayout.square});
+  const SpaceDashboard({super.key, required this.hero, required this.side, required this.tri, this.blocks = const [], this.top, this.glance = 'At a glance', this.beforeTri, this.layout = DashLayout.square, this.page});
+
+  /// BI26122411: the name its arrangement is kept under; its own key when not given.
+  final String? page;
 
   final DashLayout layout;
 
@@ -222,37 +228,50 @@ class SpaceDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     var i = 0;
     Widget rise(Widget w) => _Rise(order: i++, child: w);
-    final anyNamed = blocks.where((b) => !b.lead).any((b) => b.section != null);
+    final deep = blocks.where((b) => !b.lead).toList();
+    final leads = blocks.where((b) => b.lead).toList();
+    final anyNamed = deep.any((b) => b.section != null);
+    KitTile block(DashBlock b, {Widget? heading}) => KitTile(
+          id: TileLayouts.slug(b.title),
+          name: b.title,
+          pinned: b.lead,
+          heading: heading,
+          onOpen: _tapOf(context, b.title, b.onTap, b.detail) ?? () => showDashDetail(context, b.title, (_) => b.child),
+          child: rise(b.pair.isEmpty
+              ? DashLargeCard(block: b, flush: true)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  DashLargeCard(block: b, flush: true),
+                  const SizedBox(height: 10),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (var k = 0; k < b.pair.length && k < 2; k++) ...[
+                      if (k == 1) const SizedBox(width: Sz.gap),
+                      Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: b.pair[k]))),
+                    ],
+                    if (b.pair.length == 1) const Expanded(child: SizedBox()),
+                  ]),
+                ])),
+        );
+    // The figures keep their own shape: they move and can be saved, but take no other size.
+    KitTile own(String id, String name, Widget w, {Widget? heading}) => KitTile(id: id, name: name, sizes: const [], heading: heading, child: rise(w));
+    final k = key;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (glance != null) DashSection(glance!, first: true),
         if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 14), child: top)),
-        for (final b in blocks.where((b) => b.lead)) ...[
-          if (b.section != null) DashSection(b.section!, first: glance == null),
-          rise(DashLargeCard(block: b)),
-        ],
-        if (blocks.any((b) => b.lead) && glance != null) const DashSection('The figures'),
-        rise(layout == DashLayout.banner ? _banner() : _square(mirror: layout == DashLayout.mirror)),
-        const SizedBox(height: Sz.gap),
-        if (beforeTri != null) ...[rise(beforeTri!), const SizedBox(height: Sz.gap)],
-        rise(DashTriStrip(stats: tri)),
-        const SizedBox(height: 16),
-        if (glance != null && blocks.any((b) => !b.lead) && !anyNamed) const DashSection('In depth'),
-        for (final b in blocks.where((b) => !b.lead)) ...[
-          if (b.section != null) DashSection(b.section!),
-          rise(DashLargeCard(block: b)),
-          if (b.pair.isNotEmpty) ...[
-            rise(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var k = 0; k < b.pair.length && k < 2; k++) ...[
-                if (k == 1) const SizedBox(width: Sz.gap),
-                Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: b.pair[k]))),
-              ],
-              if (b.pair.length == 1) const Expanded(child: SizedBox()),
-            ])),
-            const SizedBox(height: 16),
+        AppTiles(
+          page: TileLayouts.slug(page ?? (k is ValueKey<String> ? k.value : hero.main.label)),
+          tiles: [
+            for (final (n, b) in leads.indexed)
+              block(b, heading: b.section == null ? null : DashSection(b.section!, first: glance == null && n == 0)),
+            own('figures', hero.main.label, layout == DashLayout.banner ? _banner() : _square(mirror: layout == DashLayout.mirror),
+                heading: leads.isNotEmpty && glance != null ? const DashSection('The figures') : null),
+            if (beforeTri != null) own('between', 'Key dates', beforeTri!),
+            own('stats', tri.map((s) => s.label).join(', '), DashTriStrip(stats: tri)),
+            for (final (n, b) in deep.indexed)
+              block(b, heading: b.section != null ? DashSection(b.section!) : (n == 0 && glance != null && !anyNamed ? const DashSection('In depth') : null)),
           ],
-        ],
+        ),
       ],
     );
   }
@@ -444,7 +463,10 @@ class _TriCell extends StatelessWidget {
 
 /// The large card, iSpark's: an accent bar, a title in capitals, a caption, the content.
 class DashLargeCard extends StatelessWidget {
-  const DashLargeCard({super.key, required this.block});
+  const DashLargeCard({super.key, required this.block, this.flush = false});
+
+  /// Set in a grid that keeps its own spacing.
+  final bool flush;
   final DashBlock block;
 
   @override
@@ -452,7 +474,7 @@ class DashLargeCard extends StatelessWidget {
     final b = block;
     final tap = _tapOf(context, b.title, b.onTap, b.detail);
     return Padding(
-      padding: EdgeInsets.only(bottom: b.pair.isEmpty ? 12 : 10),
+      padding: EdgeInsets.only(bottom: flush ? 0 : (b.pair.isEmpty ? 12 : 10)),
       child: Material(
         color: Colors.transparent,
         child: InkWell(

@@ -130,6 +130,7 @@ class _SocialViewState extends State<SocialView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SpaceDashboard(
+                page: 'isocial-dashboard',
                 layout: DashLayout.mirror,
                 hero: DashHero(
                   main: DashStat(

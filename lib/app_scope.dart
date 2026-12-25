@@ -16,6 +16,7 @@ import 'data/mutations.dart';
 import 'data/outbox.dart';
 import 'data/response_cache.dart';
 import 'data/store.dart';
+import 'data/tile_layouts.dart';
 import 'data/sync.dart';
 import 'util/fmt.dart' as fmt;
 import 'services/audio_downloads.dart';
@@ -157,6 +158,7 @@ class AppServices {
         post: (p, b) => session.api.postJson(p, b, queueIfOffline: false),
       );
     });
+    await TileLayouts.instance.attach(db: db, remote: store.tileLayouts, apiOf: apiOf); // BI26122411
     await lessonNotes.refreshWaiting();
     await outbox.refreshCount();
     await modules.load();

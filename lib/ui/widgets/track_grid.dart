@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:kit_ui/kit_ui.dart' show KitTileLayout;
 
-import '../../app_scope.dart';
-import '../../data/db.dart';
+import '../../data/tile_layouts.dart';
 import '../views/learning.dart';
 
 /// BI26101803: the Tracks tab as a deliberate rhythm. In track order: a full-width tile, then two square tiles side by
@@ -34,37 +34,20 @@ List<T> applyTrackOrder<T>(List<T> items, String Function(T) idOf, List<String> 
 
 /// The saved track order, kept on the phone so it survives restarts and works offline.
 class TrackOrder extends ChangeNotifier {
-  TrackOrder._();
-  static final TrackOrder instance = TrackOrder._();
+  TrackOrder._(this._layouts) {
+    _layouts.addListener(notifyListeners);
+  }
+  static final TrackOrder instance = TrackOrder._(TileLayouts.instance);
 
   @visibleForTesting
-  TrackOrder.forTesting();
+  TrackOrder.forTesting([TileLayouts? layouts]) : this._(layouts ?? TileLayouts());
 
-  static const _key = 'ispark.track-order.v1';
-  List<String> ids = const [];
-  bool _loaded = false;
+  /// BI26122411: kept with every other dashboard's arrangement, so it follows him to his other devices.
+  final TileLayouts _layouts;
 
-  Future<void> ensureLoaded(AppDb db) async {
-    if (_loaded) return;
-    _loaded = true;
-    try {
-      final v = (await db.getSnapshot(_key))?.$1;
-      if (v is Map && v['ids'] is List) {
-        ids = [for (final x in v['ids'] as List) x.toString()];
-        notifyListeners();
-      }
-    } catch (_) {}
-  }
+  List<String> get ids => _layouts.of(TileLayouts.tracks, false).order;
 
-  Future<void> set(List<String> order, {AppDb? db}) async {
-    ids = List.unmodifiable(order);
-    notifyListeners();
-    if (db != null) {
-      try {
-        await db.putSnapshot(_key, {'ids': ids});
-      } catch (_) {}
-    }
-  }
+  void set(List<String> order) => _layouts.set(TileLayouts.tracks, false, KitTileLayout(order: List.unmodifiable(order), at: DateTime.now().millisecondsSinceEpoch));
 }
 
 /// The tracks laid out in the rhythm above. BI26121502 (Sconl, 14 Dec 2026: "drag and reorder the tracks by long
@@ -93,21 +76,6 @@ class _TrackGridState extends State<TrackGrid> {
   String? _dragging;
   String? _settled;
 
-  AppDb? get _db {
-    try {
-      return AppScope.of(context).db;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final db = _db;
-    if (db != null && widget.order == null) _order.ensureLoaded(db);
-  }
-
   List<LearningGroup> get _shown {
     final base = applyTrackOrder(widget.groups, (g) => g.id, _order.ids);
     final p = _preview;
@@ -133,7 +101,7 @@ class _TrackGridState extends State<TrackGrid> {
       _settled = dropped;
     });
     HapticFeedback.lightImpact();
-    _order.set(ids, db: _db);
+    _order.set(ids);
   }
 
   @override

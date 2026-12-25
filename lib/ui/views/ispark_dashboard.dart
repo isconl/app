@@ -19,6 +19,9 @@
 /// Everything recomputes when a session is written (every 30 seconds while reading) and every 30 seconds while open.
 library;
 
+import 'package:kit_ui/kit_ui.dart' show KitTile;
+
+import '../widgets/app_tiles.dart';
 import '../widgets/come_back_card.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'dart:async';
@@ -292,7 +295,6 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         decoration: BoxDecoration(
           color: C.panel,
@@ -441,28 +443,36 @@ class IsparkCharts extends StatelessWidget {
             // large cards, each followed by two small ones. BI26121104: grouped under three quiet section heads
             // (At a glance, Rhythm, Progress) so the long page reads in parts.
             const _Section('At a glance', first: true),
-            SpaceDashboard(glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
+            SpaceDashboard(page: 'ispark-figures', glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
             const ComeBackCard(always: true),
-            if (notes != null) ...[const _Section('Notes'), notes!],
-            const _Section('Rhythm'),
-            _last30(s),
-            _pair(_DashPairs.after30(s)),
-            _whenYouLearn(s),
-            _pair(_DashPairs.afterWhen(s)),
-            const _Section('Progress'),
-            _whereTimeGoes(s, tracks),
-            _trackRings(s, tracks),
-            _finishingPace(s),
-            _depth(s),
-            _Card(
-              title: 'The year',
-              caption: 'Minutes read on this phone; lighter days are server events from before the phone kept time.',
-              accent: C.green,
-              child: YearMap(stats: s),
-            ),
+            AppTiles(page: 'ispark', tiles: [
+              if (notes != null) KitTile(id: 'notes', name: 'Notes', sizes: const [], heading: const _Section('Notes'), child: notes!),
+              _tile('last-30', 'Last 30 days', _last30(s), heading: 'Rhythm'),
+              _tile('last-30-pair', 'Last 30 days, in two figures', _pair(_DashPairs.after30(s)), own: true),
+              _tile('when', 'When you learn', _whenYouLearn(s)),
+              _tile('when-pair', 'When you learn, in two figures', _pair(_DashPairs.afterWhen(s)), own: true),
+              _tile('where', 'Where the time goes', _whereTimeGoes(s, tracks), heading: 'Progress'),
+              _tile('tracks', 'Tracks', _trackRings(s, tracks)),
+              _tile('pace', 'Finishing pace', _finishingPace(s)),
+              _tile('depth', 'Depth', _depth(s)),
+              _tile(
+                'year',
+                'The year',
+                _Card(
+                  title: 'The year',
+                  caption: 'Minutes read on this phone; lighter days are server events from before the phone kept time.',
+                  accent: C.green,
+                  child: YearMap(stats: s),
+                ),
+              ),
+            ]),
           ],
         );
   }
+
+  /// BI26122411: each card is a tile he can move, size, hide and save as a picture.
+  KitTile _tile(String id, String name, Widget child, {String? heading, bool own = false}) =>
+      own ? KitTile(id: id, name: name, sizes: const [], child: child) : KitTile(id: id, name: name, heading: heading == null ? null : _Section(heading), child: child);
 
   DashHero _hero(LearningStats s) => DashHero(
         main: DashStat(
@@ -504,14 +514,11 @@ class IsparkCharts extends StatelessWidget {
         DashStat(label: 'active days this year', value: s.activeDays365.toDouble(), color: C.amber),
       ];
 
-  Widget _pair(List<DashStat> two) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Row(children: [
-          Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[0]))),
-          const SizedBox(width: 12),
-          Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[1]))),
-        ]),
-      );
+  Widget _pair(List<DashStat> two) => Row(children: [
+        Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[0]))),
+        const SizedBox(width: 12),
+        Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[1]))),
+      ]);
 
   // ignore: unused_element
   Widget _kpis(LearningStats s) {

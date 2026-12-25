@@ -198,7 +198,7 @@ class _CompassFocusState extends State<CompassFocus> {
     final nextKey = fmt.s(fmt.m(cycle['next'])['cycleKey']);
     final thisKey = cycleKeyOf(eq) ?? '';
     final tenth = parts.length >= 3 ? parts[2].word : null;
-    return DashboardGrid(key: const Key('compass-focus-tiles'), items: [
+    return DashboardGrid(key: const Key('compass-focus-tiles'), page: 'compass-focus', items: [
       DashItem(StatTile(
         key: const ValueKey('focus-primary'),
         label: 'Primary focus',

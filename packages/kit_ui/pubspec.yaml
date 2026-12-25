@@ -1,0 +1,18 @@
+name: kit_ui
+description: "The kit's component widgets: panels, labels, pills, badges, states, form helpers, dialogs, toasts and floating buttons. Built only from kit_tokens, with every string overridable so kit_l10n can supply it."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  kit_tokens:
+    path: ../kit_tokens
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

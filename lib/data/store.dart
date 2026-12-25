@@ -300,6 +300,8 @@ class Store {
   Snapshot get opsStatus => of('opsStatus', '/api/ops/status');
   Snapshot get deckStudio => of('deckStudio', '/api/deck/studio');
   // BI26122541: every document in the tenant, and the archived ones.
+  /// BI26122411: how each dashboard's tiles are arranged, for every device he signs in on.
+  Snapshot get tileLayouts => of('tileLayouts', '/api/layouts');
   Snapshot get deckLibrary => of('deckLibrary', '/api/deck/app/library');
   Snapshot get deckArchive => of('deckArchive', '/api/deck/app/library?archived=1');
   Snapshot deckDoc(String id) => detail('deckdoc', id, '/api/deck/app/doc/${Uri.encodeComponent(id)}');
@@ -388,6 +390,7 @@ class Store {
     wishlist,
     deckLibrary,
     deckStudio,
+    tileLayouts,
   ];
 
   Future<void> clearAll() async {

@@ -307,6 +307,24 @@ class MainActivity : AudioServiceFragmentActivity() {
                         }.start()
                     }
                 }
+                // BI26122411: a tile's picture as a JPEG, by Android's own encoder.
+                "toJpeg" -> {
+                    val path = call.argument<String>("path")
+                    if (path == null) {
+                        result.error("ARG", "path required", null)
+                    } else {
+                        Thread {
+                            val out = try {
+                                val to = File(path.removeSuffix(".png") + ".jpg")
+                                val bmp = android.graphics.BitmapFactory.decodeFile(path)
+                                val ok = bmp != null && to.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+                                bmp?.recycle()
+                                if (ok) to.path else null
+                            } catch (e: Exception) { null }
+                            runOnUiThread { result.success(out) }
+                        }.start()
+                    }
+                }
                 "pickImage" -> {
                     if (pickResult != null) {
                         result.error("BUSY", "picker already open", null)

@@ -132,7 +132,7 @@ class SystemsDashboard extends StatelessWidget {
     void push(String title, Widget child) => Navigator.push(
         context, MaterialPageRoute<void>(builder: (_) => SecondaryScreen(title: title, child: child)));
     String? n(int? v) => v?.toString();
-    return DashboardGrid(items: [
+    return DashboardGrid(page: 'systems', items: [
       // BI26121004: Today first, each figure opens the place where he acts on it.
       DashItem(StatTile(
         key: const ValueKey('today-streak'),

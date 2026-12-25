@@ -126,6 +126,16 @@ class PlatformBridge {
     }
   }
 
+  /// BI26122411: a PNG in the exports folder written again beside it as a JPEG. Null when the phone cannot.
+  Future<String?> toJpeg(String path) async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<String>('toJpeg', {'path': path});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Hand a downloaded APK to the system installer. No-op on web - see
   /// updater_stub.dart, which never calls this on that platform anyway.
   /// Returns "installing", or "needs_permission" when Android first has to

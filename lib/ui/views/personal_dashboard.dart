@@ -49,7 +49,7 @@ class PersonalDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DashboardGrid(items: [
+    return DashboardGrid(page: 'personal', items: [
       DashItem(
         DashTile(
           label: 'Today\'s blocks',
