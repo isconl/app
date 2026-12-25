@@ -52,8 +52,12 @@ class ConsoleServices {
     required ConsolePlayer player,
     required ConsoleRecorder recorder,
     required ConsoleKeyValue store,
-  }) =>
-      ConsoleServices._(mode, player, recorder, store);
+    PlaylistStore? playlists,
+  }) {
+    final s = ConsoleServices._(mode, player, recorder, store);
+    _playlistsOf[s] = playlists;
+    return s;
+  }
 
   final ConsoleModeController mode;
   final ConsolePlayer player;

@@ -1,9 +1,14 @@
 // BI26121512: hold's playlists in the player; "Keep on phone" stays his; the 2 GB default limit.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/console/console_mode.dart';
+import 'package:isconl/console/console_player.dart';
 import 'package:isconl/console/console_services.dart';
 import 'package:isconl/console/playlists.dart';
 import 'package:isconl/data/audio_library.dart';
+import 'package:isconl/ui/widgets/playlist_views.dart';
+
+import 'console/fakes.dart';
 
 class _Mem implements ConsoleKeyValue {
   final m = <String, String>{};
@@ -63,5 +68,31 @@ void main() {
     final kv = _Mem()..m[LibraryPlayback.keepCapKey] = '${5 * 1024 * 1024 * 1024}';
     final lib = LibraryPlayback(FakeLibrarySource(const {}), kv);
     expect(await lib.loadKeepCap(), 5 * 1024 * 1024 * 1024);
+  });
+
+  testWidgets('a hold playlist has its own page: every track, and Keep on phone', (t) async {
+    final store = PlaylistStore(_Mem());
+    final services = ConsoleServices.forTesting(
+      mode: ConsoleModeController(MemoryKv()),
+      player: ConsolePlayer(() => FakeAudio(), MemoryKv()),
+      recorder: makeRecorder(mic: FakeMic(), clock: Clock(), kv: MemoryKv(), uploads: []),
+      store: MemoryKv(),
+      playlists: store,
+    );
+    await store.load();
+    await store.syncHold(holdPlaylistsFrom(_manifest));
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ListenableBuilder(listenable: store, builder: (_, _) => HoldPlaylistPage(playlist: store.byId('hold:gospel')!, services: services)),
+        ),
+      ),
+    ));
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('2 tracks'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('hold-keep')));
+    await t.pumpAndSettle();
+    expect(store.byId('hold:gospel')!.keepOffline, isTrue);
+    expect(find.text('0 of 2 tracks on the phone'), findsOneWidget);
   });
 }

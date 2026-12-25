@@ -1094,7 +1094,45 @@ class _QueueSheetState extends State<_QueueSheet> with SingleTickerProviderState
     );
   }
 
+  /// BI26121512: the hold playlist open in the library, or null for everything else.
+  String? _holdTab;
+  bool _holdAsked = false;
+
   Widget _audio(ConsolePlayer player, AppServices app) {
+    final lists = widget.services.playlists;
+    if (lists == null) return _everything(player, app);
+    if (!_holdAsked) {
+      _holdAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? pullHoldPlaylists(context, lists) : null);
+    }
+    return ListenableBuilder(
+      listenable: lists,
+      builder: (context, _) {
+        final hold = [for (final p in lists.playlists) if (p.fromHold) p];
+        if (hold.isEmpty) return _everything(player, app);
+        final open = hold.where((p) => p.id == _holdTab).firstOrNull;
+        return Column(children: [
+          SizedBox(
+            height: 46,
+            child: ListView(key: const ValueKey('hold-tabs'), scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), children: [
+              for (final (id, name) in [(null, 'Everything'), for (final p in hold) (p.id, p.name)])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(key: ValueKey('hold-tab-${id ?? 'all'}'), label: Text(name, style: T.tiny), selected: open?.id == id, onSelected: (_) => setState(() => _holdTab = id)),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: open == null
+                ? _everything(player, app)
+                : SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), child: HoldPlaylistPage(playlist: open, services: widget.services)),
+          ),
+        ]);
+      },
+    );
+  }
+
+  Widget _everything(ConsolePlayer player, AppServices app) {
     final narrated = app.modules.narrated;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
       if (widget.services.library != null) ...[

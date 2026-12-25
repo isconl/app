@@ -100,6 +100,79 @@ Future<void> pickPlaylistAndAdd(BuildContext context, PlaylistStore store, Conso
   if (context.mounted) toast(context, added ? 'Added to $name' : 'Already in $name');
 }
 
+/// Brings hold's playlists into [store]. Null when there is no server to ask.
+Future<Snapshot?> pullHoldPlaylists(BuildContext context, PlaylistStore store) async {
+  final Snapshot snap;
+  try {
+    snap = AppScope.of(context).store.of('mediaPlaylists', '/api/media/playlists');
+  } catch (_) {
+    return null;
+  }
+  await store.load();
+  await snap.refresh();
+  if (snap.hasData) await store.syncHold(holdPlaylistsFrom(snap.value));
+  return snap;
+}
+
+/// BI26121512: one hold playlist as its own page in the player's library: play it, shuffle it, keep it on the phone, or
+/// start from any track.
+class HoldPlaylistPage extends StatelessWidget {
+  const HoldPlaylistPage({super.key, required this.playlist, required this.services});
+  final Playlist playlist;
+  final ConsoleServices services;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = playlist, lib = services.library, player = services.player;
+    return ListenableBuilder(
+      listenable: Listenable.merge([player, ?lib?.cached, ?lib?.fetching]),
+      builder: (context, _) {
+        final kept = p.tracks.where((t) => lib?.isCachedUri(t.uri) ?? false).length;
+        final now = player.queue.isEmpty ? null : player.queue[player.index.clamp(0, player.queue.length - 1)].id;
+        return Column(key: ValueKey('hold-page-${p.id}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              FilledButton.icon(
+                key: const ValueKey('hold-play-all'),
+                onPressed: p.tracks.isEmpty ? null : () => playPlaylist(player, p),
+                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: const Text('Play all'),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                key: const ValueKey('hold-shuffle'),
+                tooltip: 'Shuffle',
+                onPressed: p.tracks.isEmpty ? null : () => playPlaylist(player, p, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded),
+              ),
+              const Spacer(),
+              Text('Keep on phone', style: T.tiny.copyWith(color: C.text2)),
+              Switch(
+                key: const ValueKey('hold-keep'),
+                value: p.keepOffline,
+                onChanged: (v) => services.playlists?.setKeepOffline(p.id, v),
+              ),
+            ]),
+          ),
+          Text(p.keepOffline ? '$kept of ${_count(p.tracks.length)} on the phone' : _count(p.tracks.length), style: T.tiny.copyWith(color: C.text3)),
+          for (final (i, t) in p.tracks.indexed)
+            ListTile(
+              key: ValueKey('hold-track-$i'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(t.id == now ? Icons.graphic_eq_rounded : Icons.music_note_rounded, size: 18, color: t.id == now ? C.greenBright : C.text3),
+              title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: (lib?.isCachedUri(t.uri) ?? false) ? const Icon(Icons.offline_pin_rounded, size: 14, color: C.green) : null,
+              onTap: () => playPlaylist(player, p, start: i),
+              onLongPress: () => player.playNext(t),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
 String _count(int n) => n == 1 ? '1 track' : '$n tracks';
 
 class _PlaylistsCard extends StatefulWidget {
@@ -129,17 +202,8 @@ class _PlaylistsCardState extends State<_PlaylistsCard> {
 
   Future<void> _pullHold() async {
     if (!mounted) return;
-    final Snapshot snap;
-    try {
-      snap = AppScope.of(context).store.of('mediaPlaylists', '/api/media/playlists');
-    } catch (_) {
-      return;
-    }
-    await snap.refresh();
-    if (!mounted) return;
-    final remote = holdPlaylistsFrom(snap.value);
-    if (snap.hasData) await store.syncHold(remote);
-    setState(() => _holdServed = snap.hasData && !snap.notServed);
+    final snap = await pullHoldPlaylists(context, store);
+    if (snap != null && mounted) setState(() => _holdServed = snap.hasData && !snap.notServed);
   }
 
   Future<void> _play(Playlist p, {int start = 0, bool shuffle = false}) async {
