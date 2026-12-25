@@ -218,7 +218,7 @@ class _ShellState extends State<Shell> {
       }));
       // BI26100531: "What's new" once after an update; never blocks the shell and fails quietly.
       maybeShowWhatsNew(context);
-      services.sync.fullSync(wake: true).then((_) async {
+      services.sync.fullSync().then((_) async {
         await services.modules.check();
         await services.modules.prefetchAll();
         await services.sms.run();

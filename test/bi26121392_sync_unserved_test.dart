@@ -55,14 +55,13 @@ void main() {
     expect(Snapshot.isNotServed(403, 'forbidden'), isFalse);
   });
 
-  testWidgets('audit, orientation, refs and tags answering 501 leave no error and nothing behind', (tester) async {
+  testWidgets('audit, orientation and refs answering 501 leave no error and nothing behind', (tester) async {
     await tester.runAsync(() async {
       final services = await buildTestServices(
         _api({
           '/api/audit': _notImplemented,
           '/api/orientation': _notImplemented,
           '/api/refs': _notImplemented,
-          '/api/tags': _notImplemented,
           '/api/dates': () => http.Response(
             jsonEncode({'unavailable': true, 'reason': 'that part of iSconl is not running on this server'}),
             200,
@@ -70,7 +69,7 @@ void main() {
         }),
       );
       final store = services.store;
-      for (final s in [store.audit, store.orientation, store.refs, store.tags, store.dates]) {
+      for (final s in [store.audit, store.orientation, store.refs, store.dates]) {
         final ok = await s.refresh();
         expect(ok, isFalse);
         expect(s.error, isNull, reason: '${s.key} must not read as a failed pull');

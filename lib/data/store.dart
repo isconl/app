@@ -97,30 +97,10 @@ class Snapshot extends ChangeNotifier {
       final fresh = await _api().getJson(path, cold: cold, stored: false);
       if (_unavailableBody(fresh)) {
         // 200 {unavailable: true}: hub has no engine for this here. Keep what the phone holds; do not overwrite it.
-        notServed = true;
-        notServedAt = DateTime.now();
-        loading = false;
-        notifyListeners();
+        _markNotServed();
         return false;
       }
-      notServed = false;
-      notServedAt = null;
-      fetchedAt = DateTime.now();
-      await _db.putSnapshot(key, fresh);
-      // BN26083107, BI26092608: real per-collection tables, populated alongside
-      // (not instead of) the blob cache above -- a no-op for snapshot keys with
-      // no declared mirror source. When isFullPull is true, prunes stale rows.
-      // Deliberately NOT called from patchLocal() below: that path writes a
-      // locally-edited, not server-confirmed, blob -- mirroring speculative
-      // edits into the structured tables risks the tables disagreeing with what
-      // the server actually has once the edit round-trips.
-      lastPruned = await _db.mirrorSnapshot(key, fresh, isFullPull: isFullPull);
-      // Overlay right back on top of the response we just stored -- the
-      // mirror can genuinely know MORE than this one fetch did (rows
-      // accumulated from earlier fetches this one didn't happen to
-      // include), so `value` ends up at least as complete as `fresh`
-      // alone, per-row-merged the same safe way hydrate() does.
-      value = await _db.overlayVaultMirror(key, fresh, fresh: true);
+      await _take(fresh, isFullPull: isFullPull);
       loading = false;
       notifyListeners();
       return true;
@@ -146,10 +126,7 @@ class Snapshot extends ChangeNotifier {
         return false;
       }
       if (isNotServed(e.status, e.message)) {
-        notServed = true;
-        notServedAt = DateTime.now();
-        loading = false;
-        notifyListeners();
+        _markNotServed();
         return false;
       }
       error = e.message;
@@ -161,10 +138,114 @@ class Snapshot extends ChangeNotifier {
     return false;
   }
 
+  /// Stores a good answer. [hash] is hub's own mark for it, sent back on the next sync so an unchanged space costs one short
+  /// line instead of its whole body; an answer that came without one (a single GET) clears the mark.
+  Future<void> _take(dynamic fresh, {bool isFullPull = false, String hash = ''}) async {
+      notServed = false;
+      notServedAt = null;
+      fetchedAt = DateTime.now();
+      await _setHash('');
+      await _db.putSnapshot(key, fresh);
+      // BN26083107, BI26092608: real per-collection tables, populated alongside
+      // (not instead of) the blob cache above -- a no-op for snapshot keys with
+      // no declared mirror source. When isFullPull is true, prunes stale rows.
+      // Deliberately NOT called from patchLocal() below: that path writes a
+      // locally-edited, not server-confirmed, blob -- mirroring speculative
+      // edits into the structured tables risks the tables disagreeing with what
+      // the server actually has once the edit round-trips.
+      lastPruned = await _db.mirrorSnapshot(key, fresh, isFullPull: isFullPull);
+      // Overlay right back on top of the response we just stored -- the
+      // mirror can genuinely know MORE than this one fetch did (rows
+      // accumulated from earlier fetches this one didn't happen to
+      // include), so `value` ends up at least as complete as `fresh`
+      // alone, per-row-merged the same safe way hydrate() does.
+      value = await _db.overlayVaultMirror(key, fresh, fresh: true);
+      await _setHash(hash);
+  }
+
+  String _hash = '';
+  bool _hashRead = false;
+  int _edits = 0;
+  String get _hashKey => 'synchash:$key';
+
+  Future<void> _setHash(String h) async {
+    if (_hashRead && _hash == h) return;
+    _hashRead = true;
+    _hash = h;
+    try {
+      await _db.putSnapshot(_hashKey, h);
+    } catch (_) {
+      _hash = '';
+    }
+  }
+
+  /// BI26122501: this space's line in the one sync request: where it lives and which copy the phone has. [edits] goes back
+  /// to [applyLine], so an edit made here while the answer was on its way is not written over by an older copy.
+  Future<({Map<String, dynamic> ask, int edits})> prepareAsk() async {
+    await hydrate();
+    if (!_hashRead) {
+      _hashRead = true;
+      final row = await _db.getSnapshot(_hashKey);
+      _hash = row?.$1 is String ? row!.$1 as String : '';
+    }
+    return (ask: {'key': key, 'path': path, if (_hash.isNotEmpty && hasData) 'have': _hash}, edits: _edits);
+  }
+
+  /// Takes this space's line of the sync answer. True when the phone's copy is now the server's.
+  Future<bool> applyLine(Map<String, dynamic> line, {required int edits}) async {
+    final status = line['status'] is num ? (line['status'] as num).toInt() : 0;
+    error = null;
+    if (status != 200) {
+      final message = line['error'] is String ? line['error'] as String : 'HTTP $status';
+      if (isNotServed(status, message)) {
+        _markNotServed();
+      } else {
+        error = message;
+        notifyListeners();
+      }
+      return false;
+    }
+    if (line['same'] == true) {
+      notServed = false;
+      notServedAt = null;
+      fetchedAt = DateTime.now();
+      final live = line['live'];
+      if (live is Map && value is Map) value = {...value as Map<dynamic, dynamic>, ...live}.cast<String, dynamic>();
+      await _db.touchSnapshot(key);
+      notifyListeners();
+      return true;
+    }
+    final body = line['body'];
+    if (_unavailableBody(body)) {
+      _markNotServed();
+      return false;
+    }
+    // Edited here since the question was asked: his edit stands, and the next sync brings the server's answer to it.
+    if (edits != _edits) return true;
+    await _take(body, isFullPull: true, hash: line['hash'] is String ? line['hash'] as String : '');
+    notifyListeners();
+    return true;
+  }
+
+  void _markNotServed() {
+    notServed = true;
+    notServedAt = DateTime.now();
+    loading = false;
+    notifyListeners();
+  }
+
+  /// The server went quiet before this space's turn: the phone's copy stands.
+  void markOffline() {
+    error = 'offline';
+    notifyListeners();
+  }
+
   /// Optimistically patch the cached value locally (offline edits).
   Future<void> patchLocal(dynamic Function(dynamic current) fn) async {
     await hydrate();
+    _edits++;
     value = fn(value);
+    await _setHash('');
     fetchedAt = fetchedAt ?? DateTime.now();
     await _db.putSnapshot(key, value);
     notifyListeners();
@@ -175,6 +256,9 @@ class Snapshot extends ChangeNotifier {
     fetchedAt = null;
     error = null;
     lastPruned = const {};
+    _hash = '';
+    _hashRead = true;
+    _edits++;
     _hydrated = true; // don't re-hydrate the value we just wiped
     notifyListeners();
   }
@@ -207,7 +291,6 @@ class Store {
   // BI26100534: rows waiting on a person, from hub's read-only slate view.
   Snapshot get slateDecisions => of('slate_decisions', '/api/slate/decisions');
   Snapshot get refs => of('refs', '/api/refs');
-  Snapshot get tags => of('tags', '/api/tags');
   Snapshot get dataHealth => of('dataHealth', '/api/health/data');
   Snapshot get vitals => of('vitals', '/api/vitals');
   Snapshot get backupOffsite => of('backupOffsite', '/api/vitals/backup');
@@ -296,7 +379,6 @@ class Store {
     decisions,
     audit,
     refs,
-    tags,
     hostedServices,
     dataHealth,
     wishlist,

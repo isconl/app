@@ -92,11 +92,23 @@ SyncPicture syncPicture(
   return SyncPicture(out, pending: pending);
 }
 
+/// BI26122501: why a space is behind, in words he can act on, never a status code.
+String plainSyncReason(String? error) {
+  final e = (error ?? '').trim().toLowerCase();
+  if (e.isEmpty) return '';
+  if (e == 'offline') return 'waiting for the server';
+  if (e.contains('timed out') || e.contains('timeout')) return 'took too long';
+  if (e.contains('401') || e.contains('403') || e.contains('session expired') || e.contains('forbidden')) return 'needs you to sign in again';
+  if (e.contains('not running')) return 'its part of the server is off';
+  if (e.contains('did not answer') || RegExp(r'\b5\d\d\b').hasMatch(e)) return 'its part of the server did not answer';
+  return 'could not be read';
+}
+
 /// Plain names for the snapshot keys in Store.syncSet.
 String spaceSyncLabel(String key) => switch (key) {
   'state' => 'Today and tasks',
   'signals' => 'Signals',
-  'dayBlock' => 'Day plan',
+  'day' || 'dayBlock' => 'Day plan',
   'notifications' => 'Notifications',
   'orientation' => 'Orientation',
   'jira' => 'Jira',
@@ -119,7 +131,6 @@ String spaceSyncLabel(String key) => switch (key) {
   'decisions' => 'Decisions',
   'audit' => 'Audit',
   'refs' => 'References',
-  'tags' => 'Tags',
   'hostedServices' => 'Hosted services',
   'dataHealth' => 'Data health',
   'wishlist' => 'Wishlist',

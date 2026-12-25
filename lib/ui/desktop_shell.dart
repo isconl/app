@@ -89,7 +89,7 @@ class _DesktopShellState extends State<DesktopShell> {
       services.sync.onNewAlerts =
           (fresh) => AlertService.instance.showAgentAlerts(fresh);
       services.sync.start();
-      services.sync.fullSync(wake: true).then((_) async {
+      services.sync.fullSync().then((_) async {
         await services.modules.check();
         await services.modules.prefetchAll();
         // M-Pesa SMS ingestion is mobile-only; sms.run() is already a safe

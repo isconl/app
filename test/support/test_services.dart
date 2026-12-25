@@ -21,6 +21,11 @@ class ScriptedApi extends ApiClient {
   final Map<String, Object> answers;
   final List<String> asked = [];
 
+  /// No bulk sync here, so the engine asks space by space, through [getJson].
+  @override
+  Stream<Map<String, dynamic>> syncPull(List<Map<String, dynamic>> spaces, {Duration first = Duration.zero, Duration quiet = Duration.zero}) =>
+      Stream.error(ApiException(404, 'Not found'));
+
   @override
   Future<dynamic> getJson(String path, {bool cold = false, bool stored = true}) async {
     asked.add(path);

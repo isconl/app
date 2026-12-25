@@ -47,8 +47,7 @@ class RestoreService extends ChangeNotifier {
         backup: PortableBackup(s.db, HttpHoldApi(s.api)),
         deviceId: Analytics.instance.deviceId,
         steps: () => [
-          for (final snap in s.store.syncSet)
-            (label: _labelOf(snap.key), run: () => snap.refresh(isFullPull: true)),
+          (label: 'every space', run: () => s.sync.pullSpaces(s.store.syncSet, track: true)),
           (
             label: 'activity from your other phones',
             run: () => Analytics.instance.sync(
@@ -183,21 +182,3 @@ class RestoreService extends ChangeNotifier {
     }
   }
 }
-
-String _labelOf(String key) => switch (key) {
-      'state' => 'today and tasks',
-      'signals' => 'signals',
-      'dayBlock' => 'your day plan',
-      'notifications' => 'notifications',
-      'learning' => 'study progress',
-      'circle' => 'people',
-      'finance' => 'money',
-      'journal' => 'journal',
-      'calendar' => 'calendar',
-      'dates' => 'key dates',
-      'rhythm' => 'rhythm',
-      'plans' => 'plans',
-      'ideas' => 'ideas',
-      'decisions' => 'decisions',
-      _ => key.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}'),
-    };

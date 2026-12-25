@@ -252,6 +252,11 @@ class AppDb {
     );
   }
 
+  /// BI26122501: the server says a stored copy is still the newest, so only its time moves.
+  Future<void> touchSnapshot(String key) async {
+    await _db.update('snapshots', {'fetched_at': DateTime.now().millisecondsSinceEpoch}, where: 'key = ?', whereArgs: [key]);
+  }
+
   /// A snapshot is a cache, so reading one never throws. BI26111901: the body is read in slices (see cursor_safe.dart)
   /// so a large one, such as the course catalogue, cannot hit Android's 2 MB row limit, and any row that still cannot
   /// be read or decoded is deleted and reported as a miss. The next refresh fetches it again from the server.

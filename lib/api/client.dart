@@ -362,6 +362,44 @@ class ApiClient {
     return fallback;
   }
 
+  /// BI26122501: every space in one request. Hub answers one JSON line per space as each is ready, so what has arrived is
+  /// already on the phone when a connection drops. [OfflineException] on a drop, a cut line or a silence of [quiet].
+  Stream<Map<String, dynamic>> syncPull(List<Map<String, dynamic>> spaces, {Duration first = const Duration(seconds: 20), Duration quiet = const Duration(seconds: 40)}) async* {
+    final req = http.Request('POST', _uri('/api/sync/pull'))
+      ..headers.addAll(_headers())
+      ..body = jsonEncode({'spaces': spaces});
+    final http.StreamedResponse res;
+    try {
+      res = await _http.send(req).timeout(first);
+    } on TimeoutException catch (e) {
+      throw OfflineException(e);
+    } on http.ClientException catch (e) {
+      throw OfflineException(e);
+    }
+    if (res.statusCode != 200) {
+      await res.stream.drain<void>().catchError((_) {});
+      if (res.statusCode >= 502) throw OfflineException('HTTP ${res.statusCode}');
+      throw ApiException(res.statusCode, 'HTTP ${res.statusCode}');
+    }
+    _reachable(true);
+    try {
+      await for (final line in res.stream.timeout(quiet).transform(utf8.decoder).transform(const LineSplitter())) {
+        if (line.trim().isEmpty) continue;
+        final v = jsonDecode(line);
+        if (v is Map) yield v.cast<String, dynamic>();
+      }
+    } on TimeoutException catch (e) {
+      throw OfflineException(e);
+    } on http.ClientException catch (e) {
+      throw OfflineException(e);
+    } on FormatException catch (e) {
+      throw OfflineException(e);
+    }
+  }
+
+  /// After a dropped request: is the server there at all? Settles [serverUnreachable] either way.
+  Future<void> confirmReachable() => _failed();
+
   /// Health probe - unauthenticated; used to wake the Render instance.
   Future<Map<String, dynamic>?> health({bool cold = true}) async {
     try {

@@ -93,13 +93,26 @@ Future<void> showSyncSheet(BuildContext context) {
               const SizedBox(height: 14),
               FilledButton.icon(
                 key: const Key('sync-now'),
-                onPressed: sync.online ? () => sync.fullSync() : null,
+                onPressed: sync.online && sync.phase == SyncPhase.idle ? () => sync.fullSync() : null,
                 icon: const Icon(Icons.sync_rounded, size: 18),
-                label: const Text('Sync now'),
+                label: Text(sync.phase == SyncPhase.idle ? 'Sync now' : sync.statusLine),
               ),
-              const SizedBox(height: 8),
+              if (sync.phase != SyncPhase.idle) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    key: const Key('sync-progress'),
+                    minHeight: 4,
+                    value: sync.phase == SyncPhase.pulling && sync.pulling > 0 ? sync.pulled / sync.pulling : null,
+                    color: C.green,
+                    backgroundColor: C.surface,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 2),
               // BI26121220: a phone that is behind another can pull every space and the newest backup again.
-              OutlinedButton.icon(
+              TextButton.icon(
                 key: const Key('sync-pull-all'),
                 onPressed: sync.online && sync.phase == SyncPhase.idle
                     ? () async {
@@ -115,7 +128,7 @@ Future<void> showSyncSheet(BuildContext context) {
                 label: const Text('Pull everything again'),
               ),
               const SizedBox(height: 18),
-              SpacesSyncList(picture: sync.picture),
+              SpacesSyncList(picture: sync.picture, onRetry: sync.online ? sync.syncOne : null),
               const SizedBox(height: 18),
               FutureBuilder<List<Map<String, dynamic>>>(
                 future: services.outbox.history(),
@@ -161,51 +174,105 @@ Future<void> showSyncSheet(BuildContext context) {
   );
 }
 
-/// Every space with where it stands, behind first. BI26121220.
-class SpacesSyncList extends StatelessWidget {
-  const SpacesSyncList({super.key, required this.picture});
+/// Where every space stands (BI26121220, made calm in BI26122501): a space that is behind shows with the reason in plain
+/// words and a tap asks for it again; the ones that are current fold into one line that opens to each one's own time.
+class SpacesSyncList extends StatefulWidget {
+  const SpacesSyncList({super.key, required this.picture, this.onRetry});
   final SyncPicture picture;
+
+  /// Asks for one space again, by its key.
+  final Future<void> Function(String key)? onRetry;
+
+  @override
+  State<SpacesSyncList> createState() => _SpacesSyncListState();
+}
+
+class _SpacesSyncListState extends State<SpacesSyncList> {
+  bool _open = false;
+  final _asking = <String>{};
+
+  Future<void> _again(String key) async {
+    if (widget.onRetry == null || !_asking.add(key)) return;
+    setState(() {});
+    try {
+      await widget.onRetry!(key);
+    } finally {
+      _asking.remove(key);
+      if (mounted) setState(() {});
+    }
+  }
+
+  static String _at(SpaceSyncState s) => s.at == null ? 'not on this phone yet' : fmt.ago(s.at!.toIso8601String());
+
+  Widget _row(SpaceSyncState sp) {
+    final fresh = sp.state == SpaceSync.fresh;
+    final why = sp.state == SpaceSync.unserved ? 'not on this server yet' : plainSyncReason(sp.error);
+    return InkWell(
+      key: Key('sync-space-${sp.key}'),
+      borderRadius: BorderRadius.circular(10),
+      onTap: fresh || widget.onRetry == null ? null : () => _again(sp.key),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: _asking.contains(sp.key)
+                ? const MiniSpinner()
+                : Icon(
+                    switch (sp.state) {
+                      SpaceSync.fresh => Icons.check_circle_rounded,
+                      SpaceSync.failed => Icons.error_outline_rounded,
+                      SpaceSync.unserved => Icons.do_not_disturb_on_outlined,
+                      _ => Icons.schedule_rounded,
+                    },
+                    size: 15,
+                    color: switch (sp.state) { SpaceSync.fresh => C.green, SpaceSync.unserved => C.text3, _ => C.amber },
+                  ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(sp.label, style: T.body2),
+              if (!fresh && why.isNotEmpty) Text(why, style: T.tiny.copyWith(color: C.text3)),
+            ]),
+          ),
+          Text(_at(sp), style: T.monoSmall.copyWith(color: C.text3)),
+          if (!fresh && widget.onRetry != null) ...[
+            const SizedBox(width: 8),
+            const Icon(Icons.refresh_rounded, size: 16, color: C.text2),
+          ],
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = widget.picture;
+    final fresh = [for (final s in p.spaces) if (s.state == SpaceSync.fresh) s];
     return Column(key: const Key('sync-spaces'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('SPACES · ${picture.line.toUpperCase()}', style: T.monoSmall.copyWith(fontSize: 10, color: C.text3, letterSpacing: 0.8)),
-      const SizedBox(height: 6),
-      for (final sp in picture.spaces)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            Icon(
-              switch (sp.state) {
-                SpaceSync.fresh => Icons.check_circle_rounded,
-                SpaceSync.stale => Icons.schedule_rounded,
-                SpaceSync.failed => Icons.error_outline_rounded,
-                SpaceSync.never => Icons.radio_button_unchecked_rounded,
-                SpaceSync.unserved => Icons.do_not_disturb_on_outlined,
-              },
-              size: 15,
-              color: switch (sp.state) {
-                SpaceSync.fresh => C.green,
-                SpaceSync.stale => C.amber,
-                SpaceSync.failed => C.red,
-                SpaceSync.never => C.text3,
-                SpaceSync.unserved => C.text3,
-              },
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(sp.label, style: T.body2)),
-            Text(
-              sp.state == SpaceSync.unserved
-                  ? 'not on this server yet'
-                  : sp.state == SpaceSync.failed
-                  ? 'failed'
-                  : sp.at == null
-                      ? 'never pulled'
-                      : fmt.ago(sp.at!.toIso8601String()),
-              style: T.monoSmall.copyWith(color: sp.state == SpaceSync.failed ? C.red : C.text3),
-            ),
-          ]),
+      for (final s in [...p.behind, ...p.unserved]) _row(s),
+      if (fresh.isNotEmpty)
+        InkWell(
+          key: const Key('sync-current'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(children: [
+              const Icon(Icons.check_circle_rounded, size: 15, color: C.green),
+              const SizedBox(width: 11),
+              Expanded(child: Text(p.allFresh ? 'All ${fresh.length} spaces are current' : '${fresh.length} spaces are current', style: T.body2)),
+              AnimatedRotation(
+                turns: _open ? 0.25 : 0,
+                duration: const Duration(milliseconds: 160),
+                child: const Icon(Icons.chevron_right_rounded, size: 18, color: C.text3),
+              ),
+            ]),
+          ),
         ),
+      if (_open) for (final s in fresh) _row(s),
     ]);
   }
 }
