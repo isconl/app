@@ -4,7 +4,9 @@ import '../../api/client.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../brand.dart';
 import '../widgets/common.dart';
+import '../widgets/space_header.dart' show SpaceViewLabel;
 
 /// The Cover tab of the chat sheet (BI26092642): person-to-person conversations through the Cover engine, beside the agent chat.
 /// Hub answers `/api/cover/*`; Cover is not deployed yet, so the pane first asks whether it is connected and says so plainly when
@@ -116,6 +118,14 @@ class _CoverPaneState extends State<CoverPane> {
 
   @override
   Widget build(BuildContext context) {
+    // BI26122543: every product view carries its pill.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SpaceViewLabel(space: 'Cove', destination: 'Conversations', status: spaceStatuses['cove']),
+      Expanded(child: _body(context)),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     final s = _status;
     if (s == null) return const Center(child: MiniSpinner(size: 20));
     if (s['connected'] != true) {

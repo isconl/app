@@ -110,7 +110,7 @@ class _LearningViewState extends State<LearningView> {
       onSearch: (ctx) => Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const StudySearchScreen())),
       tabs: [
         for (var i = 0; i < _tabLabels.length; i++)
-          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i), actions: i == 3 ? const NotesWordsButtons() : null),
+          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i), actions: i == 3 ? const [NotesWordsButton(words: false), NotesWordsButton(words: true)] : null),
       ],
     );
   }
@@ -2805,8 +2805,7 @@ int? moduleNumberOf(String file) {
 
 
 /// BI26121331: the Notes tab holds his notes and the Words he has met, one switch apart (a space keeps five tabs).
-/// BI26121517 (Sconl, 15 Dec 2026): no split pill; Notes and Words are grey squircles beside the green search in the
-/// label row ([NotesWordsButtons]). Outside rail mode, where there is no label row, the same two sit at the top.
+/// BI26121517 (Sconl, 15 Dec 2026): no split pill; Notes and Words are squircles beside the search ([NotesWordsButton]).
 class NotesAndWords extends StatelessWidget {
   const NotesAndWords({super.key});
 
@@ -2814,33 +2813,26 @@ class NotesAndWords extends StatelessWidget {
   static final words = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<SpaceNav>(
-        valueListenable: SpaceNavMode.mode,
-        builder: (context, mode, _) => ValueListenableBuilder<bool>(
-          valueListenable: words,
-          builder: (context, w, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (mode != SpaceNav.rail)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
-                child: Align(alignment: Alignment.centerRight, child: NotesWordsButtons()),
-              ),
-            Expanded(child: w ? const VocabularyView() : const StudyNotesView()),
-          ]),
-        ),
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: words,
+        builder: (context, w, _) => w ? const VocabularyView() : const StudyNotesView(),
       );
 }
 
-class NotesWordsButtons extends StatelessWidget {
-  const NotesWordsButtons({super.key});
+class NotesWordsButton extends StatelessWidget {
+  const NotesWordsButton({super.key, required this.words});
+  final bool words;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
         valueListenable: NotesAndWords.words,
-        builder: (context, w, _) => Row(key: const Key('notes-words-switch'), mainAxisSize: MainAxisSize.min, children: [
-          SpaceSquircle(key: const Key('notes-words-notes'), icon: Icons.sticky_note_2_outlined, tip: 'Notes', on: !w, onTap: () => NotesAndWords.words.value = false),
-          const SizedBox(width: 8),
-          SpaceSquircle(key: const Key('notes-words-words'), icon: Icons.translate_rounded, tip: 'Words', on: w, onTap: () => NotesAndWords.words.value = true),
-        ]),
+        builder: (context, w, _) => SpaceSquircle(
+          key: Key(words ? 'notes-words-words' : 'notes-words-notes'),
+          icon: words ? Icons.translate_rounded : Icons.sticky_note_2_outlined,
+          tip: words ? 'Words' : 'Notes',
+          on: w == words,
+          onTap: () => NotesAndWords.words.value = words,
+        ),
       );
 }
 

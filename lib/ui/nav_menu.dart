@@ -80,6 +80,7 @@ IconData navIcon(String view) => switch (view) {
       'circle' => Icons.favorite_rounded,
       'contacts' => Icons.contacts_rounded,
       'isconl' || 'xkeel' || 'qprow' || 'qspace' || 'qgrand' => Icons.hub_rounded,
+      'qtrue' => Icons.rule_rounded,
       'ops' => Icons.dns_rounded,
       'files' => Icons.folder_rounded,
       'media' => Icons.play_circle_filled_rounded,

@@ -12,7 +12,13 @@ import 'leads_view.dart';
 /// QBeau (Channels) covers every kind of relationship, so it leads with his circles by ring; QTide (Work) is the CRM.
 /// Both open the product itself in the in-app browser tab, the way the app grid does (BI26111903).
 class ProductPane extends StatelessWidget {
-  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false, this.brand = Brand.float});
+  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false, this.brand = Brand.float, this.status, this.opens = true});
+
+  /// BI26122543: where the product stands, shown beside its name.
+  final ProductStatus? status;
+
+  /// False while there is nothing to open there yet.
+  final bool opens;
 
   /// BI26122186: the product's own colours.
   final Brand brand;
@@ -42,6 +48,20 @@ class ProductPane extends StatelessWidget {
           leads: true,
         );
 
+  /// BI26122543 (Sconl, 25 Dec 2026): QTrue takes QProw's place in Home. Its first stage is written and not live, so the
+  /// pane says what it does and that it is coming, and offers nothing to tap.
+  const ProductPane.qtrue({Key? key})
+      : this(
+          key: key,
+          name: 'QTrue',
+          host: 'mast.qprow.com',
+          line: 'Your decisions, written as rules your team can ask. Coming soon: the first part is written and not switched on yet.',
+          icon: Icons.rule_rounded,
+          brand: Brand.qtrue,
+          status: ProductStatus.soon,
+          opens: false,
+        );
+
   final String name;
   final String host;
   final String line;
@@ -69,7 +89,10 @@ class ProductPane extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, style: T.w600(T.body2).copyWith(color: C.text)),
+                Row(children: [
+                  Flexible(child: Text(name, style: T.w600(T.body2).copyWith(color: C.text))),
+                  if (status != null) ...[const SizedBox(width: 8), StatusPill(status!, brand: brand)],
+                ]),
                 const SizedBox(height: 2),
                 Text(line, style: T.small.copyWith(color: C.text2)),
               ]),
@@ -97,6 +120,7 @@ class ProductPane extends StatelessWidget {
             ),
           const SizedBox(height: 4),
         ],
+        if (opens)
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(

@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/net_worth_chart.dart';
 import '../../services/ledger_tools.dart' show realAccounts;
 import 'ledger_tools.dart';
+import 'qfloat_side.dart';
 import 'qfloat_tabs.dart';
 import '../widgets/ledger_visuals.dart';
 import '../widgets/sms_import_status.dart';
@@ -38,6 +39,48 @@ class _FinanceViewState extends State<FinanceView> {
   /// accounts and envelopes. Every section the old single scroll showed is in one of them.
   final _tabs = SpaceTabController();
   LedgerFilter _filter = const LedgerFilter();
+
+  /// BI26122543: the side of the book on screen; null is the whole book.
+  BookSide? _side;
+
+  void _pickSide(BookSide? s) => setState(() {
+        _side = _side == s ? null : s;
+        _filter = _filter.copyWith(account: ''); // an account of the other side would show nothing
+      });
+
+  List<Widget> get _sideButtons => [
+        SpaceSquircle(key: const Key('qfloat-personal'), icon: Icons.person_rounded, tip: 'Personal', on: _side == BookSide.personal, onTap: () => _pickSide(BookSide.personal)),
+        SpaceSquircle(key: const Key('qfloat-business'), icon: Icons.storefront_rounded, tip: 'Business', on: _side == BookSide.business, onTap: () => _pickSide(BookSide.business)),
+      ];
+
+  /// The accounts the open side may read, or null for the whole book.
+  List<String>? _within(Map<String, dynamic> fin) =>
+      _side == null ? null : [for (final a in accountsOnSide(fmt.lm(fin['accounts']), _side!).mine) fmt.s(a['ID'])];
+
+  void _openTools() => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const LedgerToolsScreen()));
+
+  Widget _sideOverview(Map<String, dynamic> fin, {bool flows = true}) => SideOverview(
+        side: _side!, fin: fin, month: _month, monthKey: nairobiMonth(DateTime.now()), monthFailed: _monthFailed,
+        flows: flows, onSort: _openTools, onWhole: () => _pickSide(null));
+
+  /// What a side's transaction list leaves out, said above it.
+  Widget _sideLine(Map<String, dynamic> fin) {
+    final n = accountsOnSide(fmt.lm(fin['accounts']), _side!).unsorted.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sz.pad, 8, Sz.pad, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '${_side!.label} accounts only.${n == 0 ? '' : ' $n account${n == 1 ? ' is' : 's are'} not sorted yet and left out.'}',
+          key: const Key('side-line'),
+          style: T.tiny.copyWith(color: C.text3),
+        ),
+      ),
+    );
+  }
+
+  /// A view with nothing in it that says personal or business.
+  Widget _whole(String what) => SideNote(text: '$what not marked personal or business, so ${_side!.label.toLowerCase()} cannot be shown on its own here.', onWhole: () => _pickSide(null));
 
   // The current month's rows (and next month's, when the week crosses a month): envelopes and bills are computed from them.
   TxPage? _month;
@@ -102,22 +145,24 @@ class _FinanceViewState extends State<FinanceView> {
           onSearch: (ctx) => _openSearch(ctx),
           tabs: [
             // BI26121221: the dedicated SMS import sits at the top of QFloat's landing view.
-            SpaceTab('Overview', _financeTab(services, (ctx, fin) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SpaceTab('Overview', _financeTab(services, (ctx, fin) => _side != null ? _sideOverview(fin) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   SmsImportCard(sms: services.sms, onImport: () => _importSms(ctx)),
                   _overviewBody(ctx, fin),
-                ]))),
-            SpaceTab('Transactions', _transactionsTab(services)),
-            SpaceTab('Plan', _financeTab(services, _planBody)),
+                ])), actions: _sideButtons),
+            SpaceTab('Transactions', _transactionsTab(services), actions: _sideButtons),
+            SpaceTab('Plan', _financeTab(services, (ctx, fin) => _side != null ? _whole('The allocation, income streams, goals and wishlist are') : _planBody(ctx, fin)), actions: _sideButtons),
             // BI26121105: the Assets and Activity slots were empty screens.
-            SpaceTab('Assets', _financeTab(services, (ctx, fin) => QFloatAssets(fin: fin, api: services.api))),
-            SpaceTab('Activity', _financeTab(services, (ctx, fin) => QFloatActivity(
+            SpaceTab('Assets', _financeTab(services, (ctx, fin) => _side != null
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sideOverview(fin, flows: false), const SizedBox(height: Sz.gap), _whole('Things you own and ventures are')])
+                : QFloatAssets(fin: fin, api: services.api)), actions: _sideButtons),
+            SpaceTab('Activity', _financeTab(services, (ctx, fin) => _side != null ? _whole('The import, bills, expected income and findings are') : QFloatActivity(
                   fin: fin,
                   api: services.api,
                   sms: services.sms,
                   onImport: () => _importSms(ctx),
                   onPaste: () => _pasteMessage(ctx),
                   onOpenTx: (t) => showTransactionSheet(ctx, t, _accountNameIn(fin, t.accountId)),
-                ))),
+                )), actions: _sideButtons),
           ],
         ),
       ],
@@ -630,13 +675,25 @@ class _FinanceViewState extends State<FinanceView> {
   }
 
   /// Transactions: the whole book, newest first, filtered by account, envelope (category), month and type.
-  Widget _transactionsTab(AppServices services) => Veiled(child: _TransactionsTab(
-        key: ValueKey('tx-${_filter.hashCode}'),
-        data: LedgerData(services.api),
-        filter: _filter,
-        accounts: realAccounts(fmt.lm(fmt.m(services.store.finance.value)['accounts'])),
-        onFilter: (f) => setState(() => _filter = f),
-      ));
+  Widget _transactionsTab(AppServices services) {
+    final fin = fmt.m(services.store.finance.value);
+    final within = _within(fin);
+    final empty = within != null && within.isEmpty;
+    return Veiled(
+      child: empty
+          ? SingleChildScrollView(padding: const EdgeInsets.all(Sz.pad), child: _sideOverview(fin))
+          : Column(children: [
+              if (_side != null) _sideLine(fin),
+              Expanded(child: _TransactionsTab(
+              key: ValueKey('tx-${_side?.name}-${_filter.hashCode}'),
+              data: LedgerData(services.api, within: within),
+              filter: _filter,
+              accounts: _side == null ? realAccounts(fmt.lm(fin['accounts'])) : accountsOnSide(fmt.lm(fin['accounts']), _side!).mine,
+              onFilter: (f) => setState(() => _filter = f),
+            )),
+            ]),
+    );
+  }
 
   Future<void> _openSearch(BuildContext ctx) async {
     final fin = fmt.m(AppScope.of(ctx).store.finance.value);
@@ -644,8 +701,8 @@ class _FinanceViewState extends State<FinanceView> {
       ctx,
       MaterialPageRoute(
         builder: (_) => _LedgerSearchScreen(
-          data: LedgerData(AppScope.of(ctx).api),
-          accounts: realAccounts(fmt.lm(fin['accounts'])),
+          data: LedgerData(AppScope.of(ctx).api, within: _within(fin)),
+          accounts: _side == null ? realAccounts(fmt.lm(fin['accounts'])) : accountsOnSide(fmt.lm(fin['accounts']), _side!).mine,
           envelopeNames: [
             for (final b in fmt.lm(fmt.m(fin['allocation'])['buckets'])) for (final c in fmt.lm(b['children'])) fmt.s(c['name']),
           ],

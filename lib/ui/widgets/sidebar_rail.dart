@@ -41,6 +41,7 @@ import '../views/hold_space.dart';
 import '../views/isocial.dart';
 import '../views/ops.dart';
 import '../views/practice.dart';
+import '../views/product_pane.dart';
 import '../views/tide/tide_home.dart';
 import '../views/vitals.dart';
 import 'common.dart';
@@ -66,6 +67,7 @@ class NavGroup {
 final Map<String, (IconData, Widget Function())> _navViews = {
   'hub': (Icons.bolt_rounded, () => const HubView()),
   'calendar': (Icons.calendar_month_rounded, () => const CalendarView()),
+  'qtrue': (Icons.rule_rounded, () => const ProductPane.qtrue()),
   'qprow': (Icons.rocket_launch_rounded, () => const ProjectsView(cat: 'product')),
   'xkeel': (Icons.hub_rounded, () => const ProjectsView(cat: 'platform')),
   'notifications': (Icons.notifications_rounded, () => const NotificationsView()),

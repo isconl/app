@@ -197,8 +197,8 @@ class SpaceTab {
   final Widget body;
 
   /// BI26121517: small squircle buttons this destination shows in the label row, between the label and the search
-  /// (at most two, so the row never holds more than three icons).
-  final Widget? actions;
+  /// (at most two, so the row never holds more than three icons; [SpaceHeaderButtons] keeps the limit).
+  final List<Widget>? actions;
 
   /// The rail's icon for this destination when [spaceTabIcons] should not decide it.
   final IconData? icon;
@@ -402,10 +402,23 @@ class _SpaceViewState extends State<SpaceView> {
             if (hasSearch && !searchInLabel)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: KeyedSubtree(
-                  key: widget.searchKey ?? Key('${widget.space}-search-entry'),
-                  child: SpaceSearchEntry(hint: widget.searchHint!, onTap: _search),
-                ),
+                child: Row(children: [
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: widget.searchKey ?? Key('${widget.space}-search-entry'),
+                      child: SpaceSearchEntry(hint: widget.searchHint!, onTap: _search),
+                    ),
+                  ),
+                  // BI26122543: without a label row (a wide window) the pill and the view's buttons sit by the search.
+                  if (!labelRow && spaceStatuses[widget.space] != null) ...[
+                    const SizedBox(width: 10),
+                    StatusPill(spaceStatuses[widget.space]!, brand: headerBrandOf(widget.space)),
+                  ],
+                  if (!labelRow && widget.tabs[_tabsIndex].actions != null) ...[
+                    const SizedBox(width: 10),
+                    SpaceHeaderButtons(brand: headerBrandOf(widget.space), actions: widget.tabs[_tabsIndex].actions!),
+                  ],
+                ]),
               ),
             if (widget.subtitle != null && !labelRow)
               Padding(
@@ -419,17 +432,19 @@ class _SpaceViewState extends State<SpaceView> {
                         SpaceViewLabel(
                           space: spaceTitles[widget.space] ?? _titleCase(widget.space),
                           destination: _tabs[_railIndex].label,
-                          brand: spaceBrands[widget.space],
+                          brand: headerBrandOf(widget.space),
                           status: spaceStatuses[widget.space],
                           search: searchInLabel || _tabs[_railIndex].actions != null
-                              ? Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (_tabs[_railIndex].actions != null) ...[_tabs[_railIndex].actions!, const SizedBox(width: 8)],
-                                  if (searchInLabel)
-                                    KeyedSubtree(
-                                      key: widget.searchKey ?? Key('${widget.space}-search-entry'),
-                                      child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search, brand: spaceBrands[widget.space]),
-                                    ),
-                                ])
+                              ? SpaceHeaderButtons(
+                                  brand: headerBrandOf(widget.space),
+                                  actions: _tabs[_railIndex].actions ?? const [],
+                                  search: searchInLabel
+                                      ? KeyedSubtree(
+                                          key: widget.searchKey ?? Key('${widget.space}-search-entry'),
+                                          child: SpaceSearchButton(hint: widget.searchHint!, onTap: _search),
+                                        )
+                                      : null,
+                                )
                               : null,
                         ),
                       Expanded(
@@ -452,7 +467,7 @@ class _SpaceViewState extends State<SpaceView> {
                       labels: [for (final t in widget.tabs) t.label],
                       initialIndex: _tabsIndex,
                       onChanged: (i) {
-                        _tab = i;
+                        setState(() => _tab = i); // the buttons beside the search belong to the open view
                         _remember(i);
                         _seen(i);
                       },
@@ -512,8 +527,13 @@ class SpaceViewLabel extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 children: [...previous, ?current],
               ),
-              child: Text.rich(
+              // BI26122543: with a pill and three buttons beside it, a phone has no room for the whole title at full size.
+              // It gets smaller instead of losing its end.
+              child: FittedBox(
                 key: ValueKey('$space/$destination'),
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
                 textAlign: TextAlign.left,
                 TextSpan(children: [
                   TextSpan(
@@ -535,7 +555,7 @@ class SpaceViewLabel extends StatelessWidget {
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
+              )),
             ),
           ),
         ),
@@ -548,6 +568,41 @@ class SpaceViewLabel extends StatelessWidget {
   }
 }
 
+/// BI26122543 (Sconl, 25 Dec 2026): "the search and the two more we can have here, we can only have three buttons here".
+/// The one place a space's header buttons are laid out: up to two actions, then the search, all in the product's
+/// colour. A third action is a mistake in the view: it stops a debug build and is left out of a released one.
+class SpaceHeaderButtons extends StatelessWidget {
+  const SpaceHeaderButtons({super.key, required this.brand, this.actions = const [], this.search});
+  final Brand brand;
+  final List<Widget> actions;
+  final Widget? search;
+
+  static const maxActions = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    assert(actions.length <= maxActions, 'a space header holds the search and at most $maxActions more buttons');
+    final all = [...actions.take(maxActions), ?search];
+    return _HeaderBrand(
+      brand: brand,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, b) in all.indexed) ...[if (i > 0) const SizedBox(width: 6), b],
+      ]),
+    );
+  }
+}
+
+/// Hands the product's colour to the squircles inside [SpaceHeaderButtons], and to no other button.
+class _HeaderBrand extends InheritedWidget {
+  const _HeaderBrand({required this.brand, required super.child});
+  final Brand brand;
+
+  static Brand? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_HeaderBrand>()?.brand;
+
+  @override
+  bool updateShouldNotify(_HeaderBrand old) => old.brand != brand;
+}
+
 /// BI26121210: the search as a squircle icon at the right end of the view label row.
 class SpaceSearchButton extends StatelessWidget {
   const SpaceSearchButton({super.key, required this.hint, required this.onTap, this.brand});
@@ -557,17 +612,20 @@ class SpaceSearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // BI26121517 (Sconl, 15 Dec 2026): the search squircle is always green; any others beside it are grey.
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.greenDim));
+    // BI26122543 (Sconl, 25 Dec 2026): the product's colour, border included. It was green everywhere (BI26121517).
+    final brand = this.brand ?? _HeaderBrand.of(context) ?? Brand.float;
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: brand.lo));
     return Tooltip(
       message: hint,
       child: Material(
-        color: brand?.solid(0.16) ?? C.greenBg2,
+        color: brand.solid(0.08),
         shape: shape,
         child: InkWell(
           customBorder: shape,
+          splashColor: brand.tint(0.3),
+          highlightColor: brand.tint(0.18),
           onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: brand?.hi ?? C.greenBright)),
+          child: SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: brand.hi)),
         ),
       ),
     );
@@ -851,16 +909,21 @@ class SpaceSquircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? C.borderMid : C.border));
+    // BI26122543: in a space's header this wears the product's colour; [on] fills it. Anywhere else it stays grey.
+    final brand = _HeaderBrand.of(context);
+    final edge = brand == null ? (on ? C.borderMid : C.border) : (on ? brand.accent : brand.tint(0.4));
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: edge));
     return Tooltip(
       message: tip,
       child: Material(
-        color: on ? C.panelHover : C.panel,
+        color: brand == null ? (on ? C.panelHover : C.panel) : brand.solid(on ? 0.3 : 0.08),
         shape: shape,
         child: InkWell(
           customBorder: shape,
+          splashColor: brand?.tint(0.3),
+          highlightColor: brand?.tint(0.18),
           onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: on ? C.text : C.text3)),
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: brand == null ? (on ? C.text : C.text3) : (on ? brand.hi : brand.accent))),
         ),
       ),
     );

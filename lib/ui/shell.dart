@@ -59,6 +59,7 @@ import 'views/mind_view.dart';
 import 'views/settings.dart';
 import 'nav_menu.dart';
 import 'status_chip.dart';
+import 'views/product_pane.dart';
 import 'views/slate.dart';
 import 'views/social.dart';
 import 'views/spaces.dart';
@@ -115,7 +116,8 @@ const _commandSubs = [
   // BI26122351 (Sconl, 23 Dec 2026): the hub and home labels swap: the bottom tab reads Home, its landing sub-tab Hub.
   _SubTab('Hub',       HubView()),
   _SubTab('iSignal',   CalendarView()),
-  _SubTab('QProw',     ProjectsView(cat: 'product')),
+  // BI26122543 (Sconl, 25 Dec 2026): QTrue takes QProw's place; the QProw board opens from the menu and from Docket.
+  _SubTab('QTrue',     ProductPane.qtrue()),
   _SubTab('xKeel',     ProjectsView(cat: 'platform')),
   // BI26121518 (Sconl, 15 Dec 2026): the last Hub tab is Alertx.
   _SubTab('Alertx',    NotificationsView()),
@@ -247,6 +249,10 @@ class _ShellState extends State<Shell> {
           _switchSub(i);
         }
         return;
+      }
+      // BI26122543: the QProw board has no tab since QTrue took its place, so a link to it opens it on its own page.
+      if (sp == 'projects-product') {
+        Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'QProw', child: ProjectsView(cat: 'product'))));
       }
       return;
     }
@@ -942,7 +948,6 @@ class ShellJump extends ChangeNotifier {
 
 /// The shell sub-tab label of a space id, where it differs from its dashboard title.
 const shellLabelOfSpace = <String, String>{
-  'projects-product': 'QProw',
   'projects-platform': 'xKeel',
   'study': 'iSpark',
   'iSpark': 'iSpark',

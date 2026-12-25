@@ -94,11 +94,50 @@ class TxPage {
 }
 
 class LedgerData {
-  LedgerData(this.api);
+  LedgerData(this.api, {this.within});
   final ApiClient api;
 
-  Future<TxPage> transactions(LedgerFilter f, {int limit = 60, int offset = 0}) async =>
+  /// BI26122543: only these accounts (one side of the book).
+  final List<String>? within;
+
+  Future<TxPage> transactions(LedgerFilter f, {int limit = 60, int offset = 0}) async {
+    final only = within;
+    if (only == null || f.account.isNotEmpty) return _page(f, limit, offset);
+    if (only.isEmpty) return const TxPage();
+    if (only.length == 1) return _page(f.copyWith(account: only.first), limit, offset);
+    // The server filters by one account, so each is asked on its own and the lists are merged, newest first.
+    final need = offset + limit;
+    final parts = await Future.wait([for (final id in only) _upTo(f.copyWith(account: id), need)]);
+    final all = [for (final (p, x) in parts.indexed) for (final (i, t) in x.items.indexed) (p, i, t)]
+      ..sort((a, b) {
+        final byDate = b.$3.date.compareTo(a.$3.date);
+        if (byDate != 0) return byDate;
+        return a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2);
+      });
+    final first = parts.first;
+    return TxPage(
+      items: [for (final r in all.skip(offset).take(limit)) r.$3],
+      total: parts.fold(0, (n, x) => n + x.total),
+      all: first.all, newest: first.newest, oldest: first.oldest, months: first.months, categories: first.categories,
+    );
+  }
+
+  static const _most = 500; // the most the server returns at once
+
+  Future<TxPage> _page(LedgerFilter f, int limit, int offset) async =>
       TxPage.from(await api.getJson('/api/finance/transactions?${f.query(limit: limit, offset: offset)}'));
+
+  /// The first [need] rows of [f], however many requests that takes.
+  Future<TxPage> _upTo(LedgerFilter f, int need) async {
+    final first = await _page(f, need > _most ? _most : need, 0);
+    final items = [...first.items];
+    while (items.length < need && items.length < first.total) {
+      final next = await _page(f, _most, items.length);
+      if (next.items.isEmpty) break;
+      items.addAll(next.items);
+    }
+    return TxPage(items: items, total: first.total, all: first.all, newest: first.newest, oldest: first.oldest, months: first.months, categories: first.categories);
+  }
 }
 
 /// Whole days between the newest transaction and [today] (Nairobi dates, `YYYY-MM-DD`); null with no date.

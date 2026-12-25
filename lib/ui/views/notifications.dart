@@ -6,7 +6,8 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/parity3b_widgets.dart';
-import '../widgets/space_header.dart' show SpaceSearchButton, SpaceSquircle, SpaceViewLabel;
+import '../brand.dart';
+import '../widgets/space_header.dart' show SpaceHeaderButtons, SpaceSearchButton, SpaceSquircle, SpaceViewLabel;
 import 'notification_settings.dart';
 
 /// BI26112929: the Alerts space, rebuilt. A header says how much needs you and by how much (high, medium, low),
@@ -87,39 +88,24 @@ class _NotificationsViewState extends State<NotificationsView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // BI26121603 (Sconl, 16 Dec 2026): the label with every action beside it, on one row: sweep, mark all seen
-            // and settings in grey, search in green.
+            // BI26121603 (Sconl, 16 Dec 2026): the label with its actions beside it, on one row. BI26122543 (25 Dec 2026):
+            // three at most, so sweep, settings and search; Mark all seen, a fourth whenever something was new, sits
+            // with the New and All filters below.
             SpaceViewLabel(
               space: 'Hub',
               destination: 'Alertx',
-              search: Row(mainAxisSize: MainAxisSize.min, children: [
+              search: SpaceHeaderButtons(brand: Brand.float, actions: [
                 SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
-                const SizedBox(width: 8),
-                if (fresh.isNotEmpty) ...[
-                  SpaceSquircle(
-                    key: const ValueKey('notices-mark-all'),
-                    icon: Icons.done_all_rounded,
-                    tip: 'Mark all seen',
-                    onTap: () async {
-                      final res = await services.mutations.markSeen(all: true);
-                      if (!context.mounted) return;
-                      if (!res.ok) toast(context, res.error!, error: true);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ],
                 SpaceSquircle(
                   key: const ValueKey('notices-settings'),
                   icon: Icons.tune_rounded,
                   tip: 'Notification settings',
                   onTap: () => openNotificationSettings(context),
                 ),
-                const SizedBox(width: 8),
-                SpaceSearchButton(hint: 'Search alerts', onTap: () => setState(() {
+              ], search: SpaceSearchButton(hint: 'Search alerts', onTap: () => setState(() {
                   _searching = !_searching;
                   if (!_searching) _query = '';
-                })),
-              ]),
+                }))),
             ),
             if (_searching)
               Padding(
@@ -139,6 +125,19 @@ class _NotificationsViewState extends State<NotificationsView> {
                 Pill('New${fresh.isEmpty ? '' : ' ${fresh.length}'}', selected: _newOnly, onTap: () => setState(() => _newOnly = true)),
                 const SizedBox(width: 6),
                 Pill('All', selected: !_newOnly, onTap: () => setState(() => _newOnly = false)),
+                if (fresh.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  TextButton.icon(
+                    key: const ValueKey('notices-mark-all'),
+                    icon: const Icon(Icons.done_all_rounded, size: 16),
+                    label: const Text('Mark all seen'),
+                    onPressed: () async {
+                      final res = await services.mutations.markSeen(all: true);
+                      if (!context.mounted) return;
+                      if (!res.ok) toast(context, res.error!, error: true);
+                    },
+                  ),
+                ],
                 if (sources.length > 1) ...[
                   Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 8), color: C.border),
                   for (final s in sources.toList()..sort()) ...[

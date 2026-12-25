@@ -19,7 +19,9 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
+import '../brand.dart';
 import '../widgets/centered_card.dart';
+import '../widgets/space_header.dart' show SpaceViewLabel;
 import '../widgets/dashboard/space_dashboard.dart';
 import '../widgets/common.dart' show MiniSpinner, toast;
 
@@ -221,6 +223,7 @@ class _QSailViewState extends State<QSailView> {
         key: const Key('qsail'),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 32),
         children: [
+          SpaceViewLabel(space: 'QSail', destination: 'Sites', brand: headerBrandOf('sail'), status: spaceStatuses['sail']),
           _summary(sites.length, up, checked),
           const SizedBox(height: 10),
           if (!_fromTenant)

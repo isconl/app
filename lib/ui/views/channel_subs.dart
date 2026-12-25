@@ -391,12 +391,11 @@ class _DeckChannelViewState extends State<DeckChannelView> {
         controller: _tabs,
         tabs: [
           SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context)),
-              actions: Row(mainAxisSize: MainAxisSize.min, children: [
+              actions: [
                 _newDocument,
-                const SizedBox(width: 6),
                 SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb()),
-              ])),
-          SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter), actions: _newDocument),
+              ]),
+          SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter), actions: [_newDocument]),
           SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
           SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared)),
           SpaceTab(DeckChannelView.tabLabels[3], _activity(context)),

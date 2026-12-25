@@ -78,7 +78,7 @@ class _TideHomeState extends State<TideHome> {
           SpaceTab(
             'Overview',
             TideOverview(onOpen: _tabs.select),
-            actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open tide on the web', onTap: () => _openWeb()),
+            actions: [SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open tide on the web', onTap: () => _openWeb())],
           ),
           const SpaceTab('People', TidePeople()),
           const SpaceTab('Pipeline', TidePipeline()),

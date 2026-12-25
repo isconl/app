@@ -8,7 +8,7 @@ import '../../util/fmt.dart' as fmt;
 import '../../data/store.dart' show Snapshot;
 import '../../services/activity_timer.dart';
 import '../../services/engagement_stats.dart';
-import '../shell.dart' show SecondaryScreen, ShellAppBar;
+import '../shell.dart' show SecondaryScreen, ShellAppBar, ShellJump;
 import '../widgets/activity_timer_card.dart';
 import '../widgets/common.dart';
 import '../widgets/privacy_veil.dart';
@@ -475,8 +475,8 @@ class _DocketDashboardState extends State<DocketDashboard> {
                 ],
                 tri: [
                   DashStat(label: 'open rows', value: open.values.fold<num>(0, (a, b) => a + b).toDouble(), color: C.text),
-                  DashStat(label: 'products', value: families['QProw']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => onOpenSub(2)),
-                  DashStat(label: 'platforms', value: families['xKeel']!.toDouble(), color: C.violet, onTap: onOpenSub == null ? null : () => onOpenSub(3)),
+                  DashStat(label: 'products', value: families['QProw']!.toDouble(), color: C.greenBright, onTap: onOpenSub == null ? null : () => ShellJump.instance.goSpace('projects-product', 'Overview')),
+                  DashStat(label: 'platforms', value: families['xKeel']!.toDouble(), color: C.violet, onTap: onOpenSub == null ? null : () => ShellJump.instance.goSpace('projects-platform', 'Overview')),
                 ],
                 blocks: [
                   if (needs.isNotEmpty)

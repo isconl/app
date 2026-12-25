@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../brand.dart';
 import '../shell.dart' show SecondaryScreen;
 import '../widgets/common.dart';
 import 'circle.dart';
@@ -47,7 +48,7 @@ class BeauxView extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Beaux', style: T.title),
+                  Row(children: [Text('Beaux', style: T.title), const SizedBox(width: 8), const StatusPill(ProductStatus.beta, brand: Brand.beau)]),
                   Text('QBeau · ${people.length} people · $dueNow due a touch',
                       key: const Key('beaux-summary'), style: T.small.copyWith(color: C.text2)),
                 ]),
