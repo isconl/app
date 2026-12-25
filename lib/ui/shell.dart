@@ -116,7 +116,7 @@ const _commandSubs = [
   // BI26122351 (Sconl, 23 Dec 2026): the hub and home labels swap: the bottom tab reads Home, its landing sub-tab Hub.
   _SubTab('Hub',       HubView()),
   _SubTab('iSignal',   CalendarView()),
-  // BI26122543 (Sconl, 25 Dec 2026): QTrue takes QProw's place; the QProw board opens from the menu and from Docket.
+  // BI26122543 (Sconl, 25 Dec 2026): QTrue takes QProw's place; the QProw board lives in iArc.
   _SubTab('QTrue',     ProductPane.qtrue()),
   _SubTab('xKeel',     ProjectsView(cat: 'platform')),
   // BI26121518 (Sconl, 15 Dec 2026): the last Hub tab is Alertx.
@@ -248,11 +248,9 @@ class _ShellState extends State<Shell> {
         } else {
           _switchSub(i);
         }
+        // Sconl, 24 Dec 2026: the QProw board lives in iArc, so an old link lands there with the board open.
+        if (sp == 'projects-product') openQProwBoard(context);
         return;
-      }
-      // BI26122543: the QProw board has no tab since QTrue took its place, so a link to it opens it on its own page.
-      if (sp == 'projects-product') {
-        Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'QProw', child: ProjectsView(cat: 'product'))));
       }
       return;
     }
@@ -948,6 +946,7 @@ class ShellJump extends ChangeNotifier {
 
 /// The shell sub-tab label of a space id, where it differs from its dashboard title.
 const shellLabelOfSpace = <String, String>{
+  'projects-product': 'iArc',
   'projects-platform': 'xKeel',
   'study': 'iSpark',
   'iSpark': 'iSpark',

@@ -35,7 +35,7 @@ const appSpaces = [
   NavSpace('home', 'Home', [
     NavEntry('hub', 'Hub'),
     NavEntry('calendar', 'iSignal'),
-    // BI26122543 (Sconl, 25 Dec 2026: "swap the qprow position for the qtrue"): the QProw board is under Settings · Places.
+    // BI26122543 (Sconl, 25 Dec 2026: "swap the qprow position for the qtrue"): the QProw board lives in iArc.
     NavEntry('qtrue', 'QTrue'),
     NavEntry('xkeel', 'xKeel'),
     NavEntry('notifications', 'Alertx'),

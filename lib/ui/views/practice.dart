@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../shell.dart' show SecondaryScreen;
+import '../widgets/common.dart';
 import '../widgets/space_header.dart';
 import 'iarchitect.dart';
 import 'portfolio.dart';
 import 'practice_leads.dart';
+import 'projects.dart';
 
 /// BI26092324 (mobile twin of BI26092323's web row): Practice replaces
 /// Portfolio as the Projects space's first tab. Documents is
@@ -21,6 +25,11 @@ import 'practice_leads.dart';
 const practiceTabLabels = ['Overview', 'Practices', 'Enquiries', 'Documents'];
 
 const _pad = EdgeInsets.fromLTRB(14, 6, 14, 96);
+
+/// BI26122543 (Sconl, 24 Dec 2026: "give mast qprow's place and we'll move them into iarc"): QProw's products board,
+/// whole, opened from iArc.
+void openQProwBoard(BuildContext context) => Navigator.push<void>(
+    context, MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'QProw', child: ProjectsView(cat: 'product'))));
 
 class PracticeView extends StatefulWidget {
   const PracticeView({super.key, this.onOpenSub});
@@ -50,6 +59,9 @@ class _PracticeViewState extends State<PracticeView> {
 
   @override
   Widget build(BuildContext context) {
+    final board = [
+      SpaceSquircle(key: const Key('iarc-qprow'), icon: Icons.rocket_launch_rounded, tip: 'QProw products', onTap: () => openQProwBoard(context)),
+    ];
     return SpaceView(
       space: 'practice',
       controller: _tabs,
@@ -57,10 +69,23 @@ class _PracticeViewState extends State<PracticeView> {
       subtitle: "iArc: Sconl's practice, its gates, its enquiries and its documents",
       hits: PracticeView.hitsFor,
       tabs: [
-        SpaceTab(practiceTabLabels[0], SingleChildScrollView(padding: _pad, child: ArchitectOverview(onOpenTab: _tabs.select))),
-        SpaceTab(practiceTabLabels[1], const SingleChildScrollView(padding: _pad, child: ArchitectPractices())),
-        SpaceTab(practiceTabLabels[2], const SingleChildScrollView(padding: _pad, child: PracticeLeads())),
-        SpaceTab(practiceTabLabels[3], const PortfolioView()),
+        SpaceTab(practiceTabLabels[0], SingleChildScrollView(padding: _pad, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ArchitectOverview(onOpenTab: _tabs.select),
+          const SizedBox(height: 10),
+          Panel(
+            key: const Key('iarc-qprow-row'),
+            onTap: () => openQProwBoard(context),
+            child: Row(children: [
+              const Icon(Icons.rocket_launch_rounded, color: C.greenBright, size: 20),
+              const SizedBox(width: 12),
+              Expanded(child: Text('QProw products', style: T.body2)),
+              const Icon(Icons.chevron_right_rounded, color: C.text3),
+            ]),
+          ),
+        ])), actions: board),
+        SpaceTab(practiceTabLabels[1], const SingleChildScrollView(padding: _pad, child: ArchitectPractices()), actions: board),
+        SpaceTab(practiceTabLabels[2], const SingleChildScrollView(padding: _pad, child: PracticeLeads()), actions: board),
+        SpaceTab(practiceTabLabels[3], const PortfolioView(), actions: board),
       ],
     );
   }

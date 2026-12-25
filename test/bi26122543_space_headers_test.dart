@@ -8,9 +8,12 @@ import 'package:isconl/data/ledger_data.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/brand.dart';
 import 'package:isconl/ui/nav_structure.dart';
+import 'package:isconl/ui/shell.dart' show shellLabelOfSpace;
 import 'package:isconl/ui/views/finance.dart';
 import 'package:isconl/ui/views/notifications.dart';
+import 'package:isconl/ui/views/practice.dart';
 import 'package:isconl/ui/views/product_pane.dart';
+import 'package:isconl/ui/views/projects.dart';
 import 'package:isconl/ui/views/qfloat_side.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 
@@ -116,6 +119,24 @@ void main() {
     expect(ids, isNot(contains('qprow')));
     expect(ids.indexOf('qtrue') + 1, ids.indexOf('xkeel'));
     expect([for (final f in settingsFolds) for (final e in f.items) e.id], contains('qprow'));
+  });
+
+  testWidgets('iArc opens the whole QProw board, and an old link to the board lands on iArc', (t) async {
+    t.view.physicalSize = const Size(400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    SpaceNavMode.mode.value = SpaceNav.rail;
+    expect(shellLabelOfSpace['projects-product'], 'iArc');
+    final services = (await t.runAsync(() => buildTestServices(ScriptedApi(const {}))))!;
+    await t.pumpWidget(AppScope(services: services, child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: PracticeView()))));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('iarc-qprow')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byWidgetPredicate((w) => w is ProjectsView && w.cat == 'product'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 11));
   });
 
   testWidgets('the QTrue pane says what it does, that it is coming, and offers nothing to open', (t) async {
