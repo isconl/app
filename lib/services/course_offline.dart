@@ -1,5 +1,6 @@
 import '../data/modules.dart';
 import 'audio_downloads.dart';
+import 'lesson_pictures.dart';
 
 /// The `_assets/` files a module's markdown refers to: images in `![alt](_assets/x.png)`
 /// form and `src="_assets/x.png"` in embedded HTML, each once, in reading order.
@@ -13,9 +14,7 @@ List<String> assetFilesIn(String markdown) {
   return out;
 }
 
-/// The URL the reader loads an asset from. It must match what the reading surface
-/// builds, byte for byte, because the image cache is keyed by URL: a warmed image is
-/// only a hit if this is the same string the reader asks for later.
+/// The URL the reader loads an asset from. The picture is kept under [LessonPictures.key], not under this URL.
 String assetUrl({required String baseUrl, required String token, required String course, required String file}) {
   final base = baseUrl.trimRight().replaceAll(RegExp(r'/$'), '');
   return '$base/api/learning/asset?course=${Uri.encodeComponent(course)}'
@@ -39,7 +38,7 @@ class CourseOfflineResult {
   final List<String> notes;
 }
 
-typedef WarmImage = Future<bool> Function(String url);
+typedef WarmImage = Future<bool> Function(String url, String key);
 
 class CourseOffline {
   CourseOffline({
@@ -69,20 +68,19 @@ class CourseOffline {
     if (textDone < files.length) notes.add('${files.length - textDone} modules did not download. Try again with a signal.');
 
     // Images the downloaded modules use.
-    final urls = <String>[];
+    final pictures = <String, String>{};
     for (final f in files) {
       final md = await modules.markdownOf(course, f);
       for (final a in assetFilesIn(md)) {
-        urls.add(assetUrl(baseUrl: baseUrl(), token: token(), course: course, file: a));
+        pictures[LessonPictures.key(course, a)] = assetUrl(baseUrl: baseUrl(), token: token(), course: course, file: a);
       }
     }
-    final unique = urls.toSet().toList();
     var imgDone = 0;
-    for (final u in unique) {
-      if (await warmImage(u)) imgDone++;
-      onProgress?.call('images', imgDone, unique.length);
+    for (final p in pictures.entries) {
+      if (await warmImage(p.value, p.key)) imgDone++;
+      onProgress?.call('images', imgDone, pictures.length);
     }
-    if (imgDone < unique.length) notes.add('${unique.length - imgDone} images did not download.');
+    if (imgDone < pictures.length) notes.add('${pictures.length - imgDone} images did not download.');
 
     // Narration where the agent has made it.
     var audioDone = 0;

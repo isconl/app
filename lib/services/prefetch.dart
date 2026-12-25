@@ -3,6 +3,7 @@ import 'dart:async';
 import '../data/db.dart';
 import '../data/modules.dart';
 import '../util/fmt.dart' as fmt;
+import 'lesson_pictures.dart';
 import 'course_offline.dart';
 
 /// BI26100140: quietly download the next lessons of the courses being studied, so
@@ -239,7 +240,8 @@ class Prefetcher {
       fetched++;
       final md = await modules.markdownOf(p.course, p.file);
       for (final a in assetFilesIn(md)) {
-        if (await warmImage(assetUrl(baseUrl: baseUrl(), token: token(), course: p.course, file: a))) images++;
+        final url = assetUrl(baseUrl: baseUrl(), token: token(), course: p.course, file: a);
+        if (await warmImage(url, LessonPictures.key(p.course, a))) images++;
       }
       // The image cache does not report sizes, so the cap counts the module text.
       final bytes = md.length;

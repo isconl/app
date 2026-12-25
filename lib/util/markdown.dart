@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/lesson_pictures.dart';
 import '../theme.dart';
 import 'reader_prefs.dart';
 import 'study_search.dart' show glossaryLookup;
@@ -805,7 +804,7 @@ class Markdown extends StatelessWidget {
       url: _resolveImageUrl(block.imageUrl),
       cacheKey: courseId.isNotEmpty && block.imageUrl.startsWith('_assets/')
           // BI26110592: a new namespace, so a bad file stored on a phone by an older build is not trusted for 30 days.
-          ? 'asset2:$courseId/$file'
+          ? LessonPictures.key(courseId, file)
           : block.imageUrl,
       path: block.imageUrl,
       caption: caption,
@@ -837,7 +836,8 @@ class Markdown extends StatelessWidget {
   }
 
   /// BI26110592: a figure that fails says why, in words, so the next report names the cause.
-  Widget _imageBroken(_Figure f, String fallback, [Object? reason]) => Container(
+  /// BI26122544: it shows the picture's description and a Retry, so a failure is never a blank gap.
+  Widget _imageBroken(String description, Object? reason, VoidCallback retry) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: C.surface,
@@ -849,9 +849,15 @@ class Markdown extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(f.caption.isNotEmpty ? f.caption : fallback, style: T.small.copyWith(color: C.text3)),
+            Flexible(child: Text(description, maxLines: 4, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3))),
             if (reason != null)
               Text(figureFailureReason(reason), key: const Key('image-failure-reason'), style: T.tiny.copyWith(color: C.amber)),
+            TextButton(
+              key: const Key('image-retry'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+              onPressed: retry,
+              child: const Text('Retry'),
+            ),
           ])),
         ]),
       );
@@ -875,7 +881,7 @@ class Markdown extends StatelessWidget {
               cacheKey: f.cacheKey,
               path: f.path,
               placeholder: const ColoredBox(key: Key('image-placeholder'), color: C.surface),
-              error: (reason) => _imageBroken(f, block.imageUrl, reason),
+              error: (reason, retry) => _imageBroken(block.imageAlt, reason, retry),
             ),
           ),
         );
@@ -2210,7 +2216,12 @@ class _ZoomPageState extends State<_ZoomPage> {
             cacheKey: widget.figure.cacheKey,
             path: widget.figure.path,
             placeholder: const SizedBox.shrink(),
-            error: (_) => const Icon(Icons.image_not_supported_rounded, color: Colors.white54, size: 48),
+            error: (_, retry) => IconButton(
+              key: const Key('viewer-image-retry'),
+              tooltip: 'Retry',
+              onPressed: retry,
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white54, size: 48),
+            ),
           ),
         ),
       );
@@ -2231,8 +2242,8 @@ String figureFailureReason(Object reason) {
     return 'Could not load this image (HTTP $status). If every image fails, sign out and back in.';
   }
   if (status != null) return 'Could not load this image: the server answered HTTP $status.';
-  if (reason is _NotASvg) return 'This image file was damaged and has been cleared. Reopen the module to fetch it again.';
-  return 'Could not load this image. Check your connection, then reopen the module.';
+  if (reason is _NotASvg) return 'This image file was damaged and has been cleared.';
+  return 'Could not load this image. Check your connection.';
 }
 
 class _NotASvg implements Exception {
@@ -2246,61 +2257,86 @@ bool looksLikeSvg(List<int> bytes) {
   return head.contains('<svg');
 }
 
-class _LessonPicture extends StatelessWidget {
+class _LessonPicture extends StatefulWidget {
   const _LessonPicture({super.key, required this.url, required this.cacheKey, required this.path,
       required this.placeholder, required this.error});
   final String url;
   final String cacheKey;
   final String path;
   final Widget placeholder;
-  final Widget Function(Object? reason) error;
+  final Widget Function(Object? reason, VoidCallback retry) error;
 
-  static bool isSvg(String p) => p.split('?').first.toLowerCase().endsWith('.svg');
+  @override
+  State<_LessonPicture> createState() => _LessonPictureState();
+}
+
+class _LessonPictureState extends State<_LessonPicture> {
+  int _attempt = 0;
+
+  static bool _isSvg(String p) => p.split('?').first.toLowerCase().endsWith('.svg');
 
   // One fetch per picture for the life of the app, so a rebuild while scrolling never refetches or flickers; a failed
   // fetch is forgotten so the next build tries again.
-  static final _svgFetches = <String, Future<List<int>>>{};
+  static final _svgFetches = <String, Future<LessonSvg>>{};
 
-  static Future<List<int>> _svgBytes(String url, String key) => _svgFetches.putIfAbsent(key, () async {
+  static Future<LessonSvg> _svg(String url, String key) => _svgFetches.putIfAbsent(key, () async {
         try {
-          final file = await DefaultCacheManager().getSingleFile(url, key: key);
+          final file = await LessonPictures.store.getSingleFile(url, key: key);
           final bytes = await file.readAsBytes();
           if (!looksLikeSvg(bytes)) {
-            await DefaultCacheManager().removeFile(key);
+            await LessonPictures.store.removeFile(key);
             throw _NotASvg();
           }
-          return bytes;
+          return await LessonSvg.read(bytes);
         } catch (_) {
           _svgFetches.remove(key);
           rethrow;
         }
       });
 
+  void _retry() => setState(() => _attempt++);
+
   @override
   Widget build(BuildContext context) {
-    if (!isSvg(path)) {
+    final w = widget;
+    if (!_isSvg(w.path)) {
       return CachedNetworkImage(
-        imageUrl: url,
-        cacheKey: cacheKey,
+        key: ValueKey(_attempt),
+        imageUrl: w.url,
+        cacheKey: w.cacheKey,
+        cacheManager: LessonPictures.store,
         fit: BoxFit.contain,
-        placeholder: (_, _) => placeholder,
+        // BI26122544: white under the picture's own see-through parts, so dark lines show on the dark page. A solid
+        // picture is drawn exactly as before.
+        color: Colors.white,
+        colorBlendMode: BlendMode.dstOver,
+        placeholder: (_, _) => w.placeholder,
         errorWidget: (_, _, reason) {
-          // A file that downloaded but will not decode would otherwise fail on this phone for 30 days.
-          CachedNetworkImage.evictFromCache(url, cacheKey: cacheKey);
-          return error(reason);
+          // A file that downloaded but will not decode would otherwise go on failing on this phone.
+          CachedNetworkImage.evictFromCache(w.url, cacheKey: w.cacheKey, cacheManager: LessonPictures.store);
+          return w.error(reason, _retry);
         },
       );
     }
-    return FutureBuilder<List<int>>(
-      future: _svgBytes(url, cacheKey),
+    return FutureBuilder<LessonSvg>(
+      key: ValueKey(_attempt),
+      future: _svg(w.url, w.cacheKey),
       builder: (context, snap) {
-        if (snap.hasError) return error(snap.error);
-        if (!snap.hasData) return placeholder;
-        return SvgPicture.memory(
-          Uint8List.fromList(snap.data!),
+        if (snap.hasError) return w.error(snap.error, _retry);
+        final svg = snap.data;
+        if (svg == null) return w.placeholder;
+        final picture = SvgPicture.memory(
+          svg.bytes,
           fit: BoxFit.contain,
-          placeholderBuilder: (_) => placeholder,
-          errorBuilder: (_, reason, _) => error(reason),
+          placeholderBuilder: (_) => w.placeholder,
+          errorBuilder: (_, reason, _) => w.error(reason, _retry),
+        );
+        if (!svg.plate) return picture;
+        return Center(
+          child: AspectRatio(
+            aspectRatio: svg.ratio,
+            child: ColoredBox(key: const Key('image-plate'), color: Colors.white, child: picture),
+          ),
         );
       },
     );
@@ -2589,7 +2625,7 @@ List<_Block> _parseBlocks(String source, [List<ChangeNote>? changeNotes]) {
       final img = _Block(_Kind.image)
         ..imageAlt = alt
         ..imageCaption = title.isNotEmpty ? title : alt
-        ..imageUrl = imgMatch.group(2)!.trim();
+        ..imageUrl = imgMatch.group(2)!.trim().replaceFirst(RegExp(r'^\./(?=_assets/)'), '');
       blocks.add(img);
       // BI26103092 (standard §7): the italic caption line and the `_Credit: ..._` line under a figure belong to it, so
       // they are drawn as its caption and its small blue credit, not as loose italic paragraphs.

@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../app_scope.dart';
 import '../../services/audio_downloads.dart' show prettyBytes;
 import '../../services/course_offline.dart';
+import '../../services/lesson_pictures.dart';
 import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
 import '../../util/study_search.dart' show StudyIndex;
@@ -1167,14 +1167,7 @@ class _CourseTileState extends State<CourseTile> {
       baseUrl: () => api.baseUrl,
       token: () => api.token,
       audio: svc.narrator.downloads,
-      warmImage: (url) async {
-        try {
-          await DefaultCacheManager().downloadFile(url);
-          return true;
-        } catch (_) {
-          return false;
-        }
-      },
+      warmImage: LessonPictures.warm,
     );
     final res = await run.run(courseId, files, onProgress: (phase, d, t) {
       if (mounted) setState(() { _phase = phase; _pulled = d; _total = t; });

@@ -5,7 +5,6 @@ import 'dart:io' show Platform;
 import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../api/client.dart';
@@ -16,6 +15,7 @@ import '../data/store.dart';
 import '../util/fmt.dart' as fmt;
 import 'alerts.dart';
 import 'close_feed.dart';
+import 'lesson_pictures.dart';
 import 'notes_sync_worker.dart';
 import 'prefetch.dart';
 import 'session.dart';
@@ -26,15 +26,6 @@ const prefetchUniqueName = 'isconl.prefetch.periodic';
 const prefetchTaskName = 'isconl.prefetch';
 
 bool get _supported => !kIsWeb && Platform.isAndroid;
-
-Future<bool> _warm(String url) async {
-  try {
-    await DefaultCacheManager().downloadFile(url);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
 
 List<Map<String, dynamic>> _coursesOf(dynamic learning) => fmt.lm(fmt.m(learning)['courses']);
 
@@ -79,7 +70,7 @@ void prefetchDispatcher() {
         onUnmeteredAndCharging: wifiAndCharging,
         baseUrl: () => apiOf().baseUrl,
         token: () => apiOf().token,
-        warmImage: _warm,
+        warmImage: LessonPictures.warm,
       ).run();
     } catch (_) {
       // Swallowed on purpose: the next period tries again, and a thrown error
@@ -166,7 +157,7 @@ Future<PrefetchResult?> prefetchNow(AppServices s) async {
       onUnmeteredAndCharging: wifiAndCharging,
       baseUrl: () => s.api.baseUrl,
       token: () => s.api.token,
-      warmImage: _warm,
+      warmImage: LessonPictures.warm,
     ).run();
   } catch (_) {
     return null;

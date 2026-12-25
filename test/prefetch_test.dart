@@ -66,7 +66,7 @@ Prefetcher make(FakeModules m, MemPrefetchStore st, List<Map<String, dynamic>> c
       onUnmeteredAndCharging: () async => gate?.call() ?? true,
       baseUrl: () => 'https://hub.test',
       token: () => 'tok',
-      warmImage: (u) async {
+      warmImage: (u, _) async {
         warmed?.add(u);
         return true;
       },
