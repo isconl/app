@@ -72,30 +72,30 @@ void main() {
     expect(DeckStudio.parse(null).isEmpty, true);
   });
 
-  testWidgets('the Deck view renders a board and a draft from fixtures', (t) async {
+  testWidgets('the Deck view renders a board and a document from fixtures', (t) async {
     t.view.physicalSize = const Size(600, 1200);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     final services = (await t.runAsync(() => buildTestServices(_Api(), online: false)))!;
     services.store.deckStudio.value = {
       'boards': [{'id': 'b1', 'title': 'Work review: Joel', 'staged': 4}],
-      'drafts': [{'id': 'd1', 'title': 'Pricing note', 'updatedAt': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String()}],
     };
+    services.store.deckLibrary.value = {'total': 1, 'documents': [{'id': 'd1', 'title': 'Pricing note', 'space': 'sconl', 'updated': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String()}]};
     await t.pumpWidget(AppScope(services: services, child: const MaterialApp(home: Scaffold(body: DeckChannelView()))));
     await t.pump();
     // BI26112930: Deck lands on its dashboard; Boards is one tap away.
     expect(find.byKey(const Key('deck-dashboard')), findsOneWidget);
-    expect(find.text('Search boards, drafts and sent documents'), findsOneWidget);
+    expect(find.text('Search every document and board'), findsOneWidget);
     await t.tap(find.byKey(const Key('deck-tab-boards')));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Work review: Joel'), findsOneWidget);
     expect(find.text('4 staged'), findsOneWidget);
-    await t.tap(find.byKey(const Key('deck-tab-drafts')));
+    await t.tap(find.byKey(const Key('deck-tab-documents')));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Pricing note'), findsOneWidget);
-    expect(find.text('updated 2h ago'), findsOneWidget);
+    expect(find.text('1 document'), findsOneWidget);
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 11));

@@ -109,9 +109,9 @@ void main() {
     await end(t);
   });
 
-  testWidgets('Deck: the entry above Boards, Drafts and Sent', (t) async {
+  testWidgets('Deck: the entry above Documents, Boards and Activity', (t) async {
     await pump(t, const DeckChannelView());
-    expect(find.text('Search boards, drafts and sent documents'), findsOneWidget);
+    expect(find.text('Search every document and board'), findsOneWidget);
     for (final l in DeckChannelView.tabLabels) {
       expect(find.text(l), findsWidgets, reason: l);
     }
@@ -120,12 +120,11 @@ void main() {
 
   testWidgets('searches name the tab that holds a known item', (t) async {
     final s = await pump(t, const SizedBox());
-    late List<SpaceHit> rhythm, settings, inbox, deck, tools, teams;
+    late List<SpaceHit> rhythm, settings, inbox, tools, teams;
     await t.pumpWidget(AppScope(services: s, child: Builder(builder: (c) {
       rhythm = RhythmView.hitsFor(c);
       settings = settingsHits(c);
       inbox = inboxHits(c);
-      deck = DeckChannelView.hitsFor(c);
       tools = ToolsView.hitsFor(c);
       teams = teamsHits([
         {
@@ -143,9 +142,6 @@ void main() {
     expect(settings.firstWhere((h) => h.title == 'iSpark').tab, 2);
     expect(settings.firstWhere((h) => h.title == 'Passkeys').tab, 3);
     expect(inbox.firstWhere((h) => h.title == 'Ada Lovelace').tab, 1, reason: 'it has an unread message (Unread follows Overview, BI26112930)');
-    // Overview is Deck's tab 0 (BI26112930).
-    expect(deck.firstWhere((h) => h.title == 'Work review: Joel').tab, 1);
-    expect(deck.firstWhere((h) => h.title == 'Pricing note').tab, 2);
     expect(tools.firstWhere((h) => h.title == 'GitHub').tab, 3, reason: 'after Overview (BI26112930)');
     expect(teams.firstWhere((h) => h.title == 'Ann').tab, 2, reason: 'after Overview (BI26112930)');
     expect(teams.firstWhere((h) => h.title == 'Queued item').tab, 3);

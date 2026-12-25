@@ -82,15 +82,35 @@ class PlatformBridge {
 
   /// BI26121007: the first pages of a downloaded PDF as PNG images, drawn by Android's PdfRenderer. Null where the
   /// phone cannot (web, desktop, a damaged file); `total` is the PDF's page count.
-  Future<({int total, List<Uint8List> pages})?> renderPdf(String path, {int width = 1080, int pages = 6}) async {
+  Future<({int total, List<Uint8List> pages})?> renderPdf(String path, {int width = 1080, int pages = 6, int first = 0}) async {
     if (kIsWeb) return null;
     try {
-      final r = await _channel.invokeMethod<Map<Object?, Object?>>('renderPdf', {'path': path, 'width': width, 'pages': pages});
+      final r = await _channel.invokeMethod<Map<Object?, Object?>>('renderPdf', {'path': path, 'width': width, 'pages': pages, 'first': first});
       if (r == null) return null;
       final list = [for (final x in (r['pages'] as List<Object?>? ?? const [])) if (x is Uint8List) x];
       return (total: (r['total'] as int?) ?? list.length, pages: list);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// BI26122541: Android's share sheet with the file itself. [path] sits in the exports folder. False when nothing took it.
+  Future<bool> shareFile(String path, {String title = '', String mime = 'application/pdf'}) async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('shareFile', {'path': path, 'title': title, 'mime': mime}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// BI26122541: Android's print screen for a PDF on the phone. False when the phone has no print service.
+  Future<bool> printPdf(String path, String name) async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('printPdf', {'path': path, 'name': name}) ?? false;
+    } catch (_) {
+      return false;
     }
   }
 

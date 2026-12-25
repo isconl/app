@@ -193,6 +193,8 @@ class MainActivity : AudioServiceFragmentActivity() {
                     val path = call.argument<String>("path")
                     val width = (call.argument<Int>("width") ?: 1080).coerceIn(200, 2000)
                     val pages = (call.argument<Int>("pages") ?: 6).coerceIn(1, 20)
+                    // BI26122541: deck reads a long document a few pages at a time.
+                    val first = (call.argument<Int>("first") ?: 0).coerceAtLeast(0)
                     if (path == null) {
                         result.error("ARG", "path required", null)
                     } else {
@@ -204,7 +206,7 @@ class MainActivity : AudioServiceFragmentActivity() {
                                 val r = android.graphics.pdf.PdfRenderer(fd)
                                 try {
                                         total = r.pageCount
-                                        for (i in 0 until minOf(pages, r.pageCount)) {
+                                        for (i in first until minOf(first + pages, r.pageCount)) {
                                             val pg = r.openPage(i)
                                             try {
                                                 val h = (width.toLong() * pg.height / maxOf(1, pg.width)).toInt().coerceAtLeast(1)
@@ -228,6 +230,51 @@ class MainActivity : AudioServiceFragmentActivity() {
                                 runOnUiThread { result.error("PDF", e.message, null) }
                             }
                         }.start()
+                    }
+                }
+                // BI26122541: the share sheet, with the PDF itself.
+                "shareFile" -> {
+                    val path = call.argument<String>("path")
+                    if (path == null) {
+                        result.error("ARG", "path required", null)
+                    } else {
+                        try {
+                            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", File(path))
+                            val title = call.argument<String>("title") ?: ""
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = call.argument<String>("mime") ?: "application/pdf"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                if (title.isNotEmpty()) {
+                                    putExtra(Intent.EXTRA_SUBJECT, title)
+                                    putExtra(Intent.EXTRA_TITLE, title)
+                                }
+                                clipData = android.content.ClipData.newRawUri(title, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, title.ifEmpty { null }))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SHARE", e.message, null)
+                        }
+                    }
+                }
+                // BI26122541: Android's own print screen (a printer, or Save as PDF) for a PDF on the phone.
+                "printPdf" -> {
+                    val path = call.argument<String>("path")
+                    val manager = getSystemService(android.content.Context.PRINT_SERVICE) as? android.print.PrintManager
+                    if (path == null) {
+                        result.error("ARG", "path required", null)
+                    } else if (manager == null) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val name = call.argument<String>("name") ?: "document.pdf"
+                            manager.print(name, PdfFilePrinter(File(path), name), android.print.PrintAttributes.Builder()
+                                .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build())
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("PRINT", e.message, null)
+                        }
                     }
                 }
                 "openFile" -> {
