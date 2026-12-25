@@ -11,6 +11,7 @@ import '../../data/deck_docs.dart';
 import 'deck_doc.dart';
 import 'deck_library.dart';
 import 'deck_live.dart';
+import 'deck_new.dart';
 import '../../util/fmt.dart' as fmt;
 import '../nav_menu.dart' show parseNavGroups;
 import '../widgets/common.dart';
@@ -248,6 +249,11 @@ class _DeckChannelViewState extends State<DeckChannelView> {
     if (mounted) await _readRecent();
   }
 
+  Widget get _newDocument => SpaceSquircle(key: const Key('deck-new'), icon: Icons.add_rounded, tip: 'New document', onTap: () async {
+        await openDeckNew(context);
+        if (mounted) await _readRecent();
+      });
+
   void _documents(DeckFilter f) {
     _filter.value = f;
     _tabs.select(1);
@@ -385,8 +391,12 @@ class _DeckChannelViewState extends State<DeckChannelView> {
         controller: _tabs,
         tabs: [
           SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context)),
-              actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb())),
-          SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter)),
+              actions: Row(mainAxisSize: MainAxisSize.min, children: [
+                _newDocument,
+                const SizedBox(width: 6),
+                SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb()),
+              ])),
+          SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter), actions: _newDocument),
           SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
           SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared)),
           SpaceTab(DeckChannelView.tabLabels[3], _activity(context)),

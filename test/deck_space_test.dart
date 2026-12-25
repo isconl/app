@@ -8,10 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/data/deck_docs.dart';
+import 'package:isconl/data/deck_forms.dart';
 import 'package:isconl/ui/views/channel_subs.dart';
 import 'package:isconl/ui/views/deck_doc.dart';
 import 'package:isconl/ui/views/deck_library.dart';
 import 'package:isconl/ui/views/deck_live.dart';
+import 'package:isconl/ui/views/deck_new.dart';
 
 import 'support/test_services.dart';
 
@@ -20,6 +22,7 @@ final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 class _Api extends ApiClient {
   _Api() : super(baseUrl: 'http://test', token: 'test');
   bool offline = false;
+  Object? refuse;
   final posts = <(String, Map<String, dynamic>)>[];
   final answers = <String, dynamic>{};
   @override
@@ -32,6 +35,8 @@ class _Api extends ApiClient {
   Future<dynamic> postJson(String path, Map<String, dynamic> body, {bool cold = false, bool queueIfOffline = true}) async {
     if (offline && !queueIfOffline) throw OfflineException();
     posts.add((path, body));
+    if (refuse != null) throw refuse!;
+    if (path == '/api/deck/app/new') return {'ok': true, 'document': {'id': 'd1', 'title': body['title']}};
     return offline ? ApiClient.queuedAnswer : {'ok': true};
   }
 }
@@ -229,6 +234,92 @@ void main() {
     await _settle(t);
     expect(find.text('a lantern in the harbour'), findsOneWidget);
     expect(find.textContaining('2 documents still being read'), findsOneWidget);
+    await _end(t);
+  });
+
+  // BI26122541, second release: a new document from a template.
+  const templates = {
+    'templates': [{'id': 'own:offer', 'title': 'Offer sheet', 'own': true}, {'id': 'deck:meeting-notes', 'title': 'Meeting Notes'}],
+    'spaces': ['sconl', 'wabba'],
+  };
+  const notes = {
+    'id': 'deck:meeting-notes', 'title': 'Meeting Notes',
+    'fields': [
+      {'name': 'date', 'label': 'Date', 'type': 'text', 'required': true},
+      {'name': 'decisions', 'label': 'Decisions (one per line)', 'type': 'list', 'required': true},
+      {'name': 'action_items', 'label': 'Action items (action | owner, one per line)', 'type': 'reasoned-list', 'keys': ['action', 'owner']},
+    ],
+  };
+
+  test('a form gives deck the shapes it reads, and leaves out what is empty', () {
+    final f = DeckForm.parse(notes);
+    expect(f.fields.last.plainLabel, 'Action items');
+    final values = {'date': ' 25 December ', 'decisions': 'One\n\n Two ', 'action_items': [{'action': 'Call', 'owner': ''}, {'action': '', 'owner': ' '}]};
+    expect(f.content(values), {'date': '25 December', 'decisions': ['One', 'Two'], 'action_items': [{'action': 'Call', 'owner': ''}]});
+    expect([for (final x in f.missing({'date': 'x'})) x.name], ['decisions']);
+    expect(deckFormRef(), matches(RegExp(r'^[a-z0-9]{12}$')));
+  });
+
+  testWidgets('picks a template, says what is missing, keeps the form when deck refuses, then opens the document', (t) async {
+    final api = _Api();
+    api.answers['/api/deck/app/templates'] = templates;
+    api.answers['/api/deck/app/templates/deck%3Ameeting-notes'] = notes;
+    api.answers['/api/deck/app/doc/d1'] = _doc();
+    final (s, _) = await _pump(t, () => const DeckNewScreen(), api: api);
+    expect(find.text('Your templates'), findsOneWidget);
+    await t.tap(find.text('Meeting Notes'));
+    await _settle(t);
+    Future<void> create() async {
+      await t.ensureVisible(find.byKey(const Key('deck-create')));
+      await t.tap(find.byKey(const Key('deck-create')));
+      await _settle(t);
+    }
+
+    await create();
+    expect(find.text('Decisions · needed'), findsOneWidget);
+    expect(api.posts, isEmpty);
+    await t.enterText(find.byKey(const Key('deck-new-title')), 'Monday call');
+    await t.enterText(find.byKey(const Key('deck-field-date')), '25 December');
+    await t.enterText(find.byKey(const Key('deck-field-decisions')), 'Ship it');
+    await t.enterText(find.byKey(const Key('deck-field-action_items-0-action')), 'Call Joel');
+    await t.ensureVisible(find.text('wabba'));
+    await t.tap(find.text('wabba'));
+    await t.pump();
+    api.offline = true;
+    await create();
+    expect(find.textContaining('kept on this phone'), findsOneWidget);
+    final kept = (await t.runAsync(() => s.db.getSnapshot(deckFormKey('deck:meeting-notes'))))!.$1 as Map;
+    expect(kept['title'], 'Monday call');
+    api.offline = false;
+    await create();
+    final (path, body) = api.posts.single;
+    expect(path, '/api/deck/app/new');
+    expect(body['ref'], kept['ref'], reason: 'a retry carries the same reference');
+    expect([body['space'], body['template'], body['content']], ['wabba', 'deck:meeting-notes', {'date': '25 December', 'decisions': ['Ship it'], 'action_items': [{'action': 'Call Joel', 'owner': ''}]}]);
+    expect(find.byType(DeckDocScreen), findsOneWidget);
+    expect(find.byType(DeckFormScreen), findsNothing);
+    expect(await t.runAsync(() => s.db.getSnapshot(deckFormKey('deck:meeting-notes'))), isNull);
+    await _end(t);
+  });
+
+  testWidgets('a form left half done is there when he comes back, rows and all', (t) async {
+    final api = _Api();
+    api.answers['/api/deck/app/templates'] = templates;
+    api.answers['/api/deck/app/templates/deck%3Ameeting-notes'] = notes;
+    await _pump(t, () => const DeckNewScreen(), api: api);
+    await t.tap(find.text('Meeting Notes'));
+    await _settle(t);
+    await t.ensureVisible(find.byKey(const Key('deck-row-add-action_items')));
+    await t.tap(find.byKey(const Key('deck-row-add-action_items')));
+    await t.pump();
+    await t.enterText(find.byKey(const Key('deck-field-action_items-1-action')), 'Second');
+    await t.tap(find.byKey(const Key('deck-row-remove-action_items-0')));
+    await _settle(t);
+    await t.pageBack();
+    await _settle(t);
+    await t.tap(find.text('Meeting Notes'));
+    await _settle(t);
+    expect(find.text('Second'), findsOneWidget);
     await _end(t);
   });
 }
