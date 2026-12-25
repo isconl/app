@@ -20,7 +20,7 @@ const Map<String, List<String>> spaceDestinations = {
   'inbox': ['Overview', 'Unread', 'Waiting', 'All', 'Activity'],
   // BI26122186: tide on the rail, its three main functions between.
   'tide': ['Overview', 'People', 'Pipeline', 'This week', 'Activity'],
-  'deck': ['Overview', 'Documents', 'Boards', 'Activity'],
+  'deck': ['Overview', 'Documents', 'Boards', 'Shared', 'Activity'],
   'teams': ['Overview', 'Health', 'People', 'Work', 'Activity'],
   'tools': ['Overview', 'Jira', 'Social', 'GitHub', 'Activity'],
   'practice': ['Overview', 'Practices', 'Enquiries', 'Documents', 'Activity'],

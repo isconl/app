@@ -202,7 +202,7 @@ class DeckStudio {
 class DeckChannelView extends StatefulWidget {
   const DeckChannelView({super.key});
 
-  static const tabLabels = ['Documents', 'Boards', 'Activity'];
+  static const tabLabels = ['Documents', 'Boards', 'Shared', 'Activity'];
 
   @override
   State<DeckChannelView> createState() => _DeckChannelViewState();
@@ -211,6 +211,9 @@ class DeckChannelView extends StatefulWidget {
 class _DeckChannelViewState extends State<DeckChannelView> {
   final _tabs = SpaceTabController();
   final _filter = DeckFilterState();
+
+  /// What anyone with a link can open, kept apart from the filter on Documents.
+  final _shared = DeckFilterState()..value = const DeckFilter(sharing: 'shared');
   List<String> _recent = const [];
   bool _started = false;
 
@@ -231,6 +234,7 @@ class _DeckChannelViewState extends State<DeckChannelView> {
   void dispose() {
     _tabs.dispose();
     _filter.dispose();
+    _shared.dispose();
     super.dispose();
   }
 
@@ -384,7 +388,8 @@ class _DeckChannelViewState extends State<DeckChannelView> {
               actions: SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb())),
           SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter)),
           SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
-          SpaceTab(DeckChannelView.tabLabels[2], _activity(context)),
+          SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared)),
+          SpaceTab(DeckChannelView.tabLabels[3], _activity(context)),
         ],
       );
 }
