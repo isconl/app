@@ -556,7 +556,11 @@ class _CutTileState extends State<_CutTile> {
                     if (cut != _cut) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => _cut = cut) : null);
                     return true;
                   },
-                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: widget.child),
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    // A card shorter than its tile fills it.
+                    child: ConstrainedBox(constraints: BoxConstraints(minHeight: c.maxHeight * w / c.maxWidth), child: widget.child),
+                  ),
                 ),
               ),
             ),
@@ -569,7 +573,7 @@ class _CutTileState extends State<_CutTile> {
                     height: 38,
                     alignment: Alignment.bottomRight,
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [TokenColors.panel.withValues(alpha: 0), TokenColors.panel])),
+                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.55], colors: [TokenColors.panel.withValues(alpha: 0), TokenColors.panel])),
                     child: widget.onOpen == null ? null : Text('Open', style: TokenType.tiny.copyWith(color: TokenColors.text2, fontWeight: FontWeight.w600)),
                   ),
                 ),
