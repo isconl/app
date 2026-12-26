@@ -677,7 +677,7 @@ class IsparkCharts extends StatelessWidget {
           for (final h in const [0, 6, 12, 18, 23])
             Expanded(
               flex: h == 23 ? 1 : 6,
-              child: Text('$h', style: T.tiny.copyWith(color: C.text3, fontSize: 9)),
+              child: Text('$h', maxLines: 1, softWrap: false, overflow: TextOverflow.visible, style: T.tiny.copyWith(color: C.text3, fontSize: 9)),
             ),
         ]),
       ]),

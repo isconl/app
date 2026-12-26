@@ -9,6 +9,7 @@ import 'package:isconl/app_scope.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/views/calendar.dart';
 import 'package:isconl/ui/views/equicycle_grid_view.dart';
+import 'package:isconl/ui/widgets/calendar_header.dart';
 import 'package:isconl/util/equicycle_grid.dart';
 
 import 'support/test_services.dart';
@@ -88,9 +89,12 @@ void main() {
     for (final k in ['eq-view', 'eq-moon', 'eq-weather', 'eq-to-gregorian']) {
       final chip = find.byKey(Key(k));
       expect(chip, findsOneWidget, reason: k);
-      final theme = Theme.of(t.element(chip)).chipTheme;
-      expect(theme.selectedColor, NavTint.bg, reason: k);
-      expect(theme.checkmarkColor, NavTint.fg, reason: k);
+      // BI26122663: each is a squircle, tinted while on and bare while off.
+      final on = t.widget<EqIconToggle>(chip).on;
+      final box = t.widget<AnimatedContainer>(find.descendant(of: chip, matching: find.byType(AnimatedContainer))).decoration! as ShapeDecoration;
+      expect(box.color, on ? NavTint.bg : Colors.transparent, reason: k);
+      expect(box.shape, isA<RoundedSuperellipseBorder>(), reason: k);
+      expect(t.widget<Icon>(find.descendant(of: chip, matching: find.byType(Icon))).color, on ? NavTint.fg : C.text3, reason: k);
     }
     // BI26112916: the cycle view has no band header any more; the season tint shows on the year view's labels.
     await t.tap(find.byKey(const Key('eq-view')));

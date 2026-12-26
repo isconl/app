@@ -21,7 +21,6 @@ import 'hold_gallery.dart';
 import '../../data/hold_media.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../data/hold_offline.dart';
-import '../../services/platform.dart';
 
 /// BH26101801: hold as the file manager of the Systems space. The shared search entry sits above exactly three tabs:
 /// Browse (the hold tree), Recent (what was opened, added or changed, and the uploads in flight) and Device (the

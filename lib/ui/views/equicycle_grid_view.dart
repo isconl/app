@@ -151,8 +151,21 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     // Ask for the year (once; the store ignores a repeat while one is in flight). A year already shown is refreshed too.
     WidgetsBinding.instance.addPostFrameCallback((_) => _store.ensure(services.api, services.db, _year!));
     if (grid == null) {
+      // The cycle and its word are known on the phone, so they read before the year itself has loaded.
+      final now = EquicycleYears.instance.positionFor(DateTime.now());
+      final here = now != null && now.year == _year && _page == (now.stillweek ? 14 : now.cycle);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ?widget.dayCard,
+        CalendarGridHeader(
+          key: const Key('eq-header'),
+          keyPrefix: 'eq',
+          titleKey: const Key('eq-where'),
+          todayKey: const Key('eq-today'),
+          title: '${_page == 14 ? 'Stillweek' : 'Cycle $_page'}${here ? ' · Day ${now.stillweek ? now.stillweekDay : now.day}' : ''}',
+          word: here ? widget.word : '',
+          onToday: () => setState(() => _year = null),
+          toggles: [_toGregorian()],
+        ),
+        if (widget.dayCard != null) ...[const SizedBox(height: 6), widget.dayCard!],
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Center(
@@ -231,10 +244,13 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
         ),
         if (widget.onReminders != null)
           EqIconToggle(key: const Key('eq-reminders'), icon: Icons.task_alt_rounded, tip: 'Reminders', on: widget.remindersOn, onTap: widget.onReminders),
-        EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian),
+        _toGregorian(),
       ],
     );
   }
+
+  Widget _toGregorian() =>
+      EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian);
 
   Widget _legend() {
     Widget item(Widget leading, String label) => Row(mainAxisSize: MainAxisSize.min, children: [leading, const SizedBox(width: 4), Text(label, style: T.tiny.copyWith(color: C.text3))]);
