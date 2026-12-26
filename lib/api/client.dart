@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
+import '../util/big_json.dart';
 import '../util/server_clock.dart';
 
 /// Thin HTTP client for the iSconl agent.
@@ -182,7 +183,7 @@ class ApiClient {
     final c = stored ? cache : null;
     try {
       final res = await _send('GET', path, cold: cold);
-      final value = _decode(res, path);
+      final value = res.statusCode == 200 && res.bodyBytes.length >= kBigJson ? await _decodeBig(res) : _decode(res, path);
       _reachable(true);
       if (c != null) {
         try {
@@ -313,6 +314,15 @@ class ApiClient {
     }
   }
 
+  /// BI26122666: a large good answer is read off the screen's thread.
+  Future<dynamic> _decodeBig(http.Response res) async {
+    try {
+      return await decodeJson(res.body);
+    } catch (_) {
+      throw ApiException(res.statusCode, 'Bad response from server');
+    }
+  }
+
   dynamic _decode(http.Response res, String path) {
     if (res.statusCode == 404) {
       // The server 404s on bad auth. Distinguish "session dead" (core route)
@@ -385,7 +395,7 @@ class ApiClient {
     try {
       await for (final line in res.stream.timeout(quiet).transform(utf8.decoder).transform(const LineSplitter())) {
         if (line.trim().isEmpty) continue;
-        final v = jsonDecode(line);
+        final v = await decodeSyncLine(line);
         if (v is Map) yield v.cast<String, dynamic>();
       }
     } on TimeoutException catch (e) {

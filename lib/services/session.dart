@@ -199,7 +199,7 @@ class SessionService extends ChangeNotifier {
       // keep has no remaining purpose. Delete it on sight rather than leave
       // a live credential sitting on the phone after the upgrade that
       // stopped using it.
-      await _storage.delete(key: 'ghPat');
+      unawaited(_storage.delete(key: 'ghPat').then((_) {}, onError: (_) {}));
     }
     api.baseUrl = serverUrl;
     api.token = token;

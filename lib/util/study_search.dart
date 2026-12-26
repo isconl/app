@@ -242,15 +242,33 @@ class StudyIndex extends ChangeNotifier {
   /// True once a full look at the device has finished.
   bool ready = false;
 
-  Future<void> ensureBuilt(AppDb db) async {
-    if (building || _frozen) return;
+  Future<void>? _run;
+
+  /// Looks at what is saved since the last look; a second caller waits for the look already under way. [first] is the
+  /// course open now: its modules are indexed before the rest and answer without waiting for them (BI26122665).
+  Future<void> ensureBuilt(AppDb db, {String? first}) {
+    if (_frozen) return Future.value();
+    return _run ??= _build(db, first).whenComplete(() => _run = null);
+  }
+
+  Future<void> _build(AppDb db, String? first) async {
     building = true;
     try {
       final stamps = await db.snapshotStampsWithPrefix('lesson:');
       final before = _known.length;
       _known.removeWhere((k, _) => !stamps.containsKey(k));
       var changed = _known.length != before;
+      void publish() => docs = [for (final k in stamps.keys) if (_known[k]?.$2 != null) _known[k]!.$2!];
+      final mine = first == null ? null : 'lesson:$first/';
       final todo = [for (final e in stamps.entries) if (_known[e.key]?.$1 != e.value) e.key];
+      if (mine != null) {
+        final here = todo.where((k) => k.startsWith(mine)).toList();
+        final rest = todo.where((k) => !k.startsWith(mine)).toList();
+        todo
+          ..clear()
+          ..addAll(here)
+          ..addAll(rest);
+      }
       for (var i = 0; i < todo.length; i += _batch) {
         final rows = <(String, String)>[];
         for (final key in todo.skip(i).take(_batch)) {
@@ -262,8 +280,9 @@ class StudyIndex extends ChangeNotifier {
           _known[rows[j].$1] = (stamps[rows[j].$1]!, indexed[j]);
         }
         changed = true;
+        if (i == 0 && mine != null) publish();
       }
-      if (changed) docs = [for (final k in stamps.keys) if (_known[k]?.$2 != null) _known[k]!.$2!];
+      if (changed) publish();
       if (changed || !ready) {
         ready = true;
         notifyListeners();
@@ -279,31 +298,58 @@ class StudyIndex extends ChangeNotifier {
 /// BI26112939: the definition for a bare `[[term]]` marker (course standard §12.1: a term defined elsewhere). The module's
 /// own `[[term|definition]]` markers first, then every module saved on this phone (the study index). Case and a plain
 /// plural do not matter ("Proliferation", "proliferations"). Null when no module defines it.
+///
+/// BI26122665: every marker in a paragraph asks, so the answers come from a map built once per set of modules, not from a
+/// walk through every module each time.
 GlossTerm? glossaryLookup(String term, {String? source, List<ModuleDoc>? docs}) {
-  String key(String t) {
-    var k = t.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    if (k.endsWith('ies') && k.length > 4) return '${k.substring(0, k.length - 3)}y';
-    if (k.endsWith('es') && RegExp(r'(s|x|z|ch|sh)es$').hasMatch(k)) return k.substring(0, k.length - 2);
-    if (k.endsWith('s') && !k.endsWith('ss') && k.length > 3) return k.substring(0, k.length - 1);
-    return k;
-  }
-
-  final want = key(term);
+  final want = glossaryKey(term);
   if (want.isEmpty) return null;
   if (source != null && source.isNotEmpty) {
-    for (final m in _jargon.allMatches(source)) {
-      if (key(m[1]!) == want) return GlossTerm(m[1]!.trim(), plain(m[2]!));
+    if (source != _ownFor) {
+      _ownFor = source;
+      _own = {};
+      for (final m in _jargon.allMatches(source)) {
+        _own.putIfAbsent(glossaryKey(m[1]!), () => GlossTerm(m[1]!.trim(), plain(m[2]!)));
+      }
+    }
+    final own = _own[want];
+    if (own != null) return own;
+  }
+  final all = docs ?? StudyIndex.instance.docs;
+  if (!identical(all, _savedFor)) {
+    _savedFor = all;
+    _saved = {};
+    for (final d in all) {
+      for (final t in d.terms) {
+        _saved.putIfAbsent(glossaryKey(t.term), () => t);
+      }
     }
   }
-  for (final d in docs ?? StudyIndex.instance.docs) {
-    for (final t in d.terms) {
-      if (key(t.term) == want) return t;
-    }
-  }
+  final saved = _saved[want];
+  if (saved != null) return saved;
   // BI26122363: offline, a word kept on the phone still has its meaning, even when no saved module defines it now.
   if (docs == null && glossaryFallback != null) return glossaryFallback!(term);
   return null;
 }
+
+String? _ownFor;
+Map<String, GlossTerm> _own = {};
+List<ModuleDoc>? _savedFor;
+Map<String, GlossTerm> _saved = {};
+
+/// The form a term is matched by: lower case, single spaces, a plain plural as its singular.
+String glossaryKey(String t) {
+  var k = t.trim().toLowerCase().replaceAll(_spaces, ' ');
+  if (k.endsWith('ies') && k.length > 4) return '${k.substring(0, k.length - 3)}y';
+  if (k.endsWith('es') && _esPlural.hasMatch(k)) return k.substring(0, k.length - 2);
+  if (k.endsWith('s') && !k.endsWith('ss') && k.length > 3) return k.substring(0, k.length - 1);
+  return k;
+}
+
+final _esPlural = RegExp(r'(s|x|z|ch|sh)es$');
+
+/// BI26122665: finishes reading what the phone keeps, for a tap that came before it was ready. Set by the vocabulary cache.
+Future<void> Function()? glossaryReady;
 
 /// BI26122363: set by the vocabulary cache; the meaning of a word kept on the phone, or null.
 GlossTerm? Function(String term)? glossaryFallback;

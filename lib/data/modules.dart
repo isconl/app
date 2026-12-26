@@ -76,7 +76,6 @@ class ModuleLibrary extends ChangeNotifier {
   static const readKey = 'module_read';
   bool _readSaveQueued = false;
 
-  bool _loaded = false;
   bool busy = false;
   DateTime? checkedAt;
 
@@ -182,9 +181,10 @@ class ModuleLibrary extends ChangeNotifier {
   }
 
   /// Read what the device already holds. Cheap: one indexed scan, no network.
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> load() => _loading ??= _load();
+  Future<void>? _loading;
+
+  Future<void> _load() async {
     await _rescanLocal();
     final read = await _db.getSnapshot(readKey);
     if (read != null) {
@@ -252,14 +252,17 @@ class ModuleLibrary extends ChangeNotifier {
   }
 
   Future<void> _rescanLocal() async {
-    _local.clear();
-    for (final key in await _db.snapshotKeysWithPrefix('lesson:')) {
-      final row = await _db.getSnapshot(key);
-      if (row == null) continue;
-      final id = key.substring('lesson:'.length);
-      // An empty string records "downloaded, but before revisions existed".
-      _local[id] = fmt.s(fmt.m(row.$1)['rev']);
+    // BI26122666: the revisions only, never the bodies. An empty string records "downloaded, but before revisions existed".
+    void take(Map<String, String> revs) {
+      _local.clear();
+      revs.forEach((key, rev) => _local[key.substring('lesson:'.length)] = rev);
     }
+
+    take(await _db.lessonRevs(onPart: (known) {
+      if (known.length < _local.length) return;
+      take(known);
+      notifyListeners();
+    }));
   }
 
   /// Ask the agent what it holds. Safe offline: the library keeps working from

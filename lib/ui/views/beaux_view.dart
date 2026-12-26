@@ -48,7 +48,7 @@ class BeauxView extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [Text('Beaux', style: T.title), const SizedBox(width: 8), const StatusPill(ProductStatus.beta, brand: Brand.beau)]),
+                  Row(children: [Text('Beaux', style: T.title), const SizedBox(width: 8), const StatusPill(ProductStatus.owner, brand: Brand.beau)]),
                   Text('QBeau · ${people.length} people · $dueNow due a touch',
                       key: const Key('beaux-summary'), style: T.small.copyWith(color: C.text2)),
                 ]),

@@ -54,32 +54,32 @@ const Map<String, Brand> _headerBrands = {
 };
 Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.float;
 
-/// Where a product stands. Only a true status is shown: a space with no entry shows no pill.
+/// The one pill a space wears.
 enum ProductStatus {
-  beta('Beta'),
-  pro('Pro'),
-  isNew('New'),
+  owner('Owner'),
   soon('Soon');
 
   const ProductStatus(this.label);
   final String label;
 }
 
-/// BI26122543 (Sconl, 25 Dec 2026): "let us have the beta pill on all of them". QTrue is Soon until its first stage is
-/// live: today only a holding page answers there.
+/// BI26122691 (Sconl, 26 Dec 2026): in this app, which is his own, every one of his tools reads Owner in place of Beta or
+/// Pro; the public sites and the other shells keep theirs. QTrue is Soon until its first stage is live: today only a
+/// holding page answers there. A space with no entry shows no pill.
 const Map<String, ProductStatus> spaceStatuses = {
-  'tide': ProductStatus.beta,
-  'deck': ProductStatus.beta,
-  'slate': ProductStatus.beta,
-  'hold': ProductStatus.beta,
-  'ledger': ProductStatus.beta,
-  'sail': ProductStatus.beta,
-  'beau': ProductStatus.beta,
-  'cove': ProductStatus.beta,
+  'tide': ProductStatus.owner,
+  'deck': ProductStatus.owner,
+  'slate': ProductStatus.owner,
+  'hold': ProductStatus.owner,
+  'ledger': ProductStatus.owner,
+  'sail': ProductStatus.owner,
+  'beau': ProductStatus.owner,
+  'cove': ProductStatus.owner,
   'qtrue': ProductStatus.soon,
 };
 
-/// The one status pill. Beta is outlined, Pro is filled with the brand's gradient, New is tinted, Soon is quiet.
+/// The one status pill, in the shape sail's Pro pill is drawn to (BV26122691): small capitals inside a hairline of the
+/// product's own gradient, no icon, no movement. Soon is quiet and flat.
 class StatusPill extends StatelessWidget {
   const StatusPill(this.status, {super.key, this.brand = Brand.float});
   final ProductStatus status;
@@ -87,20 +87,20 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color fg, Color? fill, Gradient? grad, Color edge) = switch (status) {
-      ProductStatus.beta => (brand.hi, brand.tint(), null, brand.tint(0.45)),
-      ProductStatus.pro => (brand.on, null, brand.grad, Colors.transparent),
-      ProductStatus.isNew => (brand.hi, brand.tint(0.2), null, Colors.transparent),
-      ProductStatus.soon => (C.text3, C.surface, null, C.border),
-    };
+    final owner = status == ProductStatus.owner;
     return Semantics(
       label: status.label,
       excludeSemantics: true,
       child: Container(
         key: Key('status-pill-${status.name}'),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: fill, gradient: grad, borderRadius: BorderRadius.circular(99), border: Border.all(color: edge)),
-        child: Text(status.label, style: T.tiny.copyWith(color: fg, fontWeight: FontWeight.w700)),
+        padding: const EdgeInsets.all(1),
+        decoration: BoxDecoration(color: owner ? null : C.border, gradient: owner ? brand.grad : null, borderRadius: BorderRadius.circular(99)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(color: owner ? brand.solid(0.12) : C.surface, borderRadius: BorderRadius.circular(99)),
+          child: Text(status.label.toUpperCase(),
+              style: T.tiny.copyWith(fontSize: 9.5, letterSpacing: 0.9, color: owner ? brand.hi : C.text3, fontWeight: FontWeight.w700)),
+        ),
       ),
     );
   }

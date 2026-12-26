@@ -27,7 +27,7 @@ void main() {
   testWidgets('every product status is the same pill', (t) async {
     await t.pumpWidget(_host(Wrap(children: [for (final s in ProductStatus.values) StatusPill(s, brand: Brand.tide)])));
     for (final s in ProductStatus.values) {
-      expect(find.text(s.label), findsOneWidget);
+      expect(find.text(s.label.toUpperCase()), findsOneWidget);
     }
   });
 
@@ -36,11 +36,11 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(_host(Column(children: [
-      SpaceViewLabel(space: 'QTide', destination: 'This week', brand: Brand.tide, status: ProductStatus.beta, search: SpaceSearchButton(hint: 'Search', brand: Brand.tide, onTap: () {})),
+      SpaceViewLabel(space: 'QTide', destination: 'This week', brand: Brand.tide, status: ProductStatus.owner, search: SpaceSearchButton(hint: 'Search', brand: Brand.tide, onTap: () {})),
       SpaceRail(space: 'tide', index: 0, onSelect: (_) {}, tabs: const [SpaceTab('Overview', SizedBox()), SpaceTab('People', SizedBox())]),
     ])));
     expect(t.takeException(), isNull);
-    expect(find.text('Beta'), findsOneWidget);
+    expect(find.text('OWNER'), findsOneWidget);
     final rail = t.widget<Material>(find.byKey(const ValueKey('tide-rail')));
     expect(rail.color, Brand.tide.solid(0.14));
   });

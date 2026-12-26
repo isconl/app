@@ -7,7 +7,6 @@
 ///   POST /api/accounts/addresses {address}       -> {item}
 ///   GET  /api/accounts/signups                   -> {items:[signup]}
 ///   POST /api/accounts/signups   {signup}        -> {item}
-///   GET  /api/accounts/seats                     -> {items:[seat]}   (usage from slate GET /api/usage)
 ///   POST /api/accounts/import    {rows}          -> {added}
 ///
 /// BI26102402 (sign-up discovery from mail headers, and the optional breach check):
@@ -150,108 +149,6 @@ class SignUp {
         'bitwarden_item': bitwardenItem,
         'status': status,
       };
-}
-
-/// A Claude or agy (Gemini) account with its live usage from slate.
-class AiSeat {
-  const AiSeat({
-    required this.account,
-    required this.provider,
-    this.address = '',
-    this.paidBy = '',
-    this.plan = '',
-    this.fiveHourPct,
-    this.fiveHourResets,
-    this.sevenDayPct,
-    this.sevenDayResets,
-    this.machine = '',
-    this.sessionsToday = 0,
-    this.resetsAt,
-    this.geminiResetsAt,
-    this.windowH = 168,
-    this.status = 'unknown',
-    this.nextFreeAt,
-    this.allFreeAt,
-    this.rank = 0,
-    this.resetSource = '',
-  });
-  final String account, provider, address, paidBy, plan, machine;
-  final double? fiveHourPct, sevenDayPct;
-  final DateTime? fiveHourResets, sevenDayResets;
-  final int sessionsToday;
-
-  /// BI26110301: when each quota pool resets (main: Claude and GPT, or a Claude seat's week; Gemini: agy's Gemini
-  /// group), the window in hours, and pulse's ranking: status is available, unknown, partial or waiting.
-  final DateTime? resetsAt, geminiResetsAt, nextFreeAt, allFreeAt;
-  final double windowH;
-  final String status, resetSource;
-  final int rank;
-
-  bool get isAgy => provider == 'agy';
-
-  /// WI26122351: since 30 Nov 2026 agy's free plan serves Gemini 4 Hydrogen only; Claude 5.5 needs Google AI Pro or
-  /// Ultra (not a trial), and GPT-OSS is gone. A seat whose plan names neither Pro nor Ultra is read as free.
-  bool get agyPaid => isAgy && RegExp(r'\b(pro|ultra)\b', caseSensitive: false).hasMatch(plan) && !RegExp(r'trial', caseSensitive: false).hasMatch(plan);
-
-  /// The models this seat can run, for the seat card.
-  String get models => !isAgy ? '' : (agyPaid ? 'Claude Sonnet 5.5, Claude Opus 5.5, Gemini' : 'Gemini 4 Hydrogen only (free plan, no Claude)');
-
-  /// BI26121009: true when some machine has reported this seat's usage. pulse marks a seat "available" by default,
-  /// so a seat nobody has read must not be shown as free.
-  bool get hasReading =>
-      fiveHourPct != null || sevenDayPct != null || sessionsToday > 0 || machine.isNotEmpty || resetsAt != null || geminiResetsAt != null;
-
-  /// The status to show: "unread" when no reading backs pulse's "available".
-  String get shownStatus => !hasReading && status == 'available' ? 'unread' : status;
-
-  static AiSeat from(Map<String, dynamic> m) => AiSeat(
-        resetsAt: AccountAddress._d(m['resets_at']),
-        geminiResetsAt: AccountAddress._d(m['gemini_resets_at']),
-        windowH: m['window_h'] == null ? 168 : fmt.d(m['window_h']),
-        status: fmt.s(m['status']).isEmpty ? 'unknown' : fmt.s(m['status']),
-        nextFreeAt: AccountAddress._d(m['next_free_at']),
-        allFreeAt: AccountAddress._d(m['all_free_at']),
-        rank: fmt.i(m['rank']),
-        resetSource: fmt.s(m['reset_source']),
-        account: fmt.s(m['account']),
-        provider: fmt.s(m['provider']),
-        address: fmt.s(m['address']),
-        paidBy: fmt.s(m['paid_by']),
-        plan: fmt.s(m['plan']),
-        fiveHourPct: m['five_hour_pct'] == null ? null : fmt.d(m['five_hour_pct']),
-        fiveHourResets: AccountAddress._d(m['five_hour_resets']),
-        sevenDayPct: m['seven_day_pct'] == null ? null : fmt.d(m['seven_day_pct']),
-        sevenDayResets: AccountAddress._d(m['seven_day_resets']),
-        machine: fmt.s(m['machine']),
-        sessionsToday: fmt.i(m['sessions_today']),
-      );
-}
-
-/// "2d 4h", "3h 20m", "12m": how long until [at], from [now]. Past or null reads "now".
-String untilLabel(DateTime? at, DateTime now) {
-  if (at == null || !at.isAfter(now)) return 'now';
-  final d = at.difference(now);
-  if (d.inDays >= 1) return '${d.inDays}d ${d.inHours % 24}h';
-  if (d.inHours >= 1) return '${d.inHours}h ${d.inMinutes % 60}m';
-  return '${d.inMinutes.clamp(1, 59)}m';
-}
-
-/// "Thu 15:38", local time.
-String whenLabel(DateTime at) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  final l = at.toLocal();
-  return '${days[l.weekday - 1]} ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
-}
-
-/// BI26110301: the one line under a seat that says when it can work again.
-String seatQuotaLine(AiSeat s, DateTime now) {
-  String pool(String name, DateTime? at) => at == null ? '' : (at.isAfter(now) ? '$name in ${untilLabel(at, now)} (${whenLabel(at)})' : '$name free');
-  final parts = [
-    if (!s.isAgy) pool('Week', s.resetsAt) else if (s.agyPaid) pool('Claude', s.resetsAt),
-    if (s.isAgy) pool('Gemini', s.geminiResetsAt),
-  ].where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return s.hasReading ? 'No reset time yet' : 'No reading: no machine reports this seat';
-  return parts.join(' · ');
 }
 
 /// BI26121009: the steps of retiring an account, in order, with their labels.
@@ -470,14 +367,6 @@ abstract class AccountsApi {
   Future<void> addAddress(AccountAddress a);
   Future<List<SignUp>> signUps();
   Future<void> addSignUp(SignUp s);
-  Future<List<AiSeat>> seats();
-
-  /// BI26110301: the reset button. The seat's pools reset [hours] from now (null: its window, 168 h); answers the
-  /// seats re-ranked by pulse.
-  Future<List<AiSeat>> resetSeat(String account, {double? hours});
-
-  /// Puts a seat's reset times back exactly (the Undo after a reset).
-  Future<void> restoreSeat(AiSeat s);
   Future<int> importSignUps(List<SignUp> rows);
   Future<ScanResult> scanMail();
   Future<List<SignUpSuggestion>> suggestions();
@@ -520,26 +409,6 @@ class HttpAccountsApi implements AccountsApi {
   }
 
   @override
-  Future<List<AiSeat>> seats() async => [for (final m in fmt.lm((await _go(() => api.getJson('/api/accounts/seats')))['items'])) AiSeat.from(m)];
-
-  @override
-  Future<List<AiSeat>> resetSeat(String account, {double? hours}) async {
-    final m = await _go(() => api.postJson('/api/accounts/seats/reset', {'account': account, if (hours != null) 'hours': hours}));
-    return [for (final x in fmt.lm(m['items'])) AiSeat.from(x)];
-  }
-
-  @override
-  Future<void> restoreSeat(AiSeat s) async {
-    await _go(() => api.postJson('/api/accounts/seats', {
-          'seat': {
-            'account': s.account, 'provider': s.provider, 'address': s.address, 'paid_by': s.paidBy, 'plan': s.plan,
-            'resets_at': s.resetsAt?.toUtc().toIso8601String() ?? '', 'gemini_resets_at': s.geminiResetsAt?.toUtc().toIso8601String() ?? '',
-            'reset_source': s.resetSource.isEmpty ? 'undo' : s.resetSource,
-          },
-        }));
-  }
-
-  @override
   Future<int> importSignUps(List<SignUp> rows) async =>
       fmt.i((await _go(() => api.postJson('/api/accounts/import', {'rows': [for (final r in rows) r.toJson()]})))['added']);
 
@@ -571,15 +440,13 @@ class HttpAccountsApi implements AccountsApi {
 
 /// In-memory stand-in, seeded with the addresses already on record.
 class FakeAccountsApi implements AccountsApi {
-  FakeAccountsApi({List<AccountAddress>? addresses, List<SignUp>? signUps, List<AiSeat>? seats, List<SignUpSuggestion>? suggestions, BreachStatus? breaches})
+  FakeAccountsApi({List<AccountAddress>? addresses, List<SignUp>? signUps, List<SignUpSuggestion>? suggestions, BreachStatus? breaches})
       : _addresses = addresses ?? seedAddresses(),
         _signUps = signUps ?? [],
-        _seats = seats ?? [],
         _suggestions = suggestions ?? [],
         _breaches = breaches ?? const BreachStatus();
   final List<AccountAddress> _addresses;
   final List<SignUp> _signUps;
-  final List<AiSeat> _seats;
   final List<SignUpSuggestion> _suggestions;
   BreachStatus _breaches;
   final Set<String> dismissed = {};
@@ -604,30 +471,6 @@ class FakeAccountsApi implements AccountsApi {
   Future<List<SignUp>> signUps() async => List.of(_signUps);
   @override
   Future<void> addSignUp(SignUp s) async => _signUps.add(s);
-  @override
-  Future<List<AiSeat>> seats() async => List.of(_seats);
-
-  /// The fake's clock for resets; tests set it.
-  DateTime Function() clock = DateTime.now;
-
-  /// Not pulse's ranking, only enough of it for widget tests: a reset seat goes last.
-  @override
-  Future<List<AiSeat>> resetSeat(String account, {double? hours}) async {
-    final i = _seats.indexWhere((s) => s.account == account);
-    final s = _seats.removeAt(i);
-    final at = clock().add(Duration(minutes: ((hours ?? s.windowH) * 60).round()));
-    _seats.add(AiSeat(
-        account: s.account, provider: s.provider, address: s.address, paidBy: s.paidBy, plan: s.plan, windowH: s.windowH,
-        resetsAt: at, geminiResetsAt: s.isAgy ? at : null, status: 'waiting', nextFreeAt: at, allFreeAt: at, resetSource: 'button'));
-    return List.of(_seats);
-  }
-
-  @override
-  Future<void> restoreSeat(AiSeat s) async {
-    _seats.removeWhere((x) => x.account == s.account);
-    _seats.insert(0, s);
-  }
-
   @override
   Future<int> importSignUps(List<SignUp> rows) async {
     _signUps.addAll(rows);

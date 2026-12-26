@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/client.dart';
 import 'db.dart';
+import '../util/big_json.dart';
 import 'response_cache.dart';
 
 /// One cached endpoint: exposes the last known value instantly (offline-first)
@@ -21,7 +22,7 @@ class Snapshot extends ChangeNotifier {
   bool loading = false;
   String? error;
   Map<String, int> lastPruned = const {};
-  bool _hydrated = false;
+  Future<void>? _hydrating;
 
   bool get hasData => value != null;
 
@@ -62,15 +63,24 @@ class Snapshot extends ChangeNotifier {
   /// `overlayVaultMirror`'s own doc comment for why this is a safe merge,
   /// not a blind replace. A no-op for a snapshot key with no mirror
   /// source, so most keys are entirely unaffected.
-  Future<void> hydrate() async {
-    if (_hydrated) return;
-    _hydrated = true;
+  ///
+  /// BI26122666: a second caller waits for the first read rather than carrying on without the stored copy.
+  /// One that already has something to show never waits.
+  Future<void> hydrate() => value != null ? Future.value() : _hydrating ??= _hydrate();
+
+  Future<void> _hydrate() async {
     var row = await _db.getSnapshot(key);
     if (row == null && key != DbResponseCache.keyOf(path)) {
       row = await _db.getSnapshot(DbResponseCache.keyOf(path));
     }
     if (value == null) {
-      final overlaid = await _db.overlayVaultMirror(key, row?.$1);
+      dynamic overlaid = row?.$1;
+      try {
+        overlaid = await _db.overlayVaultMirror(key, row?.$1);
+      } catch (e) {
+        // The stored copy alone still shows; every later caller shares this one read, so it must not fail for them.
+        debugPrint('mirror for "$key" skipped: $e');
+      }
       final hasMirrorOnlyData = row == null && overlaid is Map && overlaid.isNotEmpty;
       if (row != null || hasMirrorOnlyData) {
         value = overlaid;
@@ -140,12 +150,12 @@ class Snapshot extends ChangeNotifier {
 
   /// Stores a good answer. [hash] is hub's own mark for it, sent back on the next sync so an unchanged space costs one short
   /// line instead of its whole body; an answer that came without one (a single GET) clears the mark.
-  Future<void> _take(dynamic fresh, {bool isFullPull = false, String hash = ''}) async {
+  Future<void> _take(dynamic fresh, {bool isFullPull = false, String hash = '', String? text}) async {
       notServed = false;
       notServedAt = null;
       fetchedAt = DateTime.now();
       await _setHash('');
-      await _db.putSnapshot(key, fresh);
+      await _db.putSnapshot(key, fresh, json: text);
       // BN26083107, BI26092608: real per-collection tables, populated alongside
       // (not instead of) the blob cache above -- a no-op for snapshot keys with
       // no declared mirror source. When isFullPull is true, prunes stale rows.
@@ -222,7 +232,7 @@ class Snapshot extends ChangeNotifier {
     }
     // Edited here since the question was asked: his edit stands, and the next sync brings the server's answer to it.
     if (edits != _edits) return true;
-    await _take(body, isFullPull: true, hash: line['hash'] is String ? line['hash'] as String : '');
+    await _take(body, isFullPull: true, hash: line['hash'] is String ? line['hash'] as String : '', text: line[bodyTextKey] as String?);
     notifyListeners();
     return true;
   }
@@ -259,7 +269,7 @@ class Snapshot extends ChangeNotifier {
     _hash = '';
     _hashRead = true;
     _edits++;
-    _hydrated = true; // don't re-hydrate the value we just wiped
+    _hydrating = Future.value(); // don't re-hydrate the value we just wiped
     notifyListeners();
   }
 }

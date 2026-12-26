@@ -134,7 +134,8 @@ const Map<String, IconData> spaceTabIcons = {
   'Device': Icons.smartphone_rounded,
   'Addresses': Icons.alternate_email_rounded,
   'Sign-ups': Icons.how_to_reg_rounded,
-  'AI seats': Icons.smart_toy_rounded,
+  'Renewals': Icons.event_repeat_rounded,
+  'Seats': Icons.smart_toy_rounded,
   // Settings
   'General': Icons.tune_rounded,
   'Study and notes': Icons.sticky_note_2_rounded,

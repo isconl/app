@@ -10,8 +10,6 @@ import '../../services/course_offline.dart';
 import '../../services/lesson_pictures.dart';
 import '../../services/prefetch.dart' show DbPrefetchStore, markPrefetchOpened;
 import '../../data/db.dart';
-import '../../util/study_search.dart' show StudyIndex;
-import '../../console/console_services.dart' show SnapshotKeyValue;
 import 'campus_view.dart';
 import 'vocabulary_view.dart';
 import '../../util/markdown.dart' show MarkdownAnchors, ModuleLink, ParagraphHook, changeNotesOf;
@@ -110,7 +108,7 @@ class _LearningViewState extends State<LearningView> {
       onSearch: (ctx) => Navigator.push<void>(ctx, MaterialPageRoute(builder: (_) => const StudySearchScreen())),
       tabs: [
         for (var i = 0; i < _tabLabels.length; i++)
-          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i), actions: i == 3 ? const [NotesWordsButton(words: false), NotesWordsButton(words: true)] : null),
+          SpaceTab(_tabLabels[i], i == 3 ? const NotesAndWords() : tab(i), actions: i == 3 ? const [NotesWordsButton()] : null),
       ],
     );
   }
@@ -1961,9 +1959,8 @@ class _LessonScreenState extends State<LessonScreen> {
       // BI26100140: opening a prefetched module makes it the reader's own, so eviction never takes it.
       unawaited(markPrefetchOpened(DbPrefetchStore(AppScope.of(context).db), widget.course, widget.file));
       // BI26112939: the glossary for bare [[term]] markers is every saved module's terms; build it if it is not yet.
-      unawaited(StudyIndex.instance.ensureBuilt(AppScope.of(context).db));
-      // BI26122363: the kept words answer bare jargon markers offline.
-      unawaited(VocabCache.instance.attach(SnapshotKeyValue(AppScope.of(context).db)));
+      // BI26122363, BI26122665: the kept words answer them offline at once; this course is looked at first.
+      unawaited(keepJargon(AppScope.of(context).db, course: widget.course, look: true));
       final st = lib.status(widget.course, widget.file);
       if (st.state == ModuleState.stale) {
         await lib.download(widget.course, widget.file);
@@ -2798,7 +2795,7 @@ int? moduleNumberOf(String file) {
 
 
 /// BI26121331: the Notes tab holds his notes and the Words he has met, one switch apart (a space keeps five tabs).
-/// BI26121517 (Sconl, 15 Dec 2026): no split pill; Notes and Words are squircles beside the search ([NotesWordsButton]).
+/// BI26121517 (Sconl, 15 Dec 2026): no split pill; one squircle beside the search goes between Notes and Words ([NotesWordsButton]).
 class NotesAndWords extends StatelessWidget {
   const NotesAndWords({super.key});
 
@@ -2812,19 +2809,18 @@ class NotesAndWords extends StatelessWidget {
       );
 }
 
+/// BI26122665 (Sconl, 25 Dec 2026): one button, not two. Its icon and label say what a tap will show.
 class NotesWordsButton extends StatelessWidget {
-  const NotesWordsButton({super.key, required this.words});
-  final bool words;
+  const NotesWordsButton({super.key});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
         valueListenable: NotesAndWords.words,
         builder: (context, w, _) => SpaceSquircle(
-          key: Key(words ? 'notes-words-words' : 'notes-words-notes'),
-          icon: words ? Icons.translate_rounded : Icons.sticky_note_2_outlined,
-          tip: words ? 'Words' : 'Notes',
-          on: w == words,
-          onTap: () => NotesAndWords.words.value = words,
+          key: const Key('notes-words-switch'),
+          icon: w ? Icons.sticky_note_2_outlined : Icons.translate_rounded,
+          tip: w ? 'Show notes' : 'Show words',
+          onTap: () => NotesAndWords.words.value = !w,
         ),
       );
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../app_scope.dart';
 import '../../console/console_mode.dart' show ConsoleKeyValue;
 import '../../console/console_services.dart' show SnapshotKeyValue;
+import '../../data/db.dart' show AppDb;
 import '../../theme.dart';
 import '../../util/study_search.dart';
 import 'learning.dart' show LearningGroup, LessonScreen;
@@ -103,18 +105,35 @@ class VocabCache extends ChangeNotifier {
   static const _key = 'vocab.words.v1';
   ConsoleKeyValue? _kv;
   final Map<String, VocabWord> words = {};
-  bool _loaded = false;
 
   /// BI26122415: true once the words kept on this phone have been read, so an empty list can say why it is empty.
   bool ready = false;
 
-  Future<void> attach(ConsoleKeyValue kv) async {
-    if (_loaded) return;
+  Future<void>? _attaching;
+
+  /// Reads the kept words, once. [index] is where new words come from as modules are saved: they are kept as soon as it
+  /// has looked, whether or not Words is ever opened (BI26122665).
+  Future<void> attach(ConsoleKeyValue kv, {StudyIndex? index}) {
+    if (index != null && _index == null) {
+      _index = index;
+      index.addListener(_fromIndex);
+    }
+    return _attaching ??= _attach(kv);
+  }
+
+  StudyIndex? _index;
+  void _fromIndex() {
+    if (ready) listFor(_index!.docs);
+  }
+
+  /// The kept meanings by [glossaryKey], so a plural finds its word. Rebuilt when the words change.
+  Map<String, GlossTerm>? _byKey;
+
+  Future<void> _attach(ConsoleKeyValue kv) async {
     _kv = kv;
-    _loaded = true;
     glossaryFallback = (term) {
-      final w = words[term.trim().toLowerCase()];
-      return w == null || w.meaning.isEmpty ? null : GlossTerm(w.term, w.meaning);
+      final map = _byKey ??= {for (final w in words.values) if (w.meaning.isNotEmpty) glossaryKey(w.term): GlossTerm(w.term, w.meaning)};
+      return map[glossaryKey(term)];
     };
     try {
       final raw = await kv.read(_key);
@@ -129,6 +148,8 @@ class VocabCache extends ChangeNotifier {
     } catch (_) {}
     ready = true;
     _sorted = null;
+    _byKey = null;
+    if (_index != null && _index!.ready) _fromIndex();
     notifyListeners();
   }
 
@@ -153,7 +174,10 @@ class VocabCache extends ChangeNotifier {
       if (had == null || had.meaning != w.meaning || had.usage != w.usage || had.file != w.file) grew = true;
       words[k] = w;
     }
-    if (grew) _save();
+    if (grew) {
+      _byKey = null;
+      _save();
+    }
     return words.values.toList()..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
   }
 
@@ -166,6 +190,17 @@ class VocabCache extends ChangeNotifier {
       ]));
     } catch (_) {}
   }
+}
+
+/// BI26122665: the jargon kept on this phone, read at once and added to quietly. [course] is the one open now.
+Future<void> keepJargon(AppDb db, {String? course, bool look = false}) {
+  final kept = VocabCache.instance.attach(SnapshotKeyValue(db), index: StudyIndex.instance);
+  glossaryReady = () async {
+    await kept;
+    await StudyIndex.instance.ensureBuilt(db, first: course);
+  };
+  if (look) unawaited(StudyIndex.instance.ensureBuilt(db, first: course));
+  return kept;
 }
 
 const vocabLanguages = ['Swahili', 'French', 'German', 'Spanish', 'Italian'];
@@ -214,7 +249,7 @@ class _VocabularyViewState extends State<VocabularyView> {
         if (!mounted) return;
         final app = AppScope.of(context);
         // The kept words first: they show at once, with or without a connection; the modules are looked at behind them.
-        VocabCache.instance.attach(SnapshotKeyValue(app.db));
+        keepJargon(app.db);
         VocabProgress.instance.attach(SnapshotKeyValue(app.db));
         StudyIndex.instance.ensureBuilt(app.db);
       });

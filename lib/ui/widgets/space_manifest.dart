@@ -14,7 +14,7 @@ import 'space_header.dart';
 /// The five destinations of each space, by the id the space passes to [SpaceView].
 const Map<String, List<String>> spaceDestinations = {
   'hub': ['Overview', 'Today', 'Notices', 'Services', 'Activity'],
-  'slate': ['Overview', 'Grid', 'Asks', 'Register', 'Activity'],
+  'slate': ['Overview', 'Grid', 'Asks', 'Seats', 'Activity'],
   'calendar': ['Overview', 'Equicycle', 'Planner', 'Compass', 'Activity'],
   'compass': ['Overview', 'Now', 'Next', 'Later', 'Activity'],
   'inbox': ['Overview', 'Unread', 'Waiting', 'All', 'Activity'],
@@ -35,7 +35,7 @@ const Map<String, List<String>> spaceDestinations = {
   'settings': ['Overview', 'Day and night', 'Study and notes', 'Phone and account', 'Activity'],
   // 5 Dec 2026 (Sconl): Gallery takes the slot Shared held as a planned screen; share links stay on each file's menu.
   'hold': ['Overview', 'Gallery', 'Browse', 'Device', 'Activity'],
-  'accounts': ['Overview', 'Addresses', 'Sign-ups', 'AI seats', 'Activity'],
+  'accounts': ['Overview', 'Addresses', 'Sign-ups', 'Renewals', 'Activity'],
   'opsec': ['Overview', 'Services', 'Hosts', 'Security', 'Activity'],
   // BI26121108: iSocial becomes a full space.
   'isocial': ['Overview', 'People', 'From chats', 'Publishing', 'Activity'],

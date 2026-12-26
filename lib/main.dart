@@ -25,6 +25,7 @@ import 'services/day_close_planner.dart';
 import 'services/passcode.dart' show PasscodeResult;
 import 'services/platform.dart';
 import 'services/session.dart' show SessionService;
+import 'services/start_times.dart';
 import 'services/prefetch.dart';
 import 'services/notes_sync_worker.dart';
 import 'services/prefetch_worker.dart';
@@ -38,7 +39,7 @@ import 'ui/widgets/brand.dart' as brand;
 import 'ui/widgets/brand.dart' show BrandMotion;
 import 'ui/adaptive_shell.dart';
 import 'ui/app_route.dart';
-import 'ui/shell.dart' show openNavRoute;
+import 'ui/shell.dart' show appTheme, openNavRoute;
 import 'ui/login.dart';
 import 'ui/views/read_later.dart' show ReadLaterScreen;
 import 'ui/views/day_close.dart';
@@ -49,7 +50,9 @@ import 'ui/widgets/common.dart';
 import 'ui/widgets/space_header.dart' show SpaceNavMode;
 
 Future<void> main() async {
+  StartTimes.instance.begin();
   WidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding.instance.addPostFrameCallback((_) => StartTimes.instance.firstScreen());
   // sqflite has no native web implementation; ffi-web backs the same Database
   // API with an IndexedDB-stored sqlite3 (wasm), so AppDb needs no rewrite -
   // see data/db.dart's kIsWeb branch for the other half of this.
@@ -79,15 +82,12 @@ Future<void> main() async {
 
 Future<AppServices> _start() async {
   // BI26100323: notification and lock-screen controls for the Console player. Never allowed to stop the app starting.
-  try {
-    await ensureBackgroundAudio().timeout(const Duration(seconds: 8));
-  } catch (_) {}
+  // BI26122666: these run side by side with the boot, not before and after it, so the start is as long as the longest.
+  final audio = ensureBackgroundAudio().timeout(const Duration(seconds: 2)).then<void>((_) {}, onError: (_) {});
+  final logo = BrandingService.instance.load().timeout(const Duration(seconds: 2)).then<void>((_) {}, onError: (_) {});
   final services = await AppServices.boot();
-  try {
-    await BrandingService.instance.load().timeout(const Duration(seconds: 5));
-  } catch (_) {}
   // BI26102802: spaces open in the rail unless Settings says tabs.
-  await SpaceNavMode.load(services.db);
+  await Future.wait([audio, logo, SpaceNavMode.load(services.db)]);
   return services;
 }
 
@@ -197,7 +197,7 @@ class _IsconlAppState extends State<IsconlApp> {
           ? MaterialApp.router(
               title: 'iSconl',
               debugShowCheckedModeBanner: false,
-              theme: buildTheme(),
+              theme: appTheme,
               routerDelegate: _delegate,
               routeInformationParser: const AppRouteParser(),
             )
@@ -205,7 +205,7 @@ class _IsconlAppState extends State<IsconlApp> {
               title: 'iSconl',
               navigatorKey: rootNavigatorKey,
               debugShowCheckedModeBanner: false,
-              theme: buildTheme(),
+              theme: appTheme,
               // 5 Dec 2026: the logo button (notes and chat) floats above every route; the observer tells it, and
               // the note card, which view is on top.
               navigatorObservers: [GlobalFab.instance.observer],
@@ -239,6 +239,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       unawaited(Analytics.instance.attach(SnapshotKeyValue(AppScope.of(context).db)).then((_) => _analyticsSync()));
       Analytics.instance.count('app.open');
       Analytics.instance.start('app.time');
+      // BI26122666: the stored library and counts come in behind the first screen.
+      final s = AppScope.of(context);
+      unawaited(s.warm().then((_) => StartTimes.instance.libraryIn(s.db)));
     });
     AlertService.instance.init().then((_) {
       if (!mounted) return;
@@ -270,6 +273,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       await syncPrefetchSchedule(settings);
       // BI26112302: notes and queued writes sync in the background whenever there is a network.
       await syncNotesSchedule();
+      await s.warm();
       unawaited(prefetchNow(s));
     });
     AlertService.instance.onDayClose = () => rootNavigatorKey.currentState

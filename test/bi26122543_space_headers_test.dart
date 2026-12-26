@@ -25,9 +25,9 @@ Color _edge(WidgetTester t, Finder squircle) {
 }
 
 void main() {
-  test('every product space has a pill: Beta, and Soon for QTrue until it is live', () {
+  test('every product space has a pill: Owner, and Soon for QTrue until it is live', () {
     for (final s in ['tide', 'deck', 'slate', 'hold', 'ledger', 'sail', 'beau', 'cove']) {
-      expect(spaceStatuses[s], ProductStatus.beta, reason: s);
+      expect(spaceStatuses[s], ProductStatus.owner, reason: s);
     }
     expect(spaceStatuses['qtrue'], ProductStatus.soon);
   });
@@ -68,7 +68,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SpaceViewLabel(space: 'QFloat', destination: 'Transactions', brand: Brand.float, status: ProductStatus.beta,
+        body: SpaceViewLabel(space: 'QFloat', destination: 'Transactions', brand: Brand.float, status: ProductStatus.owner,
             search: SpaceHeaderButtons(brand: Brand.float, actions: const [
               SpaceSquircle(icon: Icons.add, tip: 'One', onTap: _nothing),
               SpaceSquircle(icon: Icons.remove, tip: 'Two', onTap: _nothing),
@@ -141,7 +141,7 @@ void main() {
 
   testWidgets('the QTrue pane says what it does, that it is coming, and offers nothing to open', (t) async {
     await t.pumpWidget(MaterialApp(theme: buildTheme(), home: const Scaffold(body: ProductPane.qtrue())));
-    expect(find.text('Soon'), findsOneWidget);
+    expect(find.text('SOON'), findsOneWidget);
     expect(find.textContaining('Coming soon'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNothing);
   });

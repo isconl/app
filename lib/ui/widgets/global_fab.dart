@@ -136,8 +136,9 @@ class GlobalFab extends ChangeNotifier {
   }
 
   double get lift {
-    final pages = NoteSpots.instance.stack.whereType<PageRoute<dynamic>>().length;
-    return pages <= 1 ? _barHeight : 0;
+    // Every page has the bar (BI26122667) but the full-screen viewers, which are not material pages.
+    final top = NoteSpots.instance.stack.whereType<PageRoute<dynamic>>().lastOrNull;
+    return top == null || top.isFirst || top is MaterialRouteTransitionMixin ? _barHeight : 0;
   }
 
   bool get overPopup => NoteSpots.instance.stack.isNotEmpty && NoteSpots.instance.stack.last is PopupRoute;

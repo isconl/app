@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/lesson_pictures.dart';
 import '../theme.dart';
 import 'reader_prefs.dart';
-import 'study_search.dart' show glossaryLookup;
+import 'study_search.dart' show glossaryLookup, glossaryReady;
 import '../ui/widgets/pannable_table.dart';
 
 /// How much room the renderer is being given.
@@ -1002,8 +1002,14 @@ class Markdown extends StatelessWidget {
                   builder: (context) => GestureDetector(
                     key: const Key('jargon-bare'),
                     // The study index may finish building after this paragraph drew: look again on tap.
-                    onTap: () {
-                      final late = glossaryLookup(term, source: source);
+                    // BI26122665: and wait for the phone's own copy if it is still being read, never for the server.
+                    onTap: () async {
+                      var late = glossaryLookup(term, source: source);
+                      if (late == null && glossaryReady != null) {
+                        await glossaryReady!();
+                        late = glossaryLookup(term, source: source);
+                      }
+                      if (!context.mounted) return;
                       if (late != null) {
                         showJargonDefinition(context, term, late.definition);
                       } else {

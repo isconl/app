@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../services/start_times.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/dashboard/space_dashboard.dart';
@@ -167,6 +168,7 @@ class VitalsView extends StatelessWidget {
                 DashBlock(title: 'Issues by area', accent: C.amber, child: DashBreakdown(items: badByArea)),
               ],
             ),
+            const _OpenTimes(),
             const SizedBox(height: 12),
             for (final name in names) ...[
               SectionLabel(name),
@@ -186,4 +188,36 @@ class VitalsView extends StatelessWidget {
       },
     );
   }
+}
+
+/// BI26122666: how quickly the app opens on this phone, measured here.
+class _OpenTimes extends StatelessWidget {
+  const _OpenTimes();
+
+  static String _s(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: StartTimes.instance,
+        builder: (context, _) {
+          final opens = StartTimes.instance.opens;
+          if (opens.isEmpty) return const SizedBox.shrink();
+          final last = opens.last;
+          return Padding(
+            padding: const EdgeInsets.only(top: Sz.cardGap),
+            child: Panel(
+              key: const Key('vitals-open-times'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Opened in ${_s(last['screen']!)}', style: T.body2),
+                const SizedBox(height: 4),
+                Text(
+                  'Usually ${_s(StartTimes.median(opens.map((o) => o['screen']!)))} over ${opens.length == 1 ? 'this open' : 'the last ${opens.length} opens'}. '
+                  'The course library was in after ${_s(last['library']!)}.',
+                  style: T.small.copyWith(color: C.text3),
+                ),
+              ]),
+            ),
+          );
+        },
+      );
 }

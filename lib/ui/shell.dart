@@ -19,6 +19,7 @@ import '../services/alerts.dart';
 import '../services/restore.dart';
 import '../theme.dart';
 import '../util/fmt.dart' as fmt;
+import 'views/vocabulary_view.dart' show keepJargon;
 import 'views/articles.dart';
 import 'views/audit.dart';
 import 'views/calendar.dart';
@@ -79,6 +80,7 @@ import 'widgets/space_header.dart' show SpaceOpen;
 import '../data/app_errors.dart';
 import 'widgets/space_manifest.dart' show spaceTitles;
 import 'widgets/nav_bar.dart';
+import 'widgets/page_bar.dart';
 import 'widgets/privacy_veil.dart' show UiTips;
 import 'widgets/system_status.dart';
 export 'widgets/offline_banner.dart' show OfflineBanner;
@@ -220,7 +222,11 @@ class _ShellState extends State<Shell> {
       }));
       // BI26100531: "What's new" once after an update; never blocks the shell and fails quietly.
       maybeShowWhatsNew(context);
-      services.sync.fullSync().then((_) async {
+      // BI26122666: what the phone holds goes on screen first; the server is asked once it is in.
+      services.warm().then((_) {
+      keepJargon(services.db).ignore();
+      return services.sync.fullSync();
+    }).then((_) async {
         await services.modules.check();
         await services.modules.prefetchAll();
         await services.sms.run();
@@ -1224,24 +1230,23 @@ class SecondaryScreen extends StatelessWidget {
         ),
       ),
       body: child,
-      // BI26121514 (Sconl, 15 Dec 2026: "let us have the bottom nav bar visible in all views including this one"): a
-      // view opened on top of the shell keeps the bar; a tap closes the stack and opens that tab.
-      bottomNavigationBar: GlobalFab.instance.shellUp
-          ? SafeArea(
-              top: false,
-              child: PillNavBar(
-                index: -1,
-                onSelect: (slot) {
-                  Navigator.of(context).popUntil((r) => r.isFirst);
-                  ShellJump.instance.go(navTabOfSlot[slot], 0);
-                },
-                items: bottomNavItems(),
-              ),
-            )
-          : null,
     );
   }
 }
+
+/// BI26121514, BI26122667: the bar under every page opened on top of the shell ([PageBar]); a tap closes the stack and
+/// opens that tab.
+Widget pageBottomBar(BuildContext context) => PillNavBar(
+      index: -1,
+      onSelect: (slot) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        ShellJump.instance.go(navTabOfSlot[slot], 0);
+      },
+      items: bottomNavItems(),
+    );
+
+/// The app's theme, with the bar on every page.
+final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
 
 /// Resolves a nav route key to its (view, title) pair.
 (Widget, String)? viewForNavRoute(String route) {

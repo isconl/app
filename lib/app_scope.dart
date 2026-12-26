@@ -94,10 +94,29 @@ class AppServices {
 
   ApiClient get api => session.api;
 
+  Future<void>? _warm;
+
+  /// BI26122666: what used to hold the first screen back, done behind it: what waits to be sent, the course library, the
+  /// courses and the installed version. Each tells its listeners when it is in. The first sync waits for this.
+  Future<void> warm() => _warm ??= () async {
+        for (final step in <Future<void> Function()>[
+          outbox.refreshCount,
+          lessonNotes.refreshWaiting,
+          updater.loadInstalled,
+          store.learning.hydrate,
+          modules.load,
+        ]) {
+          try {
+            await step();
+          } catch (_) {
+            // One unreadable store must not keep the others, or the sync, waiting.
+          }
+        }
+      }();
+
   static Future<AppServices> boot() async {
-    final db = await AppDb.open();
     final session = SessionService();
-    await session.load();
+    final (db, _) = await (AppDb.open(), session.load()).wait;
     ApiClient apiOf() => session.api;
     final store = Store(db, apiOf);
     final outbox = OutboxService(db, apiOf);
@@ -158,12 +177,8 @@ class AppServices {
         post: (p, b) => session.api.postJson(p, b, queueIfOffline: false),
       );
     });
+    // Only what the first screen is drawn from is waited for; the rest is [warm]'s, once that screen is up.
     await TileLayouts.instance.attach(db: db, remote: store.tileLayouts, apiOf: apiOf); // BI26122411
-    await lessonNotes.refreshWaiting();
-    await outbox.refreshCount();
-    await modules.load();
-    await store.learning.hydrate();
-    await updater.loadInstalled();
     return AppServices._(
       db: db,
       session: session,

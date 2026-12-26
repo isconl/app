@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../study/cdm/cdm_cache.dart';
+import '../util/big_json.dart';
 import 'cursor_safe.dart';
 import 'vault_mirror.dart';
 
@@ -240,16 +241,64 @@ class AppDb {
 
   // ---- snapshots ----
 
-  Future<void> putSnapshot(String key, dynamic value) async {
-    await _db.insert(
-      'snapshots',
-      {
-        'key': key,
-        'json': jsonEncode(value),
-        'fetched_at': DateTime.now().millisecondsSinceEpoch,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+  /// [json] is [value] already written out, when the caller has it.
+  Future<void> putSnapshot(String key, dynamic value, {String? json}) async {
+    final row = {
+      'key': key,
+      'json': json ?? jsonEncode(value),
+      'fetched_at': DateTime.now().millisecondsSinceEpoch,
+    };
+    if (!key.startsWith(_lessonPrefix)) {
+      await _db.insert('snapshots', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      return;
+    }
+    await _lessonRevsReady();
+    final rev = value is Map ? '${value['rev'] ?? ''}' : '';
+    await _db.transaction((t) async {
+      await t.insert('snapshots', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      await t.insert('lesson_revs', {'key': key, 'rev': rev}, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  static const _lessonPrefix = 'lesson:';
+  Future<void>? _lessonRevs;
+
+  /// BI26122666: the revision of every downloaded module, kept beside its body. Before this, every start read and decoded
+  /// all of them (1,500 and more) before the first screen could be drawn, only to learn these few letters.
+  /// The index lets the save times be read without walking through the bodies.
+  Future<void> _lessonRevsReady() => _lessonRevs ??= () async {
+        await _db.execute('CREATE TABLE IF NOT EXISTS lesson_revs (key TEXT PRIMARY KEY, rev TEXT NOT NULL)');
+        await _db.execute('CREATE INDEX IF NOT EXISTS snapshots_key_time ON snapshots (key, fetched_at)');
+      }();
+
+  /// Every downloaded module's key and revision. [onPart] hears what is known so far while bodies saved by an older
+  /// version are read, once, a few at a time.
+  Future<Map<String, String>> lessonRevs({void Function(Map<String, String> known)? onPart}) async {
+    await _lessonRevsReady();
+    final rows = await _db.rawQuery('SELECT s.key AS k, r.rev AS v FROM snapshots s LEFT JOIN lesson_revs r ON r.key = s.key '
+        "WHERE s.key >= 'lesson:' AND s.key < 'lesson;'");
+    final out = {for (final r in rows) if (r['v'] != null) r['k'] as String: r['v'] as String};
+    final missing = [for (final r in rows) if (r['v'] == null) r['k'] as String];
+    const part = 40;
+    for (var i = 0; i < missing.length; i += part) {
+      final keys = <String>[], bodies = <String>[];
+      for (final k in missing.skip(i).take(part)) {
+        final body = await getSnapshotJson(k);
+        if (body == null) continue;
+        keys.add(k);
+        bodies.add(body);
+      }
+      final revs = await lessonRevsOf(bodies);
+      final b = _db.batch();
+      for (var j = 0; j < keys.length; j++) {
+        out[keys[j]] = revs[j];
+        // A copy saved while this ran wrote its own revision, which stands.
+        b.insert('lesson_revs', {'key': keys[j], 'rev': revs[j]}, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      await b.commit(noResult: true);
+      onPart?.call(out);
+    }
+    return out;
   }
 
   /// BI26122501: the server says a stored copy is still the newest, so only its time moves.
@@ -268,7 +317,7 @@ class AppDb {
       final json = await readTextCursorSafe(_db,
           table: 'snapshots', column: 'json', where: 'key = ?', whereArgs: [key]);
       if (json == null) return null;
-      final value = jsonDecode(json);
+      final value = await decodeJson(json);
       final at = DateTime.fromMillisecondsSinceEpoch(meta.first['fetched_at'] as int);
       return (value, at);
     } catch (e) {

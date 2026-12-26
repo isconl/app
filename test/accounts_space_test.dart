@@ -91,59 +91,21 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('the AI seats tab shows both usage figures', (tester) async {
-    await pump(tester, FakeAccountsApi(seats: [const AiSeat(account: 'work', provider: 'claude', fiveHourPct: 42, sevenDayPct: 61)]));
-    await tester.tap(find.text('AI seats'));
+  testWidgets('the AI seats are gone; renewals ahead are listed soonest first', (tester) async {
+    await pump(tester, FakeAccountsApi(signUps: [
+      SignUp(service: 'Later', address: 'a@b.c', monthlyCost: 20, renewal: now.add(const Duration(days: 40))),
+      SignUp(service: 'Sooner', address: 'a@b.c', monthlyCost: 5, renewal: now.add(const Duration(days: 5))),
+      SignUp(service: 'Past', address: 'a@b.c', monthlyCost: 5, renewal: now.subtract(const Duration(days: 5))),
+    ]));
+    expect(find.text('AI seats'), findsNothing);
+    await tester.tap(find.text('Renewals').first);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.textContaining('5-hour 42% · 7-day 61%'), findsOneWidget);
+    double y(String s) => tester.getTopLeft(find.byKey(Key('renewal-$s-a@b.c'))).dy;
+    expect(y('Sooner') < y('Later'), isTrue);
+    expect(find.byKey(const Key('renewal-Past-a@b.c')), findsNothing);
     await teardown(tester);
-  });
-
-  // BI26110301: ranked seats with reset times, and the reset button sends a seat to the bottom.
-  testWidgets('the AI seats tab shows when each seat frees up, and reset moves a seat to the bottom', (tester) async {
-    final api = FakeAccountsApi(seats: [
-      AiSeat(account: 'free@x.com', provider: 'agy', plan: 'Google AI Pro', status: 'available', resetsAt: now.subtract(const Duration(hours: 3)), geminiResetsAt: now.subtract(const Duration(hours: 2))),
-      AiSeat(account: 'soon@x.com', provider: 'agy', plan: 'Google AI Ultra', status: 'waiting', resetsAt: now.add(const Duration(hours: 5, minutes: 20)), geminiResetsAt: now.add(const Duration(hours: 30))),
-    ])
-      ..clock = () => now;
-    await pump(tester, api);
-    await tester.tap(find.text('AI seats'));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.textContaining('1 of 2 free now'), findsOneWidget);
-    expect(find.textContaining('Claude free · Gemini free'), findsOneWidget);
-    expect(find.textContaining('Claude in 5h 20m'), findsOneWidget);
-    expect(find.textContaining('Gemini in 1d 6h'), findsOneWidget);
-    double y(String a) => tester.getTopLeft(find.byKey(Key('seat-$a'))).dy;
-    expect(y('free@x.com') < y('soon@x.com'), isTrue);
-
-    await tester.tap(find.byKey(const Key('seat-reset-free@x.com')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(y('soon@x.com') < y('free@x.com'), isTrue);
-    expect(find.textContaining('Claude in 7d 0h'), findsOneWidget);
-    expect(find.textContaining('resets in 168 h'), findsOneWidget);
-    await teardown(tester);
-  });
-
-  // WI26122351: a free agy seat shows Gemini only, since Claude left agy's free plan on 30 Nov 2026.
-  test('a free agy seat has no Claude pool and says Gemini 4 Hydrogen only', () {
-    final free = AiSeat(account: 'f', provider: 'agy', plan: 'free', resetsAt: now.add(const Duration(hours: 2)), geminiResetsAt: now.add(const Duration(hours: 3)));
-    expect(seatQuotaLine(free, now).contains('Claude'), isFalse);
-    expect(seatQuotaLine(free, now), startsWith('Gemini in 3h'));
-    expect(free.models, contains('Gemini 4 Hydrogen only'));
-    expect(const AiSeat(account: 't', provider: 'agy', plan: 'Google AI Pro trial').agyPaid, isFalse);
-    expect(const AiSeat(account: 'u', provider: 'agy', plan: 'Ultra').models, contains('Claude Opus 5.5'));
-    expect(const AiSeat(account: 'c', provider: 'claude').models, isEmpty);
-  });
-
-  test('the countdown reads days and hours, and a past reset reads now', () {
-    expect(untilLabel(now.add(const Duration(hours: 97, minutes: 43)), now), '4d 1h');
-    expect(untilLabel(now.subtract(const Duration(minutes: 1)), now), 'now');
   });
 
   // BI26102402: suggestions from mail headers, and the optional breach check.

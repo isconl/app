@@ -16,7 +16,7 @@ const allLabels = [
   'Unread', 'Waiting', 'All', 'Jira', 'Social', 'GitHub', 'Boards', 'Drafts', 'Sent', // Inbox, Tools, Deck
   'Entities', 'Work', 'People', 'Health', 'Active', 'Building', 'Shipped', // Corporate, Teams, Projects
   'Habits', 'Year', // Rhythm
-  'Logs', 'Browse', 'Recent', 'Device', 'Addresses', 'Sign-ups', 'AI seats', // OpSec, Hold, Accounts
+  'Logs', 'Browse', 'Recent', 'Device', 'Addresses', 'Sign-ups', 'Renewals', 'Seats', // OpSec, Hold, Accounts
   'Day and night', 'Study and notes', 'Phone and account', // Settings
 ];
 
