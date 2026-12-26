@@ -28,7 +28,7 @@ Future<bool> runNotesSyncBackground() async {
   try {
     final db = await AppDb.open();
     final session = SessionService();
-    await session.load();
+    await session.load(recover: false);
     ApiClient apiOf() => session.api;
     for (final row in await db.unsyncedLessonNotes()) {
       final text = row['text'] as String? ?? '';

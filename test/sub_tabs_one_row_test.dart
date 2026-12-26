@@ -7,7 +7,7 @@ void main() {
   const groups = {
     'Home': ['Hub', 'iSignal', 'QTrue', 'xKeel', 'Alerts'],
     'Channels': ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools'],
-    'Personal': ['Rhythm', 'iSpark', 'QFloat', 'xHold', 'Codex'],
+    'Personal': ['Rhythm', 'iSpark', 'QBill', 'xHold', 'Codex'],
     'Work': ['Docket', 'iArc', 'QTide', 'QDeck', 'xSlate', 'Teams'],
     'Systems': ['Settings', 'Accounts', 'OpSec', 'Vitals'],
   };

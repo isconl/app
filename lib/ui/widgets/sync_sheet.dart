@@ -8,6 +8,7 @@ import 'package:isconl/ui/widgets/centered_card.dart';
 
 import '../../app_scope.dart';
 import '../../data/app_errors.dart';
+import '../../data/outbox.dart';
 import '../../data/sync.dart';
 import '../../data/sync_state.dart';
 import '../../services/restore.dart';
@@ -155,6 +156,9 @@ Future<void> showSyncSheet(BuildContext context) {
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(fmt.s(r['label']), style: T.body2),
+                                if (fmt.s(r['status']) == 'pending' && fmt.s(r['error']) == OutboxService.notRunningNote)
+                                  Text('Kept here until that part of iSconl is running on the server.',
+                                      key: const Key('sync-held'), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.text3)),
                                 if (fmt.s(r['status']) == 'failed' && fmt.s(r['error']).isNotEmpty)
                                   Text(fmt.s(r['error']), maxLines: 2, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.red)),
                               ]),

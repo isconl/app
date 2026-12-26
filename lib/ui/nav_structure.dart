@@ -57,7 +57,7 @@ const appSpaces = [
   NavSpace('personal', 'Personal', [
     NavEntry('rhythm', 'Rhythm'),
     NavEntry('learning', 'iSpark'),
-    NavEntry('finance', 'QFloat'),
+    NavEntry('finance', 'QBill'),
     NavEntry('files', 'xHold'),
     NavEntry('codex', 'Codex'),
   ]),

@@ -336,7 +336,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(SecondaryScreen), findsOneWidget);
-      expect(find.descendant(of: find.byType(SecondaryScreen), matching: find.text('QFloat')), findsOneWidget);
+      expect(find.descendant(of: find.byType(SecondaryScreen), matching: find.text('QBill')), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));

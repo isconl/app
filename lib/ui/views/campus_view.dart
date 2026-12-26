@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../../util/module_order.dart';
 import '../widgets/common.dart';
 import '../widgets/gap_column.dart';
 import 'learning.dart' show LearningGroup, moduleStatusColor;
@@ -62,7 +63,7 @@ String courseIdOf(Map<String, dynamic> c) => fmt.s(c['ID']).isEmpty ? fmt.s(c['i
     }
   }
   if (top == null || topPct <= 0) return null;
-  final next = fmt.lm(top['lessons']).firstWhere((l) => fmt.s(l['status']).toLowerCase() != 'done');
+  final next = orderedModules(fmt.lm(top['lessons'])).firstWhere((l) => fmt.s(l['status']).toLowerCase() != 'done');
   return (course: top, lesson: next);
 }
 
@@ -214,7 +215,7 @@ class _CampusHeadState extends State<CampusHead> {
       for (final c in sorted.take(_track == null ? 6 : 50))
         Builder(builder: (context) {
           final (d, n) = courseProgress(c);
-          final next = fmt.lm(c['lessons']).where((l) => fmt.s(l['status']).toLowerCase() != 'done').firstOrNull;
+          final next = orderedModules(fmt.lm(c['lessons'])).where((l) => fmt.s(l['status']).toLowerCase() != 'done').firstOrNull;
           return InkWell(
             key: Key('campus-course-${courseIdOf(c)}'),
             onTap: next == null ? null : () => widget.onOpen(courseIdOf(c), fmt.s(next['file'])),

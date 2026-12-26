@@ -22,6 +22,7 @@ import '../../study/trajectory/trajectory_model.dart';
 import '../../study/trajectory/trajectory_section.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import '../../util/module_order.dart';
 import '../../util/reader_prefs.dart';
 import '../../util/spaced_review.dart';
 import 'study_search_view.dart';
@@ -205,7 +206,7 @@ class _LearningViewState extends State<LearningView> {
                   final course = courses.firstWhere(
                       (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
                       orElse: () => const <String, dynamic>{});
-                  final lessons = fmt.lm(course['lessons']);
+                  final lessons = orderedModules(fmt.lm(course['lessons']));
                   final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
                   final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
                   Navigator.push(
@@ -227,7 +228,7 @@ class _LearningViewState extends State<LearningView> {
                 final course = courses.firstWhere(
                     (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
                     orElse: () => const <String, dynamic>{});
-                final lessons = fmt.lm(course['lessons']);
+                final lessons = orderedModules(fmt.lm(course['lessons']));
                 final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
                 final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
                 Navigator.push(
@@ -248,7 +249,7 @@ class _LearningViewState extends State<LearningView> {
                 final course = courses.firstWhere(
                     (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == t.course,
                     orElse: () => const <String, dynamic>{});
-                final lessons = fmt.lm(course['lessons']);
+                final lessons = orderedModules(fmt.lm(course['lessons']));
                 final l = lessons.firstWhere((x) => fmt.s(x['file']) == t.lesson, orElse: () => const <String, dynamic>{});
                 final rawTitle = fmt.s(l['title']).isEmpty ? t.lesson : fmt.s(l['title']);
                 Navigator.push(
@@ -276,7 +277,7 @@ class _LearningViewState extends State<LearningView> {
                             final course = courses.firstWhere(
                                 (c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
                                 orElse: () => const <String, dynamic>{});
-                            final lessons = fmt.lm(course['lessons']);
+                            final lessons = orderedModules(fmt.lm(course['lessons']));
                             final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
                             final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
                             Navigator.push(
@@ -788,14 +789,6 @@ int _courseOrder(Map<String, dynamic> c) {
   return 999999;
 }
 
-int _moduleOrder(Map<String, dynamic> l) {
-  if (l['position'] != null) return fmt.i(l['position']);
-  if (l['SEQ'] != null) return fmt.i(l['SEQ']);
-  if (l['seq'] != null) return fmt.i(l['seq']);
-  if (l['order'] != null) return fmt.i(l['order']);
-  return 999999;
-}
-
 /// Track detail: the course list for one track only, each course collapsed
 /// to a compact summary card. Tap a course to see its full module list.
 @visibleForTesting
@@ -917,7 +910,7 @@ class CourseSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lessons = fmt.lm(course['lessons']);
+    final lessons = orderedModules(fmt.lm(course['lessons']));
     final total = course['modulesTotal'] != null
         ? fmt.i(course['modulesTotal'])
         : lessons.length;
@@ -1189,15 +1182,7 @@ class _CourseTileState extends State<CourseTile> {
     } catch (_) {}
 
     final rawLessons = fmt.lm(widget.course['lessons']);
-    final lessons = List<Map<String, dynamic>>.from(rawLessons);
-    lessons.sort((a, b) {
-      final posA = _moduleOrder(a);
-      final posB = _moduleOrder(b);
-      if (posA != posB) return posA.compareTo(posB);
-      // 21 Dec 2026: Dart's sort is not stable past 32 items, so "equal" scrambled a long course (Real Talk at 34).
-      // Files are date- and number-prefixed, so the file name keeps spark's order.
-      return fmt.s(a['file']).compareTo(fmt.s(b['file']));
-    });
+    final lessons = orderedModules(rawLessons);
 
     final courseId = fmt.s(widget.course['ID']).isEmpty
         ? fmt.s(widget.course['id'])
@@ -2787,11 +2772,6 @@ class _LessonNavButton extends StatelessWidget {
 }
 
 
-/// The module's own number from its file name (`20261206_..._module_07_hand_over_v5_0_0.md` is 7), or null.
-int? moduleNumberOf(String file) {
-  final m = RegExp(r'(?:^|_)module_(\d{1,3})(?:_|\.|$)').firstMatch(file);
-  return m == null ? null : int.tryParse(m.group(1)!);
-}
 
 
 /// BI26121331: the Notes tab holds his notes and the Words he has met, one switch apart (a space keeps five tabs).
@@ -2831,7 +2811,7 @@ void openLessonIn(BuildContext context, List<Map<String, dynamic>> courses, Stri
   if (lesson.isEmpty) return;
   final course = courses.firstWhere((c) => (fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID'])) == courseId,
       orElse: () => const <String, dynamic>{});
-  final lessons = fmt.lm(course['lessons']);
+  final lessons = orderedModules(fmt.lm(course['lessons']));
   final l = lessons.firstWhere((x) => fmt.s(x['file']) == lesson, orElse: () => const <String, dynamic>{});
   final rawTitle = fmt.s(l['title']).isEmpty ? lesson : fmt.s(l['title']);
   Navigator.push(

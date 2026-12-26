@@ -190,9 +190,9 @@ void main() {
     // space rail all still on screen.
     await tester.tap(find.bySemanticsLabel('Personal').first);
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('QFloat').first);
+    await tester.tap(find.text('QBill').first);
     await tester.pump(const Duration(milliseconds: 600));
-    navVisible('QFloat');
+    navVisible('QBill');
     await tester.tap(find.byKey(const Key('gfab-logo')));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.bySemanticsLabel('Work').first);

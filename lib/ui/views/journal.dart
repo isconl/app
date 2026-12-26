@@ -5,7 +5,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/entry_actions.dart';
-import 'codex.dart' show CodexControls, codexCell, codexVisibilityOf;
+import 'codex.dart' show CodexControls, EntryVoiceNote, codexCell, codexVisibilityOf;
 import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Journal: entries with mood/energy, streaks, add offline.
@@ -228,6 +228,7 @@ class _EntryTile extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(fmt.s(entry['BODY']), style: T.body2.copyWith(height: 1.55)),
           ),
+          EntryVoiceNote(entry),
           KvRow('ID', fmt.s(entry['ID']), mono: true),
           if (codexCell(entry['TAGS']).isNotEmpty) KvRow('Tags', codexCell(entry['TAGS'])),
           const SizedBox(height: 14),

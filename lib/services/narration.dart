@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import '../api/client.dart';
 import '../util/fmt.dart' as fmt;
 import 'audio_downloads.dart';
+import '../util/section_marker.dart';
 
 /// Listening to a module instead of reading it.
 ///
@@ -681,6 +682,9 @@ List<String> chunkSentences(String text, {int max = 3000}) {
 /// YAML front matter, HTML comments, LaTeX (spoken as "formula"), the
 /// `[[term|definition]]` glossary markers (the term is read, the definition is
 /// not) and images (their alt text is read).
+/// BI26122683: a module's element tag (`{carry}`), for the reader only, never spoken.
+final _elementTag = RegExp(r'^\{[a-z]+!?\}\s+');
+
 String speakable(String markdown) {
   var src = markdown.replaceAll('\r\n', '\n');
   // YAML front matter, only at the very top.
@@ -694,7 +698,7 @@ String speakable(String markdown) {
     return alt.isEmpty ? '' : alt;
   });
 
-  final lines = src.split('\n');
+  final lines = src.split('\n').map(longSectionMarker).toList();
   final out = <String>[];
   var inCode = false;
   var codeSkipped = 0;
@@ -729,13 +733,14 @@ String speakable(String markdown) {
 
     final h = RegExp(r'^(#{1,6})\s+(.*)$').firstMatch(l);
     if (h != null) {
-      out.addAll(['', '${h.group(2)!.replaceAll(RegExp(r'[*_`]'), '').trim()}.', '']);
+      out.addAll(['', '${h.group(2)!.replaceFirst(_elementTag, '').replaceAll(RegExp(r'[*_`]'), '').trim()}.', '']);
       continue;
     }
 
     l = l.replaceFirst(RegExp(r'^\s*>\s?'), '');
     l = l.replaceFirst(RegExp(r'^(\s*)[-*+]\s+'), r'');
     l = l.replaceFirst(RegExp(r'^(\s*)\d+[.)]\s+'), r'');
+    l = l.replaceFirstMapped(RegExp(r'^\*\*\{[a-z]+!?\}\s+'), (_) => '**');
 
     l = l
         .replaceAllMapped(RegExp(r'\[([^\]]+)\]\(([^)]+)\)'), (m) => m.group(1)!)

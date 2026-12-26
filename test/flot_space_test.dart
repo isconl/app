@@ -130,26 +130,26 @@ void main() {
     );
   }
 
-  group('BI26103090: Ledger is QFloat in the app (Flot renamed Float, 14 Nov 2026)', () {
-    test('routes: finance, flot, and ledger routes all resolve to QFloat', () {
-      expect(viewForNavRoute('finance')?.$2, 'QFloat');
-      expect(viewForNavRoute('flot')?.$2, 'QFloat');
-      expect(viewForNavRoute('float')?.$2, 'QFloat');
-      expect(viewForNavRoute('ledger')?.$2, 'QFloat');
-      expect(viewForNavRoute('holdings')?.$2, 'QFloat');
-      expect(viewForNavRoute('flot-tools')?.$2, 'QFloat tools');
-      expect(viewForNavRoute('ledger-tools')?.$2, 'QFloat tools');
+  group('BI26103090: Ledger is QBill in the app (Flot renamed Float, 14 Nov 2026)', () {
+    test('routes: finance, flot, and ledger routes all resolve to QBill', () {
+      expect(viewForNavRoute('finance')?.$2, 'QBill');
+      expect(viewForNavRoute('flot')?.$2, 'QBill');
+      expect(viewForNavRoute('float')?.$2, 'QBill');
+      expect(viewForNavRoute('ledger')?.$2, 'QBill');
+      expect(viewForNavRoute('holdings')?.$2, 'QBill');
+      expect(viewForNavRoute('flot-tools')?.$2, 'QBill tools');
+      expect(viewForNavRoute('ledger-tools')?.$2, 'QBill tools');
     });
 
-    test('sidebar rail personal group includes QFloat and not Ledger', () {
+    test('sidebar rail personal group includes QBill and not Ledger', () {
       final personalGroup = navGroups.firstWhere((g) => g.label == 'Personal');
       final labels = personalGroup.items.map((item) => item.label).toList();
 
-      expect(labels, contains('QFloat'));
+      expect(labels, contains('QBill'));
       expect(labels, isNot(contains('Ledger')));
     });
 
-    testWidgets('PersonalDashboard tile displays QFLOAT label', (t) async {
+    testWidgets('PersonalDashboard tile displays QBILL label', (t) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -169,11 +169,11 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('QFLOAT'), findsOneWidget);
+      expect(find.text('QBILL'), findsOneWidget);
       expect(find.text('LEDGER'), findsNothing);
     });
 
-    testWidgets('LedgerToolsScreen locked state displays QFloat is private', (t) async {
+    testWidgets('LedgerToolsScreen locked state displays QBill is private', (t) async {
       await t.pumpWidget(MaterialApp(
         theme: buildTheme(),
         home: Scaffold(
@@ -186,11 +186,11 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('QFloat is private'), findsOneWidget);
+      expect(find.text('QBill is private'), findsOneWidget);
       expect(find.text('The ledger is private'), findsNothing);
     });
 
-    testWidgets('SettingsView SMS ingest copy refers to QFloat entry', (t) async {
+    testWidgets('SettingsView SMS ingest copy refers to QBill entry', (t) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -207,7 +207,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
 
-      expect(find.textContaining('becomes a QFloat entry automatically'), findsOneWidget);
+      expect(find.textContaining('becomes a QBill entry automatically'), findsOneWidget);
       expect(find.textContaining('becomes a ledger entry automatically'), findsNothing);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));

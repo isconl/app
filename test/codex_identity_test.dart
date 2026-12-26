@@ -64,6 +64,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byKey(const ValueKey('codex-tabs')), matching: find.text('Ideas')));
       await settle(tester);
       expect(find.byType(IdeasView), findsOneWidget);
+      s.store.codexScans.value = {'scans': []}; // the server answered: none yet
       await tester.tap(find.descendant(of: find.byKey(const ValueKey('codex-tabs')), matching: find.text('Scans')));
       await settle(tester);
       expect(find.text('No scans yet'), findsOneWidget);

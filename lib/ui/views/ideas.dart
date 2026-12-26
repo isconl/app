@@ -5,7 +5,8 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/entry_actions.dart';
-import 'codex.dart' show CodexControls, PromoteOutcome, codexVisibilityOf, promoteIdeaToTask;
+import 'codex.dart' show CodexControls, PromoteOutcome, codexCell, codexVisibilityOf, promoteIdeaToTask;
+import 'deck_new.dart' show openDeckDraft;
 import 'package:isconl/ui/widgets/centered_card.dart';
 
 /// Spark: the idea pipeline.
@@ -355,6 +356,21 @@ class _IdeaTile extends StatelessWidget {
             },
             icon: const Icon(Icons.task_alt_rounded, size: 18),
             label: const Text('Make it a task'),
+          ),
+          const SizedBox(height: 8),
+          // BI26100327: the idea opens as a blank deck document with its words in place; it is marked acted once deck has it.
+          OutlinedButton.icon(
+            key: const ValueKey('idea-draft-deck'),
+            onPressed: () {
+              final services = AppScope.of(context);
+              final id = fmt.s(idea['ID']);
+              Navigator.pop(ctx);
+              openDeckDraft(context, title: fmt.s(idea['TITLE']), text: codexCell(idea['BODY']), onCreated: () async {
+                if (stages.contains('acted') && id.isNotEmpty && id != 'QUEUED') await services.mutations.updateIdea(id, {'stage': 'acted'});
+              });
+            },
+            icon: const Icon(Icons.description_outlined, size: 18),
+            label: const Text('Draft in Deck'),
           ),
           const SizedBox(height: 14),
           Text('MOVE TO STAGE', style: T.label.copyWith(letterSpacing: 0.6)),

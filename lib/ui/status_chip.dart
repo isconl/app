@@ -12,6 +12,8 @@ import 'views/ops.dart';
 import 'views/planning.dart';
 import 'views/systems_dash_model.dart';
 import 'widgets/common.dart';
+import '../services/course_standard.dart';
+import 'views/course_standards_view.dart';
 
 /// BI26092622: one succinct, very subtle piece of status after a view's title in the app bar.
 /// Tapping it opens a dedicated page for that status. A view declares its chip through a
@@ -116,6 +118,24 @@ class OpsChipSource implements StatusChipSource {
     final text = opsChipText(services.store.opsStatus.value);
     if (text == null) return null;
     return StatusChip(text, (c) => open(c, 'OpSec', const OpsView()));
+  }
+}
+
+/// iSpark: `standard 5.0.0`, the course standard modules are written to now (BI26100313), from the copy this phone keeps
+/// for a day. No call of its own; no chip until one has been read. Opens the standard, with what changed in it.
+class StudyChipSource implements StatusChipSource {
+  StudyChipSource(this.open, {CourseStandard? standard}) : _standard = standard ?? CourseStandard.instance;
+  final OpenStatusPage open;
+  final CourseStandard _standard;
+
+  @override
+  Listenable get changes => _standard;
+
+  @override
+  StatusChip? current(BuildContext context) {
+    final version = _standard.current ?? '';
+    if (version.isEmpty) return null;
+    return StatusChip('standard $version', (c) => open(c, 'Course standards', const CourseStandardsView()));
   }
 }
 

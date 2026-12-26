@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/data/lesson_notes.dart';
 import 'package:isconl/data/mutations.dart' show MutationResult;
 import 'package:isconl/ui/note_spot.dart';
-import 'package:isconl/ui/views/learning.dart' show moduleNumberOf;
+import 'package:isconl/util/module_order.dart' show moduleNumberOf;
 import 'package:isconl/ui/widgets/module_notes_section.dart';
 import 'package:isconl/ui/widgets/note_card.dart';
 

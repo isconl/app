@@ -24,6 +24,7 @@ import '../widgets/sub_tabs.dart';
 import '../../util/tab_memory.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../services/cycle_word.dart';
+import '../../util/cycle_theme.dart' show rotationWord;
 import '../../services/notify_center.dart' show DbWeatherCache, NotifyCenter;
 import '../../services/weather.dart';
 import 'planning.dart' show PlanningView;
@@ -57,15 +58,11 @@ class _EqContext {
   int get cycleNum => pos!.cycle;
   int get eqYear => pos!.year;
   bool get stillweek => pos!.stillweek;
-  static const _themes = [
-    'Plant', 'Push', 'Climb', 'Reap', 'Dig', 'Weave', 'Mend', 'Scout',
-    'Scale', 'Make', 'Run', 'Stock', 'Audit',
-  ];
   /// Local fallback only -- BN26091025: the real source of truth is now
   /// GET /api/cycle-theme, which can override a cycle's theme.
-  /// _CalendarViewState._loadServerTheme fetches it and falls back to this
-  /// array when the server has no override for the cycle (theme: null).
-  String get theme => _themes[(cycleNum - 1).clamp(0, 12)];
+  /// _CalendarViewState._loadServerTheme fetches it and falls back to the
+  /// one rotation in util/cycle_theme.dart when the server has no override.
+  String get theme => rotationWord(cycleNum);
 
   /// Key the server's cycle themes are keyed on: `eq2:26-C04`. vault and
   /// scope accept the old `26-4` form too, so this can ship before or after

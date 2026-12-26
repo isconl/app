@@ -98,8 +98,9 @@ class StatusPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(color: owner ? brand.solid(0.12) : C.surface, borderRadius: BorderRadius.circular(99)),
-          child: Text(status.label.toUpperCase(),
-              style: T.tiny.copyWith(fontSize: 9.5, letterSpacing: 0.9, color: owner ? brand.hi : C.text3, fontWeight: FontWeight.w700)),
+          child: Text(status.label,
+              // BI26122685 (Sconl, 26 Dec 2026): "Owner", the first letter only in capitals.
+              style: T.tiny.copyWith(fontSize: 10.5, letterSpacing: 0.2, color: owner ? brand.hi : C.text3, fontWeight: FontWeight.w700)),
         ),
       ),
     );

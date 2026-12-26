@@ -75,7 +75,7 @@ Future<bool> runAlertsBackground() async {
     if (prefs.allows(NotifyKind.agentAlerts)) {
       try {
         final session = SessionService();
-        await session.load();
+        await session.load(recover: false);
         final res = await session.api.getJson('/api/notifications?limit=200');
         final fresh = fmt
             .lm(fmt.m(res)['notifications'])

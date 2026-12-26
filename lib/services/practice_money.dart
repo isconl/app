@@ -18,7 +18,7 @@ const practiceTools = [
   PracticeTool('QSail', 'sail', 'Websites for a business', ['qsail', 'sail', 'website'], live: 'https://sail.qprow.com/app'),
   PracticeTool('QDeck', 'deck', 'Documents, decks and reviews', ['qdeck', 'deck'], live: 'https://deck.qprow.com/app'),
   PracticeTool('QTide', 'tide', 'Conversations that become clients', ['qtide', 'tide'], live: 'https://tide.qprow.com/'),
-  PracticeTool('QFloat', 'fiscus', 'Get paid and keep the books', ['qfloat', 'float', 'fiscus']),
+  PracticeTool('QBill', 'fiscus', 'Get paid and keep the books', ['qbill', 'qfloat', 'float', 'fiscus']),
   PracticeTool('Cove', 'cove', 'Shops', ['cove'], live: 'https://cove.qprow.com/'),
   PracticeTool('Beau', 'beau', 'Gifts, events and hosting', ['beau', 'wishbox', 'fanfare', 'empress'], live: 'https://beau.qprow.com/'),
   PracticeTool('Aria', 'aria', 'Courses and video', ['aria'], live: 'https://aria.qprow.com/app'),

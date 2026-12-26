@@ -125,17 +125,54 @@ class SessionService extends ChangeNotifier {
    *
    * A bounded read turns a hang into "no stored value", which this class
    * already treats as a clean logged-out state.
+   *
+   * BI26122681 (Sconl, 26 Dec 2026: "when offline, the app doesn't seem to let me in"): slow and unreadable used to be
+   * the same thing here, and both ended in deleteAll(). One keystore answer over 3 seconds (a phone just woken, or the
+   * background sync running with the screen locked) wiped the saved sign-in, and with no network there was no way back.
+   * Now a slow answer never deletes anything: the first screen stops waiting, and the session comes in when the
+   * keystore does answer ([_whenStorageAnswers]). Only a read that fails twice counts as unreadable.
    */
+  @visibleForTesting
+  static Duration storageWait = const Duration(seconds: 6);
+
   Future<String?> _readSafe(String key) async {
+    if (_storageSlow || _storageUnreadable) return null;
+    final read = _readTwice(key);
     try {
-      return await _storage.read(key: key).timeout(const Duration(seconds: 3));
+      return await read.timeout(storageWait);
+    } on TimeoutException {
+      _storageSlow = true;
+      _slowRead = read;
+      return null;
     } catch (_) {
-      _storageCorrupted = true;
+      _storageUnreadable = true;
       return null;
     }
   }
 
-  bool _storageCorrupted = false;
+  Future<String?> _readTwice(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      return _storage.read(key: key);
+    }
+  }
+
+  bool _storageUnreadable = false;
+  bool _storageSlow = false;
+  Future<String?>? _slowRead;
+
+  /// The keystore was too slow for the first screen: when it does answer, load again, so the saved session opens the app
+  /// without a sign-in. Does nothing if he has signed in meanwhile.
+  void _whenStorageAnswers() {
+    final read = _slowRead;
+    _slowRead = null;
+    if (read == null) return;
+    unawaited(read.then((_) async {
+      if (!authenticated) await load();
+    }, onError: (_) {}));
+  }
 
   /// BI26100157: in a browser the session is hub's HttpOnly cookie, so no token is written to browser storage
   /// (anything on the page could read it there). On the phone it stays in the encrypted keystore as before.
@@ -169,7 +206,10 @@ class SessionService extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
+  /// [recover] false (the background tasks) never clears storage, whatever it finds: only the open app may.
+  Future<void> load({bool recover = true}) async {
+    _storageSlow = false;
+    _storageUnreadable = false;
     serverUrl = await _readSafe('serverUrl') ?? defaultServer;
     var token = await _readSafe('token') ?? '';
     if (!persistsToken) {
@@ -187,14 +227,14 @@ class SessionService extends ChangeNotifier {
     // A passcode always comes with the lock, whatever the toggle last said.
     if (hasPasscode) biometricLock = true;
     _bioChosen = (await _readSafe('bioChosen')) == '1';
-    if (_storageCorrupted) {
+    if (_storageUnreadable && recover) {
       // Whatever was in there is already unreadable - clearing it is
       // recovery, not loss, and lets writes (and the next launch's reads)
       // succeed again instead of hanging the same way forever.
       unawaited(_storage
           .deleteAll()
           .timeout(const Duration(seconds: 3), onTimeout: () {}));
-    } else {
+    } else if (!_storageSlow && !_storageUnreadable) {
       // Updates come from the agent now, so the GitHub PAT this app used to
       // keep has no remaining purpose. Delete it on sight rather than leave
       // a live credential sitting on the phone after the upgrade that
@@ -213,9 +253,12 @@ class SessionService extends ChangeNotifier {
     // existed for exactly this (see its own doc comment) but nothing ever
     // actually checked it. Falling through to LoginScreen instead - it
     // already has the Server URL field this state needs filled in.
-    authenticated = token.isNotEmpty && !needsServer;
+    // BI26122681: when a read did not come back, whether a lock was set is not known either, so the app stays shut until
+    // the keystore answers; it never opens past a lock it could not read.
+    authenticated = token.isNotEmpty && !needsServer && !_storageSlow && !_storageUnreadable;
     ready = true;
     notifyListeners();
+    if (_storageSlow) _whenStorageAnswers();
   }
 
   void _onAuthFailure() {

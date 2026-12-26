@@ -74,7 +74,7 @@ void main() {
     final n = await o.drain();
     expect(n, 2);
     expect(api.sent, ['/api/tasks/update', '/api/ideas/add']);
-    expect(o.pending, 1, reason: 'the skipped write waits for its engine, it is not lost');
+    expect(o.held, 1, reason: 'the skipped write waits for its engine, it is not lost');
     expect(o.failed, 0);
   });
 
@@ -83,7 +83,7 @@ void main() {
     final api = _Api({'/api/journal/add': '503'});
     final o = await queue(db, api, ['/api/journal/add', '/api/tasks/update']);
     expect(await o.drain(), 1);
-    expect(o.pending, 1);
+    expect(o.held, 1);
     expect(o.failed, 0);
   });
 
@@ -128,7 +128,7 @@ void main() {
       final api = _Api({'/api/hold/mkdir': '404'});
       final o = await queue(db, api, ['/api/hold/mkdir'], now: () => now);
       await o.drain();
-      expect(o.pending, 1, reason: 'still inside the wait');
+      expect(o.held, 1, reason: 'still inside the wait');
       now = now.add(OutboxService.keepWaiting + const Duration(minutes: 1));
       await o.drain();
       expect(o.pending, 0);

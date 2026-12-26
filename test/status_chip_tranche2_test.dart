@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isconl/services/course_standard.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/ui/status_chip.dart';
 import 'package:isconl/util/equicycle.dart';
@@ -94,6 +95,26 @@ void main() {
         return const SizedBox();
       })));
       expect(titles, ['OpSec']);
+    });
+  });
+
+  group('BI26100313: the study chip (iSpark)', () {
+    testWidgets('shows the standard already read, makes no call, opens the standard', (t) async {
+      final standard = CourseStandard.forTesting();
+      final titles = <String>[];
+      final src = StudyChipSource((c, title, page) => titles.add(title), standard: standard);
+      StatusChip? chip;
+      Future<void> pumpWith() => t.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+            chip = src.current(c);
+            return const SizedBox();
+          })));
+      await pumpWith();
+      expect(chip, isNull); // nothing read yet: no chip
+      standard.current = '5.0.0';
+      await pumpWith();
+      expect(chip!.text, 'standard 5.0.0');
+      chip!.onTap(t.element(find.byType(SizedBox).first));
+      expect(titles, ['Course standards']);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import '../data/db.dart';
 import '../data/modules.dart';
 import '../util/fmt.dart' as fmt;
+import '../util/module_order.dart';
 import 'lesson_pictures.dart';
 import 'course_offline.dart';
 
@@ -98,22 +99,12 @@ List<({String course, String file})> planPrefetch(
   bool Function(String course, String file) isHere, {
   int perCourse = 2,
 }) {
-  int order(Map<String, dynamic> l) {
-    for (final k in ['position', 'SEQ', 'seq', 'order']) {
-      if (l[k] != null) return fmt.i(l[k]);
-    }
-    return 999999;
-  }
-
   final out = <({String course, String file})>[];
   for (final c in courses) {
     if (!courseInProgress(c)) continue;
     final id = fmt.s(c['ID']).isEmpty ? fmt.s(c['id']) : fmt.s(c['ID']);
     if (id.isEmpty) continue;
-    final lessons = fmt.lm(c['lessons'])..sort((a, b) {
-      final byOrder = order(a).compareTo(order(b));
-      return byOrder != 0 ? byOrder : fmt.s(a['file']).compareTo(fmt.s(b['file']));
-    });
+    final lessons = orderedModules(fmt.lm(c['lessons']));
     var taken = 0;
     for (final l in lessons) {
       if (taken >= perCourse) break;

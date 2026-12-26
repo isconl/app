@@ -57,7 +57,7 @@ void prefetchDispatcher() {
     try {
       final db = await AppDb.open();
       final session = SessionService();
-      await session.load();
+      await session.load(recover: false);
       ApiClient apiOf() => session.api;
       final store = Store(db, apiOf);
       final modules = ModuleLibrary(db, store, apiOf);
@@ -134,7 +134,7 @@ Future<bool> runCloseFeedBackground() async {
   try {
     final db = await AppDb.open();
     final session = SessionService();
-    await session.load();
+    await session.load(recover: false);
     await AlertService.instance.init();
     final feed = CloseFeed(api: () => session.api, db: db, notify: AlertService.instance.showSlateCloses);
     await feed.pollOnce(wait: 0);

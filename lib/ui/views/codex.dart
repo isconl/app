@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../console/console_player.dart' show ConsoleTrack;
+import '../../console/console_services.dart' show ConsoleServices;
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
@@ -123,18 +125,120 @@ class CodexDashboard extends StatelessWidget {
   }
 }
 
-/// Captured pages. Nothing serves them to the phone yet, so this says so rather
-/// than calling a route that does not exist and showing an error on every visit.
+/// BI26100327: captured pages, newest first; a tap opens the text. Offline it shows the last list this phone had.
 class CodexScansView extends StatelessWidget {
   const CodexScansView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const EmptyState(
-      'No scans yet',
-      'Pages you capture will list here once the capture step is on the server. '
-          'Journals and ideas work now.',
-      icon: Icons.document_scanner_outlined,
+    return SnapshotView(
+      snapshot: AppScope.of(context).store.codexScans,
+      builder: (context, data) {
+        final scans = fmt.lm(fmt.m(data)['scans']);
+        if (scans.isEmpty) {
+          return const EmptyState(
+            'No scans yet',
+            'Pages you capture list here, newest first. Journals and ideas work now.',
+            icon: Icons.document_scanner_outlined,
+          );
+        }
+        return Column(children: [
+          for (final scan in scans) Padding(padding: const EdgeInsets.only(bottom: 8), child: _ScanRow(scan)),
+        ]);
+      },
+    );
+  }
+}
+
+class _ScanRow extends StatelessWidget {
+  const _ScanRow(this.scan);
+  final Map<String, dynamic> scan;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = fmt.s(scan['title']).isEmpty ? 'Untitled scan' : fmt.s(scan['title']);
+    final pages = fmt.i(scan['pages']);
+    final line = [
+      if (fmt.s(scan['capturedAt']).isNotEmpty) fmt.shortDate(scan['capturedAt']),
+      if (fmt.s(scan['source']).isNotEmpty) fmt.s(scan['source']),
+      if (pages > 1) '$pages pages',
+    ].join(' · ');
+    return Panel(
+      key: ValueKey('scan-${fmt.s(scan['id'])}'),
+      onTap: () => showFormSheet(
+        context,
+        title: title,
+        builder: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (line.isNotEmpty) Text(line, style: T.small.copyWith(color: C.text3)),
+            const SizedBox(height: 10),
+            SelectableText(
+              fmt.s(scan['text']).isEmpty ? 'This scan has no text yet.' : fmt.s(scan['text']),
+              style: T.body2.copyWith(height: 1.55),
+            ),
+          ],
+        ),
+      ),
+      child: Row(children: [
+        const Icon(Icons.document_scanner_outlined, size: 18, color: C.text3),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.body2)),
+            if (line.isNotEmpty) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text3)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// BI26100327: the voice note kept with a journal entry: play it, and read what was said under it. Nothing is drawn for an
+/// entry with neither.
+class EntryVoiceNote extends StatelessWidget {
+  const EntryVoiceNote(this.entry, {super.key});
+  final Map<String, dynamic> entry;
+
+  static final _recording = RegExp(r'^rec-\d+$');
+
+  /// The recording to play: from this phone when it holds the take, else from the server. Null when there is none.
+  static ConsoleTrack? trackOf(Map<String, dynamic> entry, {required String baseUrl, required String token, String? onPhone}) {
+    final id = codexCell(entry['AUDIO_ID']);
+    if (!_recording.hasMatch(id)) return null;
+    final title = 'Voice note, ${fmt.shortDate(entry['DATE'])}';
+    if (onPhone != null) return ConsoleTrack(id: id, title: title, uri: onPhone, isFile: true);
+    final base = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    return ConsoleTrack(id: id, title: title, uri: '$base/api/console/recordings/$id/audio', headers: ConsoleServices.bearer(token));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final transcript = codexCell(entry['TRANSCRIPT']);
+    final has = _recording.hasMatch(codexCell(entry['AUDIO_ID']));
+    if (!has && transcript.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (has)
+          OutlinedButton.icon(
+            key: const Key('entry-voice-play'),
+            onPressed: () async {
+              final app = AppScope.of(context);
+              final console = ConsoleServices.of(app);
+              final id = codexCell(entry['AUDIO_ID']);
+              final held = (await console.recorder.recordings()).where((r) => r.id == id).firstOrNull;
+              final track = trackOf(entry, baseUrl: app.api.baseUrl, token: app.api.token, onPhone: held?.path);
+              if (track != null) await console.player.addToQueue(track, playNow: true);
+            },
+            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+            label: const Text('Play voice note'),
+          ),
+        if (transcript.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(transcript, key: const Key('entry-transcript'), style: T.small.copyWith(color: C.text2, height: 1.5)),
+        ],
+      ]),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../theme.dart';
 import 'reader_prefs.dart';
 import 'study_search.dart' show glossaryLookup, glossaryReady;
 import '../ui/widgets/pannable_table.dart';
+import 'section_marker.dart';
 
 /// How much room the renderer is being given.
 ///
@@ -177,7 +178,8 @@ class Markdown extends StatelessWidget {
             style.copyWith(
               fontSize: size,
               height: _reading ? 1.28 : null,
-              fontWeight: block.level <= 2 ? FontWeight.w700 : FontWeight.w600,
+              fontWeight: block.level <= 2 || block.accent ? FontWeight.w700 : FontWeight.w600,
+              color: block.accent ? C.green : null,
               letterSpacing: _reading && block.level <= 2 ? -0.4 : null,
             ),
           ),
@@ -1647,6 +1649,9 @@ const _lineElements = {'prior', 'place', 'point', 'link', 'proof', 'return', 're
 /// BI26102804: section-kind elements read as a subheading with their list or table under it, never a callout.
 const _sectionElements = {'pitfalls', 'essentials', 'check', 'expert', 'model', 'scenarios'};
 
+/// BI26122683 (Sconl, 26 Dec 2026): the headers of KEEP THIS, bold in the green of the timeframes above them.
+const _accentSections = {'essentials', 'check'};
+
 /// BI26102804: the APPLY rungs read as one numbered ladder.
 const _rungElements = {'now', 'week', 'role'};
 
@@ -1667,6 +1672,7 @@ List<_Block> _quietElements(List<_Block> blocks) {
     final id = b.elementId;
     if (_sectionElements.contains(id)) {
       out.add(_Block(_Kind.heading, text: b.uiLabel.isNotEmpty ? b.uiLabel : id, level: 3)
+        ..accent = _accentSections.contains(id)
         ..anchor = b.anchor
         ..number = b.number);
       if (b.text.trim().isNotEmpty) out.add(_Block(_Kind.paragraph, text: b.text)..cite = b.cite);
@@ -2384,6 +2390,9 @@ class _Block {
   String elementId = '';
   String uiLabel = '';
 
+  /// BI26122683: a heading drawn bold in the green of the APPLY timeframes.
+  bool accent = false;
+
   /// BI26101106: the author marked this element `{id!}` as its section's callout, and a callout the
   /// section rule turned into a prose paragraph.
   bool marked = false;
@@ -2524,7 +2533,7 @@ String _gridTablesToPipe(String text) {
 }
 
 List<_Block> _parseBlocks(String source, [List<ChangeNote>? changeNotes]) {
-  final lines = normalizeModuleSource(source).split('\n');
+  final lines = normalizeModuleSource(source).split('\n').map(longSectionMarker).toList();
   var blocks = <_Block>[];
   var idx = 0;
   final para = <String>[];
@@ -2899,7 +2908,7 @@ List<_Block> _keyPointsTakeTheirList(List<_Block> blocks) {
       continue;
     }
     final label = b.uiLabel.trim().isEmpty ? 'Key points' : b.uiLabel.trim();
-    out.add(_Block(_Kind.heading, text: label, level: 3));
+    out.add(_Block(_Kind.heading, text: label, level: 3)..accent = true);
     if (b.text.trim().isNotEmpty) out.add(_Block(_Kind.paragraph, text: b.text.trim()));
   }
   return out;

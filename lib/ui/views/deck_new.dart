@@ -34,6 +34,11 @@ const _icons = {
   'deck:video-script': Icons.movie_rounded,
 };
 
+/// BI26100327: a blank deck document that starts from something already written ([title], [text]), an idea for one. Nothing
+/// is sent until he presses create. [onCreated] runs once deck has the document.
+Future<void> openDeckDraft(BuildContext context, {required String title, String text = '', Future<void> Function()? onCreated}) =>
+    Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckFormScreen(startTitle: title, startText: text, onCreated: onCreated)));
+
 class DeckNewScreen extends StatefulWidget {
   const DeckNewScreen({super.key});
   @override
@@ -84,8 +89,13 @@ class _DeckNewScreenState extends State<DeckNewScreen> {
 
 /// One template's fields as a form, or a blank document when [template] is null.
 class DeckFormScreen extends StatefulWidget {
-  const DeckFormScreen({super.key, this.template});
+  const DeckFormScreen({super.key, this.template, this.startTitle, this.startText = '', this.onCreated});
   final DeckTemplate? template;
+
+  /// Set when the form was opened from a piece of writing: it starts with that, and keeps clear of the blank draft.
+  final String? startTitle;
+  final String startText;
+  final Future<void> Function()? onCreated;
   @override
   State<DeckFormScreen> createState() => _DeckFormScreenState();
 }
@@ -103,7 +113,7 @@ class _DeckFormScreenState extends State<DeckFormScreen> {
   Timer? _keep;
   late AppServices _services;
 
-  String get _key => deckFormKey(widget.template?.id ?? 'blank');
+  String get _key => deckFormKey(widget.startTitle != null ? 'from:${widget.startTitle}' : widget.template?.id ?? 'blank');
   Snapshot? get _snap => widget.template == null ? null : _services.store.deckTemplate(widget.template!.id);
 
   @override
@@ -119,6 +129,10 @@ class _DeckFormScreenState extends State<DeckFormScreen> {
     final snap = _snap, spaces = _services.store.deckTemplates;
     unawaited(spaces.hydrate().then((_) => spaces.hasData ? null : spaces.refresh()));
     final kept = fmt.m((await _services.db.getSnapshot(_key))?.$1);
+    if (kept.isEmpty && widget.startTitle != null) {
+      _title.text = widget.startTitle!;
+      if (widget.startText.isNotEmpty) _text['text'] = _controller(widget.startText);
+    }
     if (kept.isNotEmpty) {
       _title.text = fmt.s(kept['title']);
       _space = fmt.s(kept['space']);
@@ -209,7 +223,13 @@ class _DeckFormScreenState extends State<DeckFormScreen> {
       _keep?.cancel();
       await _services.db.deleteSnapshot(_key);
       unawaited(_services.store.deckLibrary.refresh());
+      if (widget.onCreated != null) unawaited(widget.onCreated!());
       if (!mounted) return;
+      if (widget.startTitle != null) {
+        // Opened from an idea: the document takes the form's place, and back returns to the idea.
+        unawaited(Navigator.of(context).pushReplacement<void, void>(MaterialPageRoute(builder: (_) => DeckDocScreen(id: doc.id, title: doc.title))));
+        return;
+      }
       // Back from the document goes to deck: the finished form closes, and the document takes the picker's place.
       final nav = Navigator.of(context)..pop();
       unawaited(nav.pushReplacement<void, void>(MaterialPageRoute(builder: (_) => DeckDocScreen(id: doc.id, title: doc.title))));

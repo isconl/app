@@ -399,6 +399,12 @@ class AppDb {
     return (rows.first['n'] as int?) ?? 0;
   }
 
+  /// BI26122684: pending writes that carry [note], the server having no part running for them.
+  Future<int> heldCount(String note) async {
+    final rows = await _db.rawQuery("SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending' AND error = ?", [note]);
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
   /// BI26111402: writes the server refused. Kept for the Outbox view and a manual retry, never retried on their own.
   Future<int> failedCount() async {
     final rows = await _db.rawQuery(

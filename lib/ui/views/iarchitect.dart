@@ -325,7 +325,7 @@ class _ArchitectOverviewState extends State<ArchitectOverview> {
                 section: 'Money',
                 lead: true,
                 title: 'Income by month',
-                caption: 'As recorded in QFloat. Touch the chart to read a month.',
+                caption: 'As recorded in QBill. Touch the chart to read a month.',
                 accent: C.moneyIn,
                 child: !money.known
                     ? Text('The ledger has not answered on this phone yet.', style: T.small)

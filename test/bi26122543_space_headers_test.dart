@@ -68,7 +68,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SpaceViewLabel(space: 'QFloat', destination: 'Transactions', brand: Brand.float, status: ProductStatus.owner,
+        body: SpaceViewLabel(space: 'QBill', destination: 'Transactions', brand: Brand.float, status: ProductStatus.owner,
             search: SpaceHeaderButtons(brand: Brand.float, actions: const [
               SpaceSquircle(icon: Icons.add, tip: 'One', onTap: _nothing),
               SpaceSquircle(icon: Icons.remove, tip: 'Two', onTap: _nothing),
@@ -141,12 +141,12 @@ void main() {
 
   testWidgets('the QTrue pane says what it does, that it is coming, and offers nothing to open', (t) async {
     await t.pumpWidget(MaterialApp(theme: buildTheme(), home: const Scaffold(body: ProductPane.qtrue())));
-    expect(find.text('SOON'), findsOneWidget);
+    expect(find.text('Soon'), findsOneWidget);
     expect(find.textContaining('Coming soon'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNothing);
   });
 
-  group('QFloat, one side at a time', () {
+  group('QBill, one side at a time', () {
     final month = nairobiMonth(DateTime.now());
     Map<String, dynamic> acc(String id, String name, num bal, {String note = '-', String type = 'bank', String cur = 'KES'}) =>
         {'ID': id, 'NAME': name, 'TYPE': type, 'INSTITUTION': 'A Bank', 'CURRENCY': cur, 'BALANCE': '$bal', 'NOTE': note, 'ASOF': '-'};

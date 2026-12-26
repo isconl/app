@@ -314,6 +314,8 @@ class Store {
   Snapshot get tileLayouts => of('tileLayouts', '/api/layouts');
   Snapshot get deckLibrary => of('deckLibrary', '/api/deck/app/library');
   Snapshot get deckArchive => of('deckArchive', '/api/deck/app/library?archived=1');
+  /// BI26100327: captured pages with their text, newest first; the last list stays readable offline.
+  Snapshot get codexScans => of('codexScans', '/api/codex/scans?text=1');
   Snapshot get deckTemplates => of('deckTemplates', '/api/deck/app/templates');
   Snapshot deckTemplate(String id) => detail('decktemplate', id, '/api/deck/app/templates/${Uri.encodeComponent(id)}');
   Snapshot deckDoc(String id) => detail('deckdoc', id, '/api/deck/app/doc/${Uri.encodeComponent(id)}');

@@ -31,6 +31,11 @@ class OutboxService extends ChangeNotifier {
   /// Writes waiting to go. Refused ones are counted in [failed], not here.
   int pending = 0;
 
+  /// BI26122684 (Sconl, 26 Dec 2026: the count "doesn't seem to clear upon everything syncing"): writes the server has
+  /// already said it has no part running for. They stay in the queue and are tried on every sync, but they are not
+  /// waiting on this phone, so they are never part of [pending] or the number on the cloud. The sync sheet names them.
+  int held = 0;
+
   /// BI26111402: writes the server answered "no" to; shown in the Outbox, retried only by hand.
   int failed = 0;
   bool draining = false;
@@ -41,6 +46,12 @@ class OutboxService extends ChangeNotifier {
 
   Future<void> refreshCount() async {
     pending = await _db.pendingCount();
+    try {
+      held = await _db.heldCount(notRunningNote);
+      pending = pending > held ? pending - held : 0;
+    } catch (_) {
+      held = 0;
+    }
     try {
       failed = await _db.failedCount();
     } catch (_) {}

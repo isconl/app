@@ -396,7 +396,7 @@ class _ShellState extends State<Shell> {
   List<_SubTab> get _personalSubs => [
     _SubTab('Rhythm',    RhythmView(onOpenSub: _switchSub)),
     const _SubTab('iSpark', LearningView()),
-    const _SubTab('QFloat',   FinanceView()),
+    const _SubTab('QBill',   FinanceView()),
     const _SubTab('xHold',   HoldSpace()),
     // BI26121501 (Sconl, 14 Dec 2026): Codex comes back as the fifth Life sub-tab.
     const _SubTab('Codex',   CodexView()),
@@ -444,6 +444,11 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  String get _subLabel {
+    final subs = _subsFor(_tab);
+    return _sub < subs.length ? subs[_sub].label : _tabLabels[_tab];
+  }
+
   /// BI26092622: a view's own chip where it declares one (Systems > Backlog), else data freshness.
   StatusChipSource _chipSource(AppServices services) {
     void open(BuildContext c, String title, Widget page) => Navigator.push(
@@ -455,6 +460,7 @@ class _ShellState extends State<Shell> {
     final StatusChipSource? specific = switch ((_tab, _sub)) {
       (4, 2) => OpsChipSource(services, open),
       (0, _) => CycleChipSource(open),
+      _ when _subLabel == 'iSpark' => StudyChipSource(open),
       _ => null,
     };
     return ChipSelector(specific, fallback);
@@ -464,8 +470,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
     // 5 Dec 2026: where a note taken from the logo button belongs ("Hub: Command", "iSignal: Life").
-    final subs = _subsFor(_tab);
-    final subLabel = _sub < subs.length ? subs[_sub].label : _tabLabels[_tab];
+    final subLabel = _subLabel;
     NoteSpots.instance.set(context, NoteSpot(space: subLabel, title: _tabLabels[_tab], where: subLabel));
     return PopScope(
       // Allow the system to pop only when we are already at the root position
@@ -1092,8 +1097,8 @@ class MenuSheet extends StatelessWidget {
           _item(ctx, Icons.edit_note_rounded, 'Study notes',
               () => go(const StudyNotesView(), 'Study notes'),
               badgeListenable: services.lessonNotes),
-          _item(ctx, Icons.edit_note_rounded, 'QFloat tools',
-              () => go(const LedgerToolsScreen(), 'QFloat tools')),
+          _item(ctx, Icons.edit_note_rounded, 'QBill tools',
+              () => go(const LedgerToolsScreen(), 'QBill tools')),
           _item(ctx, Icons.health_and_safety_rounded, 'Readiness',
               () => go(const ReadinessHost(), 'Readiness')),
           _item(ctx, Icons.badge_rounded, 'Identity',
@@ -1278,8 +1283,8 @@ final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
     'rhythm' => (const RhythmView(), 'Rhythm'),
     'wellbeing' || 'mind' || 'mood' || 'mental-state' => (const MindView(), wellbeingName),
     'study' || 'learning' => (const LearningView(), 'iSpark'),
-    'ledger-tools' || 'flot-tools' || 'float-tools' => (const LedgerToolsScreen(), 'QFloat tools'),
-    'holdings' || 'finance' || 'ledger' || 'flot' || 'float' =>(const FinanceView(), 'QFloat'),
+    'ledger-tools' || 'flot-tools' || 'float-tools' => (const LedgerToolsScreen(), 'QBill tools'),
+    'holdings' || 'finance' || 'ledger' || 'flot' || 'float' =>(const FinanceView(), 'QBill'),
     'codex' => (const CodexView(), 'Codex'),
     'identity' => (const IdentityView(), 'Identity'),
     'readiness' => (const ReadinessHost(), 'Readiness'),
