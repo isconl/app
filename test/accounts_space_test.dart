@@ -74,9 +74,9 @@ void main() {
 
   testWidgets('the Addresses tab seeds the five addresses and marks the team lead not mine', (tester) async {
     await pump(tester, FakeAccountsApi());
-    expect(find.byKey(const Key('address-sconl.vv@gmail.com')), findsOneWidget);
-    expect(find.byKey(const Key('not-mine-evansnyambegavv@gmail.com')), findsOneWidget);
-    expect(find.byKey(const Key('not-mine-sconl@proton.me')), findsNothing);
+    expect(find.byKey(const Key('address-work@example.com')), findsOneWidget);
+    expect(find.byKey(const Key('not-mine-lead@example.net')), findsOneWidget);
+    expect(find.byKey(const Key('not-mine-me@example.org')), findsNothing);
     await teardown(tester);
   });
 
@@ -160,18 +160,18 @@ void main() {
   });
 
   testWidgets('a new breach is named on its address card and raises one notice that Got it clears', (tester) async {
-    final api = FakeAccountsApi(breaches: BreachStatus(enabled: true, line: 'Breach check on: weekly.', items: [Breach(address: 'sconl@proton.me', breach: 'Adobe', date: DateTime(2013, 10, 4))]));
+    final api = FakeAccountsApi(breaches: BreachStatus(enabled: true, line: 'Breach check on: weekly.', items: [Breach(address: 'me@example.org', breach: 'Adobe', date: DateTime(2013, 10, 4))]));
     await pump(tester, api);
     expect(find.byKey(const Key('breach-notice')), findsOneWidget);
     expect(find.textContaining('New breach: Adobe'), findsOneWidget);
-    expect(find.byKey(const Key('breaches-sconl@proton.me')), findsOneWidget);
+    expect(find.byKey(const Key('breaches-me@example.org')), findsOneWidget);
     expect(find.textContaining('Adobe 2013'), findsOneWidget);
     await tester.tap(find.byKey(const Key('breach-dismiss')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const Key('breach-notice')), findsNothing);
-    expect(find.byKey(const Key('breaches-sconl@proton.me')), findsOneWidget);
+    expect(find.byKey(const Key('breaches-me@example.org')), findsOneWidget);
     await teardown(tester);
   });
 }

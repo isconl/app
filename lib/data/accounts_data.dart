@@ -452,11 +452,11 @@ class FakeAccountsApi implements AccountsApi {
   final Set<String> dismissed = {};
 
   static List<AccountAddress> seedAddresses() => const [
-        AccountAddress(address: 'sconl.vv@gmail.com', provider: 'Google', purpose: 'work'),
-        AccountAddress(address: 'sconl@acexoft.com', provider: 'Microsoft', purpose: 'business'),
-        AccountAddress(address: 'admin@acexoft.com', provider: 'Microsoft', purpose: 'business'),
-        AccountAddress(address: 'sconl@proton.me', provider: 'Proton', purpose: 'personal'),
-        AccountAddress(address: 'evansnyambegavv@gmail.com', provider: 'Google', purpose: 'work', mine: false, note: "The team lead's. The Drive and Atlassian connectors sign in as it."),
+        AccountAddress(address: 'work@example.com', provider: 'Google', purpose: 'work'),
+        AccountAddress(address: 'business@example.com', provider: 'Microsoft', purpose: 'business'),
+        AccountAddress(address: 'admin@example.com', provider: 'Microsoft', purpose: 'business'),
+        AccountAddress(address: 'me@example.org', provider: 'Proton', purpose: 'personal'),
+        AccountAddress(address: 'lead@example.net', provider: 'Google', purpose: 'work', mine: false, note: "The team lead's."),
       ];
 
   @override

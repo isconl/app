@@ -317,7 +317,7 @@ class AppDb {
       final json = await readTextCursorSafe(_db,
           table: 'snapshots', column: 'json', where: 'key = ?', whereArgs: [key]);
       if (json == null) return null;
-      final value = await decodeJson(json);
+      final value = json.length < kBigJson ? jsonDecode(json) : await decodeJson(json);
       final at = DateTime.fromMillisecondsSinceEpoch(meta.first['fetched_at'] as int);
       return (value, at);
     } catch (e) {

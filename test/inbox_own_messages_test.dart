@@ -8,7 +8,7 @@ void main() {
     expect(isOwnMessage({'FROM_ME': true}), isTrue);
     expect(isOwnMessage({'SENDER': 'Sconl Peter'}), isTrue);
     expect(isOwnMessage({'SENDER': 'You'}), isTrue);
-    expect(isOwnMessage({'SENDER': 'Sconl Peter <sconl.vv@gmail.com>'}), isTrue);
+    expect(isOwnMessage({'SENDER': 'Sconl Peter <work@example.com>'}), isTrue);
     expect(isOwnMessage({'SENDER': 'Joel'}), isFalse);
     expect(isOwnMessage({'DIRECTION': 'in'}), isFalse);
   });

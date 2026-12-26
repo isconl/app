@@ -66,7 +66,7 @@ class Snapshot extends ChangeNotifier {
   ///
   /// BI26122666: a second caller waits for the first read rather than carrying on without the stored copy.
   /// One that already has something to show never waits.
-  Future<void> hydrate() => value != null ? Future.value() : _hydrating ??= _hydrate();
+  Future<void> hydrate() => _hydrating != null && value != null ? Future.value() : _hydrating ??= _hydrate();
 
   Future<void> _hydrate() async {
     var row = await _db.getSnapshot(key);
