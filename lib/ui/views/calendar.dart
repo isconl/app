@@ -366,34 +366,32 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
         // right below the date and theme word, then the calendar tile.
         if (mode != _CalMode.planner) ...[_dayCard(byDay), const SizedBox(height: 6)],
         if (mode == _CalMode.gregorian)
-          Panel(
-            padding: const EdgeInsets.all(8),
-            // 5 Dec 2026: the Gregorian month in the Equicycle grid's own cells and room, so switching is a small change.
-            child: GregorianMonthGrid(
-              compact: true,
-              month: _month,
-              today: DateTime.now(),
-              selected: _selected,
-              eventDays: byDay.keys.toSet(),
-              onSelect: (d) => setState(() {
-                _selected = d;
-                if (d.month != _month.month) _month = DateTime(d.year, d.month);
-              }),
-              onMonth: (delta) => setState(() => _month = DateTime(_month.year, _month.month + delta)),
-              onToday: () {
-                final now = DateTime.now();
-                setState(() {
-                  _month = DateTime(now.year, now.month);
-                  _selected = DateTime(now.year, now.month, now.day);
-                });
-              },
-              toggle: EqIconToggle(
-                key: const Key('eq-to-equicycle'),
-                icon: Icons.swap_horiz_rounded,
-                tip: 'Equicycle grid',
-                on: true,
-                onTap: () => setState(() => _eqGregorian = false),
-              ),
+          // 5 Dec 2026: the Gregorian month in the Equicycle grid's own cells and room, so switching is a small change.
+          // BI26122577: and on the view itself like it, with no card edge.
+          GregorianMonthGrid(
+            compact: true,
+            month: _month,
+            today: DateTime.now(),
+            selected: _selected,
+            eventDays: byDay.keys.toSet(),
+            onSelect: (d) => setState(() {
+              _selected = d;
+              if (d.month != _month.month) _month = DateTime(d.year, d.month);
+            }),
+            onMonth: (delta) => setState(() => _month = DateTime(_month.year, _month.month + delta)),
+            onToday: () {
+              final now = DateTime.now();
+              setState(() {
+                _month = DateTime(now.year, now.month);
+                _selected = DateTime(now.year, now.month, now.day);
+              });
+            },
+            toggle: EqIconToggle(
+              key: const Key('eq-to-equicycle'),
+              icon: Icons.swap_horiz_rounded,
+              tip: 'Equicycle grid',
+              on: true,
+              onTap: () => setState(() => _eqGregorian = false),
             ),
           )
         else if (mode == _CalMode.equicycle)

@@ -148,8 +148,7 @@ class GregorianMonthGrid extends StatelessWidget {
         ?toggle,
       ]),
       const SizedBox(height: 8),
-      Row(children: [
-        const SizedBox(width: 3),
+      Row(spacing: 3, children: [
         for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
       ]),
       GestureDetector(
@@ -166,10 +165,10 @@ class GregorianMonthGrid extends StatelessWidget {
           }
         },
         child: Padding(
-          padding: const EdgeInsets.all(3),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(children: [
             for (final week in weeks)
-              Row(children: [for (final day in week) Expanded(child: _eqCell(day))]),
+              Row(spacing: 3, children: [for (final day in week) Expanded(child: _eqCell(day))]),
           ]),
         ),
       ),
@@ -187,7 +186,7 @@ class GregorianMonthGrid extends StatelessWidget {
       onTap: () => onSelect(day),
       child: Container(
         height: 56,
-        margin: const EdgeInsets.all(1.5),
+        margin: const EdgeInsets.symmetric(vertical: 1.5),
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
         decoration: BoxDecoration(
           color: isSel || isToday ? C.greenBg : C.surface,

@@ -294,8 +294,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     ]));
   }
 
-  Widget _weekdays() => Row(children: [
-        const SizedBox(width: 3),
+  Widget _weekdays() => Row(spacing: 3, children: [
         for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
       ]);
 
@@ -337,7 +336,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
       rows.add(Container(
         key: Key('eq-sprint-${week.first.date}'),
         child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: Row(spacing: 3, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final c in week) Expanded(child: _cell(c, grid, todayKey, small)),
           ]),
         ),
@@ -346,17 +345,17 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     return Container(
       key: Key(stillweek ? 'eq-band-sw' : 'eq-band-c${cycle!.cycle}'),
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(8)),
+      // BI26122577 (Sconl, 25 Dec 2026): no edge around the grid; its line, padding and outer gaps go to the days.
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // BI26112916 (Sconl, 29 Nov 2026): the cycle view is the date grid alone; the title row (C06 · theme · season)
         // only labels each block in the year view, where there are thirteen of them.
         if (small)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(color: _seasonTint(season), borderRadius: const BorderRadius.vertical(top: Radius.circular(7))),
+            decoration: BoxDecoration(color: _seasonTint(season), borderRadius: BorderRadius.circular(5)),
             child: Text(title, style: T.w600(T.tiny)),
           ),
-        Padding(padding: const EdgeInsets.all(3), child: Column(children: rows)),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Column(children: rows)),
       ]),
     );
   }
@@ -380,7 +379,7 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
       onTap: () => widget.onSelect(date),
       child: Container(
         height: small ? 36 : 56,
-        margin: const EdgeInsets.all(1.5),
+        margin: const EdgeInsets.symmetric(vertical: 1.5),
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
         decoration: BoxDecoration(
           color: isSel || isToday ? C.greenBg : C.surface,
