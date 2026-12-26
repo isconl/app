@@ -58,7 +58,11 @@ void main() {
 
   test('pins stay on the phone with no network, and the newest arrangement wins between phones', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final s = await buildTestServices(ScriptedApi(const {}));
+    final s = await buildTestServices(ScriptedApi({
+      '/api/layouts': {
+        'layouts': {'revisit-pins|narrow': {'v': 1, 'tiles': [{'id': 'deck/Documents'}], 'hidden': <String>[], 'at': DateTime.now().millisecondsSinceEpoch + 60000}},
+      },
+    }));
     final a = TileLayouts();
     await a.attach(db: s.db);
     QuickPins(a, spaceViewExists).pin('ledger', 'Assets');
@@ -67,10 +71,7 @@ void main() {
     await again.attach(db: s.db, remote: s.store.tileLayouts);
     final p = QuickPins(again, spaceViewExists);
     expect(ids(p.pins), 'ledger/Assets');
-    s.store.tileLayouts.value = {
-      'layouts': {'revisit-pins|narrow': {'v': 1, 'tiles': [{'id': 'deck/Documents'}], 'hidden': [], 'at': DateTime.now().millisecondsSinceEpoch + 1000}},
-    };
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await s.store.tileLayouts.refresh();
     expect(ids(p.pins), 'deck/Documents');
   });
 
