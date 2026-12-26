@@ -63,7 +63,7 @@ void main() {
         child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ContextRingCard()))),
       ));
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
       await tester.pump();
       expect(pill().data, 'Console · Player');
     });

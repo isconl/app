@@ -71,7 +71,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, '2026 · C04 of 26');
+    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, 'Cycle 4');
     expect(find.byKey(const Key('eq-band-c4')), findsOneWidget);
     // BI26112916: the cycle view is the date grid alone, no title row.
     expect(find.text('C04 · Reap'), findsNothing);
@@ -98,10 +98,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, page: 13);
-    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, '2026 · C13 of 26');
+    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, 'Cycle 13');
     await tester.tap(find.byKey(const Key('eq-prev')));
     await tester.pump();
-    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, '2026 · C12 of 26');
+    expect(tester.widget<Text>(find.byKey(const Key('eq-where'))).data, 'Cycle 12');
   });
 
   testWidgets('the year view draws all 13 cycles', (tester) async {

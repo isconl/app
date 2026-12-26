@@ -318,7 +318,7 @@ ThemeData buildTheme() {
       side: const BorderSide(color: C.border),
       labelStyle: T.small,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: Sz.buttonShape,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

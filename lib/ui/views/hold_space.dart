@@ -13,6 +13,7 @@ import '../../data/hold_uploads.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
+import '../widgets/pdf_pages.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
 import 'hold_audio_tab.dart';
@@ -20,7 +21,6 @@ import 'hold_gallery.dart';
 import '../../data/hold_media.dart';
 import 'package:isconl/ui/widgets/centered_card.dart';
 import '../../data/hold_offline.dart';
-import '../../services/platform.dart';
 
 /// BH26101801: hold as the file manager of the Systems space. The shared search entry sits above exactly three tabs:
 /// Browse (the hold tree), Recent (what was opened, added or changed, and the uploads in flight) and Device (the
@@ -309,29 +309,21 @@ class _PreviewBody extends StatefulWidget {
 class _PreviewBodyState extends State<_PreviewBody> {
   Uint8List? _bytes;
   String? _error;
-  List<Uint8List>? _pdf;
-  int _pdfTotal = 0;
+  String? _pdf;
   bool _pdfLoading = false;
 
-  /// BI26121007: an archived PDF (a certificate scan, say) is fetched once and its first pages drawn on the phone.
+  /// BI26121007: an archived PDF (a certificate scan, say) is fetched once and its pages drawn on the phone.
   Future<void> _loadPdf() async {
     setState(() => _pdfLoading = true);
     try {
       final f = await HoldMediaApi(AppScope.of(context).api).download(_mediaItemOf(widget.entry));
-      final r = await PlatformBridge.instance.renderPdf(f.path, pages: 6);
       if (!mounted) return;
       setState(() {
         _pdfLoading = false;
-        _pdf = r?.pages ?? const [];
-        _pdfTotal = r?.total ?? 0;
+        _pdf = f.path;
       });
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _pdfLoading = false;
-          _pdf = const [];
-        });
-      }
+      if (mounted) setState(() => _pdfLoading = false);
     }
   }
 
@@ -363,27 +355,15 @@ class _PreviewBodyState extends State<_PreviewBody> {
       preview = ClipRRect(borderRadius: BorderRadius.circular(Sz.rMd), child: Image.memory(_bytes!, key: const Key('hold-preview-image'), fit: BoxFit.contain, height: 260));
     } else if (e.kind == 'text' && _bytes != null) {
       preview = Panel(child: Text(utf8.decode(_bytes!, allowMalformed: true), key: const Key('hold-preview-text'), style: T.small, maxLines: 14, overflow: TextOverflow.ellipsis));
-    } else if (e.kind == 'pdf' && _pdf != null && _pdf!.isNotEmpty) {
-      final shown = _pdf!.length;
-      preview = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 460,
-          child: ListView.separated(
-            key: const Key('hold-preview-pdf'),
-            itemCount: shown,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, i) => ClipRRect(
-              borderRadius: BorderRadius.circular(Sz.rMd),
-              child: InteractiveViewer(maxScale: 4, child: Image.memory(_pdf![i], fit: BoxFit.fitWidth, gaplessPlayback: true)),
-            ),
-          ),
+    } else if (e.kind == 'pdf' && _pdf != null) {
+      preview = SizedBox(
+        height: 460,
+        child: PdfPages(
+          path: _pdf!,
+          name: 'hold',
+          failed: (_) => EmptyState('No inline preview', 'Open it in its own app, or save it to the phone.', icon: _iconFor(e)),
         ),
-        const SizedBox(height: 6),
-        Text(
-          _pdfTotal > shown ? 'Pages 1 to $shown of $_pdfTotal. Open it for the rest.' : (_pdfTotal == 1 ? 'One page.' : '$_pdfTotal pages.'),
-          style: T.small.copyWith(color: C.text2),
-        ),
-      ]);
+      );
     } else if (e.kind == 'image' || e.kind == 'text' || (e.kind == 'pdf' && _pdfLoading)) {
       preview = Padding(
         padding: const EdgeInsets.all(24),
@@ -1515,6 +1495,7 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
                   Text('Breakdown', style: T.body.copyWith(fontWeight: FontWeight.bold)),
                   SegmentedButton<String>(
                     key: const Key('storage-toggle'),
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: 'folder', label: Text('Folders'), tooltip: 'By what fills it'),
                       ButtonSegment(value: 'product', label: Text('Product'), tooltip: 'By source product'),
@@ -1524,10 +1505,6 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
                     onSelectionChanged: (set) {
                       setState(() => _mode = set.first);
                     },
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
                   ),
                 ],
               ),

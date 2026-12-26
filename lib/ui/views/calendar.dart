@@ -16,6 +16,7 @@ import '../../util/equicycle_grid.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/reminders_card.dart';
 import '../widgets/dot_glyph.dart';
+import '../widgets/calendar_header.dart';
 import '../widgets/common.dart';
 import '../widgets/month_grid.dart';
 import '../widgets/space_header.dart';
@@ -357,14 +358,16 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
 
   Widget _calendarGridAndDetails(
       BuildContext context, _CalMode mode, Map<String, List<Map<String, dynamic>>> byDay) {
+    CycleWordService.instance.attach(AppScope.of(context).api);
+    return ListenableBuilder(listenable: CycleWordService.instance, builder: (context, _) => _gridAndDetails(context, mode, byDay, _cycleNow()));
+  }
+
+  Widget _gridAndDetails(BuildContext context, _CalMode mode, Map<String, List<Map<String, dynamic>>> byDay, ({String where, String word}) now) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (mode != _CalMode.planner) _cycleHeader(),
-        // 5 Dec 2026 (Sconl): the day's weather and events sit above the grid, just under the cycle line.
-        // BI26120611 (Sconl, 6 Dec): in both grids the date and agenda are their own section, outside the calendar tile,
-        // right below the date and theme word, then the calendar tile.
-        if (mode != _CalMode.planner) ...[_dayCard(byDay), const SizedBox(height: 6)],
+        // BI26122663: one header per grid (cycle, day and word, the arrows, the switches), then the day's weather and
+        // events as their own section, then the grid. The grid draws the first two in that order.
         if (mode == _CalMode.gregorian)
           // 5 Dec 2026: the Gregorian month in the Equicycle grid's own cells and room, so switching is a small change.
           // BI26122577: and on the view itself like it, with no card edge.
@@ -393,10 +396,13 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
               on: true,
               onTap: () => setState(() => _eqGregorian = false),
             ),
+            cycle: now.where,
+            word: now.word,
+            dayCard: _dayCard(byDay),
           )
         else if (mode == _CalMode.equicycle)
           // BI26122361 (Sconl, 23 Dec 2026): the grid sits on the view itself, no card around it, for more width.
-          KeyedSubtree(key: const Key('eq-on-view'), child: _equicycleGrid(byDay))
+          KeyedSubtree(key: const Key('eq-on-view'), child: _equicycleGrid(byDay, now.word))
         else ...[
           Row(children: [
             Expanded(child: Text('Planner', style: T.w600(T.small))),
@@ -677,50 +683,27 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
     );
   }
 
-  /// BI26112916, BI26112917: cycle, day and focus word on one line, with the Equicycle / Gregorian toggle beside it.
-  /// The word is the one Compass holds (CycleWordService, the app bar's source), never the rotation word.
-  Widget _cycleHeader() {
+  /// BI26122663: today's cycle, day and word for the grid's own header. The word is the one Compass holds
+  /// (CycleWordService, the app bar's source), never the rotation word.
+  ({String where, String word}) _cycleNow() {
     final ctx = _EqContext(DateTime.now());
-    final services = AppScope.of(context);
-    CycleWordService.instance.attach(services.api);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        Expanded(
-          child: ListenableBuilder(
-            listenable: CycleWordService.instance,
-            builder: (context, _) {
-              final word = CycleWordService.instance.value?.word ?? (ctx.unavailable ? '' : ctx.theme);
-              final where = ctx.unavailable
-                  ? ''
-                  : ctx.stillweek
-                      ? 'Stillweek · Day ${ctx.pos!.stillweekDay}'
-                      : 'Cycle ${ctx.cycleNum} · Day ${ctx.dayInCycle}';
-              return Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: where, style: T.title),
-                  if (word.isNotEmpty) TextSpan(text: '  ·  ', style: T.title.copyWith(color: C.text3)),
-                  if (word.isNotEmpty) TextSpan(text: word, style: T.title.copyWith(color: C.greenBright)),
-                ]),
-                key: const Key('eq-header'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              );
-            },
-          ),
-        ),
-      ]),
+    return (
+      where: ctx.unavailable ? '' : (ctx.stillweek ? 'Stillweek · Day ${ctx.pos!.stillweekDay}' : 'Cycle ${ctx.cycleNum} · Day ${ctx.dayInCycle}'),
+      word: CycleWordService.instance.value?.word ?? (ctx.unavailable ? '' : ctx.theme),
     );
   }
 
-  Widget _equicycleGrid(Map<String, List<Map<String, dynamic>>> byDay) {
+  Widget _equicycleGrid(Map<String, List<Map<String, dynamic>>> byDay, String word) {
     final today = DateTime.now();
     final ctx = _EqContext(today);
     if (ctx.unavailable) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: Text('Calendar unavailable', style: T.title)),
-      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dayCard(byDay),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: Text('Calendar unavailable', style: T.title)),
+        ),
+      ]);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -735,6 +718,8 @@ class _CalendarViewState extends State<CalendarView> with WidgetsBindingObserver
           // BI26121329 (Sconl, 13 Dec 2026): the planner leaves the grid; the agenda covers it.
           remindersOn: _showReminders,
           onReminders: () => setState(() => _showReminders = !_showReminders),
+          word: word,
+          dayCard: _dayCard(byDay),
         ),
       ],
     );

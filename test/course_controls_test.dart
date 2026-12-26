@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/data/module_ops.dart';
+import 'package:isconl/ui/widgets/common.dart';
 import 'package:isconl/ui/widgets/course_controls.dart';
 import 'package:isconl/ui/widgets/module_lifecycle.dart';
 
@@ -108,13 +109,13 @@ void main() {
     final probe = r.api.posts.firstWhere((p) => p['path'] == '/api/learning/export/set');
     expect(probe['course'], 'c-1');
     expect(probe['export'], 'internal', reason: 'the probe changes nothing');
-    expect(tester.widget<InkWell>(find.descendant(of: find.byKey(const Key('course-export')), matching: find.byType(InkWell)).first).onTap, isNotNull);
+    expect(tester.widget<Pill>(find.descendant(of: find.byKey(const Key('course-export')), matching: find.byType(Pill)).first).onTap, isNotNull);
   });
 
   testWidgets('for any other session the export control stays off', (tester) async {
     await pump(tester, const CourseControls(courseId: 'c-1', course: course), api: CourseApi({}, exportRefused: true));
-    expect(tester.widget<InkWell>(find.descendant(of: find.byKey(const Key('course-export')), matching: find.byType(InkWell)).first).onTap, isNull);
-    expect(tester.widget<InkWell>(find.descendant(of: find.byKey(const Key('course-status')), matching: find.byType(InkWell)).first).onTap, isNotNull);
+    expect(tester.widget<Pill>(find.descendant(of: find.byKey(const Key('course-export')), matching: find.byType(Pill)).first).onTap, isNull);
+    expect(tester.widget<Pill>(find.descendant(of: find.byKey(const Key('course-status')), matching: find.byType(Pill)).first).onTap, isNotNull);
   });
 
   testWidgets('changing the status posts the course id and the new status', (tester) async {

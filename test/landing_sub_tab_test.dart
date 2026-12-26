@@ -206,7 +206,7 @@ void main() {
       final tasksBox = tester.widget<AnimatedContainer>(tasksBoxFinder.first);
       final tasksDeco = tasksBox.decoration as BoxDecoration;
       expect(tasksDeco.color, Colors.transparent); // Unselected
-      expect(tasksDeco.borderRadius, BorderRadius.circular(Sz.rSm));
+      expect(tasksDeco.borderRadius, BorderRadius.circular(Sz.rButton));
     });
 
     testWidgets('SubTabBar landing sub-tab dims to C.greenDim when unselected and tap selects it', (tester) async {

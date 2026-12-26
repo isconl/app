@@ -115,10 +115,6 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         scrollDirection: Axis.horizontal,
                         child: SegmentedButton<String>(
                           showSelectedIcon: false,
-                          style: const ButtonStyle(
-                            visualDensity: VisualDensity.compact,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
                           segments: [
                             ButtonSegment(
                               value: 'auto',

@@ -191,7 +191,8 @@ class SpaceDashboard extends StatelessWidget {
         // BI26121104: a little more air between the hero and its side cards, app-wide.
         const gap = Sz.gap;
         final half = (c.maxWidth - gap) / 2;
-        final square = half.clamp(140.0, 320.0);
+        // Large text needs a taller square, or its last line falls off the card.
+        final square = half.clamp(140.0, 320.0) * (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 1.5);
         final rowH = (square - gap) / 2;
         final rows = Expanded(
           child: Column(children: [
@@ -241,7 +242,7 @@ class SpaceDashboard extends StatelessWidget {
               ? DashLargeCard(block: b, flush: true)
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   DashLargeCard(block: b, flush: true),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Sz.cardGap),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     for (var k = 0; k < b.pair.length && k < 2; k++) ...[
                       if (k == 1) const SizedBox(width: Sz.gap),
@@ -258,7 +259,7 @@ class SpaceDashboard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (glance != null) DashSection(glance!, first: true),
-        if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: 14), child: top)),
+        if (top != null) rise(Padding(padding: const EdgeInsets.only(bottom: Sz.cardGap), child: top)),
         AppTiles(
           page: TileLayouts.slug(page ?? (k is ValueKey<String> ? k.value : hero.main.label)),
           tiles: [

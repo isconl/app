@@ -137,9 +137,10 @@ class StatusDot extends StatelessWidget {
 }
 
 /// Selectable pill chip row item.
+/// BI26122664 (Sconl, 25 Dec 2026): "let us have all such occurances consistent". The one choice in a row of choices, in
+/// the app's button corner. Every subtab, filter and range that is not a [SegmentedButton] or a chip is one of these.
 class Pill extends StatelessWidget {
-  const Pill(this.label,
-      {super.key, this.selected = false, this.onTap, this.color, this.stateColor});
+  const Pill(this.label, {super.key, this.selected = false, this.onTap, this.color, this.stateColor, this.icon, this.trailing, this.fill = false});
   final String label;
   final bool selected;
   final VoidCallback? onTap;
@@ -148,47 +149,45 @@ class Pill extends StatelessWidget {
   /// BI26100538: when set, a selected pill is drawn entirely in this colour (border, tint and label),
   /// as the Opened, Learning and Done chips are. Left null, the pill keeps its green selected look.
   final Color? stateColor;
+  final IconData? icon, trailing;
+
+  /// Takes the width it is given, its label in the middle: a row of equal choices.
+  final bool fill;
+
+  static const radius = BorderRadius.all(Radius.circular(Sz.rButton));
+  static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
 
   @override
   Widget build(BuildContext context) {
-    final accent = stateColor ?? color ?? C.green;
-    if (stateColor != null && selected) {
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: stateColor!.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: stateColor!),
-        ),
-        child: Text(
-          label,
-          style: T.small.copyWith(color: stateColor, fontWeight: FontWeight.w600),
-        ),
-      );
-    }
-    return GestureDetector(
-      onTap: onTap == null
-          ? null
-          : () {
-              HapticFeedback.selectionClick();
-              onTap!();
-            },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? C.greenBg : C.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? accent : C.border),
-        ),
-        child: Text(
-          label,
-          style: T.small.copyWith(
-            color: selected ? C.greenBright : C.text2,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
+    final state = selected ? stateColor : null;
+    final ink = state ?? (selected ? C.greenBright : C.text2);
+    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: ink, fontWeight: selected ? FontWeight.w600 : FontWeight.w400));
+    final box = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: fill ? const EdgeInsets.symmetric(horizontal: 4, vertical: 8) : padding,
+      decoration: BoxDecoration(
+        color: state?.withValues(alpha: 0.14) ?? (selected ? C.greenBg : C.surface),
+        borderRadius: radius,
+        border: Border.all(color: state ?? (selected ? (stateColor ?? color ?? C.green) : C.border)),
+      ),
+      child: icon == null && trailing == null
+          ? (fill ? Center(heightFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: text)) : text)
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: 15, color: ink), const SizedBox(width: 6)],
+              Flexible(child: text),
+              if (trailing != null) ...[const SizedBox(width: 2), Icon(trailing, size: 16, color: ink)],
+            ]),
+    );
+    if (onTap == null) return box;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap!();
+        },
+        child: box,
       ),
     );
   }

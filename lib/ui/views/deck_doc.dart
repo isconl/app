@@ -4,7 +4,6 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
@@ -21,12 +20,13 @@ import '../../util/fmt.dart' as fmt;
 import '../brand.dart';
 import '../widgets/centered_card.dart';
 import '../widgets/common.dart';
+import '../widgets/pdf_pages.dart';
 import '../widgets/reader.dart';
 import 'deck_live.dart';
 import 'read_later.dart';
 
 /// Where a document's PDF comes from: the phone's own copy when it is the present revision, deck otherwise.
-class DeckPdfSource {
+class DeckPdfSource extends PdfDraw {
   DeckPdfSource(this.api);
   final ApiClient api;
 
@@ -42,9 +42,6 @@ class DeckPdfSource {
       rethrow;
     }
   }
-
-  Future<({int total, List<Uint8List> pages})?> draw(String path, {required int first, required int pages, required int width}) =>
-      PlatformBridge.instance.renderPdf(path, first: first, pages: pages, width: width);
 
   @visibleForTesting
   static DeckPdfSource Function(ApiClient)? forTesting;
@@ -502,28 +499,14 @@ class DeckPdfView extends StatefulWidget {
 }
 
 class _DeckPdfViewState extends State<DeckPdfView> {
-  static const _batch = 4;
-  final _scroll = ScrollController();
-  final _pages = <int, Uint8List>{};
-  final _thumbs = <int, Uint8List>{};
-  final _shapes = <int, double>{};
-  final _asked = <int>{};
   String? _path, _error;
   bool _old = false;
-  int _total = 0, _at = 0;
   DeckPdfSource? _source;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_moved);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _open() : null);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
   }
 
   Future<void> _open() async {
@@ -531,213 +514,33 @@ class _DeckPdfViewState extends State<DeckPdfView> {
     final source = _source = DeckPdfSource.of(AppScope.of(context).api);
     try {
       final f = await source.open(widget.id, widget.rev);
-      final first = await source.draw(f.path, first: 0, pages: 20, width: 200);
       if (!mounted) return;
-      if (first == null || first.total == 0) return setState(() => _error = kIsWeb ? 'Pages are drawn in the phone app. Open this on the web instead.' : 'This PDF could not be drawn on the phone.');
-      for (final (i, b) in first.pages.indexed) {
-        _thumb(i, b);
-      }
       setState(() {
         _path = f.path;
         _old = f.old;
-        _total = first.total;
       });
-      _need(0);
-      for (var i = first.pages.length; i < _total && mounted; i += 20) {
-        final more = await source.draw(f.path, first: i, pages: 20, width: 200);
-        if (more == null || more.pages.isEmpty || !mounted) break;
-        setState(() {
-          for (final (k, b) in more.pages.indexed) {
-            _thumb(i + k, b);
-          }
-        });
-      }
     } catch (e) {
       if (mounted) setState(() => _error = deckSays(e));
     }
   }
 
-  void _thumb(int i, Uint8List b) {
-    _thumbs[i] = b;
-    // Width and height sit at bytes 16 to 23 of a PNG.
-    if (b.length > 24) {
-      final d = ByteData.sublistView(b);
-      final w = d.getUint32(16), h = d.getUint32(20);
-      if (w > 0 && h > 0 && h < w * 10) _shapes[i] = h / w;
-    }
-  }
-
-  /// Draws the batch that holds page [i], once.
-  Future<void> _need(int i) async {
-    final start = i ~/ _batch * _batch;
-    if (_path == null || start >= _total || !_asked.add(start)) return;
-    final r = await _source!.draw(_path!, first: start, pages: _batch, width: 1240);
-    if (!mounted) return;
-    if (r == null) {
-      _asked.remove(start);
-      return;
-    }
-    setState(() {
-      for (final (k, b) in r.pages.indexed) {
-        _pages[start + k] = b;
-      }
-      // A long document stays light: pages far from the one on screen are let go and drawn again when reached.
-      _pages.removeWhere((k, _) => (k - _at).abs() > 16);
-      _asked.removeWhere((s) => (s - _at).abs() > 20);
-    });
-  }
-
-  double _height(int i, double w) => w * (_shapes[i] ?? _shapes[0] ?? 1.414) + 10;
-
-  void _moved() {
-    final w = MediaQuery.sizeOf(context).width - 24;
-    var y = 0.0, i = 0;
-    while (i < _total - 1 && y + _height(i, w) < _scroll.offset + 120) {
-      y += _height(i, w);
-      i++;
-    }
-    if (i != _at) setState(() => _at = i);
-    _need(i);
-    _need(i + 2);
-  }
-
-  void _jump(int to) {
-    final w = MediaQuery.sizeOf(context).width - 24;
-    var y = 0.0;
-    for (var i = 0; i < to; i++) {
-      y += _height(i, w);
-    }
-    _scroll.jumpTo(y.clamp(0, _scroll.position.maxScrollExtent));
-    _need(to);
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_error != null) {
-      return DeckProblem(_error!, onRetry: _open, web: true);
-    }
+    if (_error != null) return DeckProblem(_error!, onRetry: _open, web: true);
     if (_path == null) {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const MiniSpinner(), const SizedBox(height: 10), Text('Drawing the pages', style: T.small.copyWith(color: C.text2))]));
     }
-    final w = MediaQuery.sizeOf(context).width - 24;
     return Column(children: [
       if (_old) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('The copy kept on this phone. Deck has a newer one.', style: T.tiny.copyWith(color: C.amber))),
       Expanded(
-        child: Stack(children: [
-          ListView.builder(
-            key: const Key('deck-pdf'),
-            controller: _scroll,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: _total,
-            itemExtentBuilder: (i, _) => i >= _total ? null : _height(i, w),
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: GestureDetector(
-                key: Key('deck-page-$i'),
-                onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckPageZoom(source: _source!, path: _path!, start: i, total: _total))),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: ColoredBox(
-                    color: Colors.white,
-                    child: (_pages[i] ?? _thumbs[i]) == null ? null : Image.memory((_pages[i] ?? _thumbs[i])!, fit: BoxFit.fill, gaplessPlayback: true, semanticLabel: 'Page ${i + 1} of $_total'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 20,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border)),
-              child: Text('${_at + 1} of $_total', key: const Key('deck-page-number'), style: T.monoSmall),
-            ),
-          ),
-        ]),
-      ),
-      if (_total > 1)
-        SizedBox(
-          height: 74,
-          child: ListView.builder(
-            key: const Key('deck-thumbs'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            itemCount: _total,
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                key: Key('deck-thumb-$i'),
-                onTap: () => _jump(i),
-                child: Container(
-                  width: 42,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(5), border: Border.all(color: i == _at ? Brand.deck.hi : C.border, width: i == _at ? 2 : 1)),
-                  child: _thumbs[i] == null ? null : Image.memory(_thumbs[i]!, fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true),
-                ),
-              ),
-            ),
-          ),
+        child: PdfPages(
+          path: _path!,
+          draw: _source!,
+          name: 'deck',
+          accent: Brand.deck.hi,
+          failed: (retry) => DeckProblem(kIsWeb ? 'Pages are drawn in the phone app. Open this on the web instead.' : 'This PDF could not be drawn on the phone.', onRetry: retry, web: true),
         ),
+      ),
     ]);
   }
-}
-
-/// One page, full screen, to pinch and pan; a swipe turns the page while it is not zoomed.
-class DeckPageZoom extends StatefulWidget {
-  const DeckPageZoom({super.key, required this.source, required this.path, required this.start, required this.total});
-  final DeckPdfSource source;
-  final String path;
-  final int start, total;
-  @override
-  State<DeckPageZoom> createState() => _DeckPageZoomState();
-}
-
-class _DeckPageZoomState extends State<DeckPageZoom> {
-  late final _pager = PageController(initialPage: widget.start);
-  late int _at = widget.start;
-  final _view = TransformationController();
-  final _drawn = <int, Future<Uint8List?>>{};
-  bool _zoomed = false;
-
-  Future<Uint8List?> _page(int i) =>
-      _drawn.putIfAbsent(i, () async => (await widget.source.draw(widget.path, first: i, pages: 1, width: 2000))?.pages.firstOrNull);
-
-  @override
-  void dispose() {
-    _pager.dispose();
-    _view.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: C.bg,
-        appBar: AppBar(title: Text('Page ${_at + 1} of ${widget.total}')),
-        body: PageView.builder(
-          key: const Key('deck-zoom'),
-          controller: _pager,
-          physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-          itemCount: widget.total,
-          onPageChanged: (i) => setState(() {
-            _at = i;
-            _view.value = Matrix4.identity();
-            _drawn.removeWhere((k, _) => (k - i).abs() > 2);
-          }),
-          itemBuilder: (_, i) => FutureBuilder<Uint8List?>(
-            future: _page(i),
-            builder: (_, s) => s.data == null
-                ? Center(child: s.connectionState == ConnectionState.done ? Text('This page could not be drawn.', style: T.body2) : const MiniSpinner())
-                : InteractiveViewer(
-                    transformationController: i == _at ? _view : null,
-                    maxScale: 6,
-                    onInteractionEnd: (_) {
-                      final z = _view.value.getMaxScaleOnAxis() > 1.05;
-                      if (z != _zoomed) setState(() => _zoomed = z);
-                    },
-                    child: Center(child: Image.memory(s.data!, gaplessPlayback: true)),
-                  ),
-          ),
-        ),
-      );
 }

@@ -535,23 +535,12 @@ class _QFloatActivityState extends State<QFloatActivity> {
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final c in cats)
-                  Material(
-                    color: c == guess ? C.greenBg2 : C.surface,
-                    shape: StadiumBorder(side: BorderSide(color: c == guess ? C.greenDim : C.border)),
-                    child: InkWell(
-                      key: Key('to-sort-cat-$c'),
-                      customBorder: const StadiumBorder(),
-                      onTap: () => Navigator.of(ctx).pop(c),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (c == guess) ...[const Icon(Icons.auto_awesome_rounded, size: 13, color: C.greenBright), const SizedBox(width: 6)],
-                          Text(c, style: T.small.copyWith(color: c == guess ? C.greenBright : C.text, fontWeight: c == guess ? FontWeight.w700 : FontWeight.w500)),
-                          if (c == guess && g.guess != null)
-                            Text('  ${(g.guess!.confidence * 100).round()}%', style: T.tiny.copyWith(color: C.greenBright)),
-                        ]),
-                      ),
-                    ),
+                  Pill(
+                    [c, if (c == guess && g.guess != null) '${(g.guess!.confidence * 100).round()}%'].join('  '),
+                    key: Key('to-sort-cat-$c'),
+                    selected: c == guess,
+                    icon: c == guess ? Icons.auto_awesome_rounded : null,
+                    onTap: () => Navigator.of(ctx).pop(c),
                   ),
               ]),
               const SizedBox(height: 10),

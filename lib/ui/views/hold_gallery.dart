@@ -445,27 +445,10 @@ class _GalleryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget chip(String k, String label, int n) {
-      final on = kind == k;
-      return Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: InkWell(
-          key: ValueKey('gallery-kind-$k'),
-          onTap: () => onKind(k),
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: on ? C.greenBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: on ? C.greenDim : C.border),
-            ),
-            child: Text(n > 0 ? '$label  $n' : label, style: T.small.copyWith(color: on ? C.greenBright : C.text2, fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
-          ),
-        ),
-      );
-    }
+    Widget chip(String k, String label, int n) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Pill(n > 0 ? '$label  $n' : label, key: ValueKey('gallery-kind-$k'), selected: kind == k, onTap: () => onKind(k)),
+        );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),

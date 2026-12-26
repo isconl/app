@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
+import 'calendar_header.dart';
 
 /// The ISO 8601 week number of [d] (weeks start on Monday; week 1 holds the first Thursday).
 int isoWeek(DateTime d) {
@@ -39,7 +40,14 @@ class GregorianMonthGrid extends StatelessWidget {
     required this.onToday,
     this.compact = false,
     this.toggle,
+    this.cycle = '',
+    this.word = '',
+    this.dayCard,
   });
+
+  /// Today's cycle and day, its word, and the selected day's card, shown with the header in compact mode.
+  final String cycle, word;
+  final Widget? dayCard;
 
   /// 5 Dec 2026 (Sconl: "when toggled to Gregorian, the view need not change so much"): the month in the Equicycle grid's
   /// own cells, room and control row, so switching reads as a small adjustment rather than a new screen.
@@ -139,14 +147,18 @@ class GregorianMonthGrid extends StatelessWidget {
   Widget _compact(BuildContext context) {
     final weeks = monthWeeks(month).where((w) => w.any((d) => d.month == month.month)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        IconButton(key: const Key('cal-prev'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => onMonth(-1)),
-        Flexible(child: Text('${fmt.monthsFull[month.month - 1]} ${month.year}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small))),
-        IconButton(key: const Key('cal-next'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => onMonth(1)),
-        const Spacer(),
-        TextButton(key: const Key('cal-today-btn'), onPressed: onToday, child: const Text('Today')),
-        ?toggle,
-      ]),
+      CalendarGridHeader(
+        keyPrefix: 'cal',
+        titleKey: const Key('cal-where'),
+        todayKey: const Key('cal-today-btn'),
+        title: '${fmt.monthsFull[month.month - 1]} ${month.year}',
+        word: word,
+        line: cycle,
+        onStep: onMonth,
+        onToday: onToday,
+        toggles: [?toggle],
+      ),
+      if (dayCard != null) ...[const SizedBox(height: 6), dayCard!],
       const SizedBox(height: 8),
       Row(spacing: 3, children: [
         for (final d in const ['S', 'M', 'T', 'W', 'T', 'F', 'S']) Expanded(child: Center(child: Text(d, style: T.monoSmall.copyWith(color: C.text3)))),
@@ -166,10 +178,12 @@ class GregorianMonthGrid extends StatelessWidget {
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(children: [
-            for (final week in weeks)
-              Row(spacing: 3, children: [for (final day in week) Expanded(child: _eqCell(day))]),
-          ]),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: Column(children: [
+              for (final week in weeks) Row(spacing: 3, children: [for (final day in week) Expanded(child: _eqCell(day))]),
+            ]),
+          ),
         ),
       ),
     ]);

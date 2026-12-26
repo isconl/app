@@ -6,6 +6,7 @@ import '../../util/equicycle.dart';
 import '../../util/equicycle_grid.dart';
 import '../../util/key_dates.dart';
 import '../../util/fmt.dart' as fmt;
+import '../widgets/calendar_header.dart';
 import '../widgets/common.dart';
 import '../../services/weather.dart';
 
@@ -14,7 +15,7 @@ import '../../services/weather.dart';
 /// day; moon and rains overlays that can be switched off; and a year view with all 13 cycles in a scrolling column. Everything
 /// comes from the calendar service through [EquicycleGrids]; nothing here does calendar arithmetic.
 class EquicycleGridView extends StatefulWidget {
-  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage, this.onGregorian, this.onPlanner, this.dayCard, this.remindersOn = false, this.onReminders});
+  const EquicycleGridView({super.key, required this.byDay, required this.selected, required this.onSelect, this.grids, this.startYear, this.startPage, this.onGregorian, this.onPlanner, this.dayCard, this.word = '', this.remindersOn = false, this.onReminders});
 
   /// Events by `YYYY-MM-DD`, for the dot on a day that has any.
   final Map<String, List<Map<String, dynamic>>> byDay;
@@ -40,6 +41,9 @@ class EquicycleGridView extends StatefulWidget {
 
   /// 5 Dec 2026: the selected day's weather and events, shown above the grid (under the cycle line), not below it.
   final Widget? dayCard;
+
+  /// The cycle's word, shown beside its dates while the present cycle is on screen.
+  final String word;
 
   @override
   State<EquicycleGridView> createState() => _EquicycleGridViewState();
@@ -90,40 +94,6 @@ String eqSprintName(Object? s) => switch ('$s'.trim().toUpperCase()) {
       'B' || '2' || 'II' => 'II',
       final x => x,
     };
-
-/// BI26112935: one round icon toggle, the five of them in one row above the grid.
-class EqIconToggle extends StatelessWidget {
-  const EqIconToggle({super.key, required this.icon, required this.tip, required this.on, required this.onTap});
-  final IconData icon;
-  final String tip;
-  final bool on;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tip,
-        child: Semantics(
-          button: true,
-          toggled: on,
-          label: tip,
-          child: InkResponse(
-            onTap: onTap,
-            radius: 22,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: on ? NavTint.bg : Colors.transparent,
-                border: Border.all(color: on ? NavTint.border : Colors.transparent),
-              ),
-              child: Icon(icon, size: 18, color: on ? NavTint.fg : C.text3),
-            ),
-          ),
-        ),
-      );
-}
 
 class _EquicycleGridViewState extends State<EquicycleGridView> {
   int? _year;
@@ -181,14 +151,30 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     // Ask for the year (once; the store ignores a repeat while one is in flight). A year already shown is refreshed too.
     WidgetsBinding.instance.addPostFrameCallback((_) => _store.ensure(services.api, services.db, _year!));
     if (grid == null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Center(
-          child: _store.failed(_year!)
-              ? Text('The calendar service did not answer, and there is no saved copy of this year yet.', style: T.small, textAlign: TextAlign.center)
-              : const MiniSpinner(),
+      // The cycle and its word are known on the phone, so they read before the year itself has loaded.
+      final now = EquicycleYears.instance.positionFor(DateTime.now());
+      final here = now != null && now.year == _year && _page == (now.stillweek ? 14 : now.cycle);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        CalendarGridHeader(
+          key: const Key('eq-header'),
+          keyPrefix: 'eq',
+          titleKey: const Key('eq-where'),
+          todayKey: const Key('eq-today'),
+          title: '${_page == 14 ? 'Stillweek' : 'Cycle $_page'}${here ? ' · Day ${now.stillweek ? now.stillweekDay : now.day}' : ''}',
+          word: here ? widget.word : '',
+          onToday: () => setState(() => _year = null),
+          toggles: [_toGregorian()],
         ),
-      );
+        if (widget.dayCard != null) ...[const SizedBox(height: 6), widget.dayCard!],
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Center(
+            child: _store.failed(_year!)
+                ? Text('The calendar service did not answer, and there is no saved copy of this year yet.', style: T.small, textAlign: TextAlign.center)
+                : const MiniSpinner(),
+          ),
+        ),
+      ]);
     }
     final page = _page.clamp(1, grid.pages);
     final todayKey = fmt.isoDate(DateTime.now());
@@ -210,45 +196,27 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
     );
   }
 
-  /// BI26101810: the Cycle, Year, Moon and Rains chips are selected in the nav's subtle green (NavTint), not the
-  /// stronger chip green, so the strip matches the bottom navigation.
+  /// BI26122663: the cycle and its day read first, its word and dates under them, an arrow at each side, the switches below.
   Widget _controls(EqGrid grid, int page) {
-    final base = Theme.of(context);
-    return Theme(
-      data: base.copyWith(
-        chipTheme: base.chipTheme.copyWith(
-          selectedColor: NavTint.bg,
-          checkmarkColor: NavTint.fg,
-          labelStyle: base.chipTheme.labelStyle,
-          side: WidgetStateBorderSide.resolveWith(
-              (states) => BorderSide(color: states.contains(WidgetState.selected) ? NavTint.border : C.border)),
-        ),
-      ),
-      child: _controlsWrap(grid, page),
-    );
-  }
-
-  Widget _controlsWrap(EqGrid grid, int page) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        if (!_yearView) ...[
-          IconButton(key: const Key('eq-prev'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _step(-1)),
-          Flexible(
-            child: Text('${grid.year} · ${page == 14 ? 'Stillweek' : 'C${page.toString().padLeft(2, '0')}'} of ${grid.yearLabel}',
-                key: const Key('eq-where'), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small)),
-          ),
-          IconButton(key: const Key('eq-next'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _step(1)),
-        ] else
-          Flexible(
-            child: Text('Year ${grid.yearLabel}: ${_short(grid.start)} ${grid.start.substring(0, 4)} to ${_short(grid.end)} ${grid.end.substring(0, 4)}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: T.w600(T.small)),
-          ),
-        const Spacer(),
-        TextButton(key: const Key('eq-today'), onPressed: () => setState(() => _year = null), child: const Text('Today')),
-      ]),
+    final days = page == 14 ? grid.stillweek! : grid.cycles[page - 1].days;
+    final now = EquicycleYears.instance.positionFor(DateTime.now());
+    final here = now != null && now.year == grid.year && page == (now.stillweek ? 14 : now.cycle);
+    final name = page == 14 ? 'Stillweek' : 'Cycle $page';
+    return CalendarGridHeader(
+      key: const Key('eq-header'),
+      keyPrefix: 'eq',
+      titleKey: const Key('eq-where'),
+      todayKey: const Key('eq-today'),
+      title: _yearView ? 'Year ${grid.yearLabel}' : (here ? '$name · Day ${now.stillweek ? now.stillweekDay : now.day}' : name),
+      word: here && !_yearView ? widget.word : '',
+      line: _yearView
+          ? '${_short(grid.start)} ${grid.start.substring(0, 4)} to ${_short(grid.end)} ${grid.end.substring(0, 4)}'
+          : '${_short(days.first.date)} to ${_short(days.last.date)}${here ? '' : ' ${days.last.date.substring(0, 4)}'}',
+      onStep: _yearView ? null : _step,
+      onToday: () => setState(() => _year = null),
       // BI26112935 (Sconl, 29 Nov 2026): the toggles are five minimal icons in one row: cycle, year, moon, weather, and
       // the switch to the Gregorian month (it used to be a pill beside the cycle word, which needs the room).
-      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      toggles: [
         // 5 Dec 2026 (Sconl): one button toggles the view, cycle, then year, then the planner, then back.
         EqIconToggle(
           key: const Key('eq-view'),
@@ -276,10 +244,13 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
         ),
         if (widget.onReminders != null)
           EqIconToggle(key: const Key('eq-reminders'), icon: Icons.task_alt_rounded, tip: 'Reminders', on: widget.remindersOn, onTap: widget.onReminders),
-        EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian),
-      ]),
-    ]);
+        _toGregorian(),
+      ],
+    );
   }
+
+  Widget _toGregorian() =>
+      EqIconToggle(key: const Key('eq-to-gregorian'), icon: Icons.swap_horiz_rounded, tip: 'Gregorian month', on: false, onTap: widget.onGregorian);
 
   Widget _legend() {
     Widget item(Widget leading, String label) => Row(mainAxisSize: MainAxisSize.min, children: [leading, const SizedBox(width: 4), Text(label, style: T.tiny.copyWith(color: C.text3))]);
@@ -355,7 +326,8 @@ class _EquicycleGridViewState extends State<EquicycleGridView> {
             decoration: BoxDecoration(color: _seasonTint(season), borderRadius: BorderRadius.circular(5)),
             child: Text(title, style: T.w600(T.tiny)),
           ),
-        Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Column(children: rows)),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 3), // A day's cell keeps its size, so its text grows only as far as the cell holds.
+            child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Column(children: rows))),
       ]),
     );
   }
