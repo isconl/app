@@ -140,7 +140,6 @@ class _PlanningViewState extends State<PlanningView> {
               child: SegmentedButton<int>(
                 key: const Key('compass-horizon'),
                 showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
                 segments: [for (var i = 0; i < compassTabs.length; i++) ButtonSegment(value: i, label: Text(compassTabs[i]))],
                 selected: {_horizon},
                 onSelectionChanged: (v) => setState(() => _horizon = v.first),

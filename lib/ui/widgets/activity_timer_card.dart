@@ -174,7 +174,6 @@ class _ActivityTimerCardState extends State<ActivityTimerCard> {
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
                     key: Key('timer-range-${week ? 'week' : 'today'}'),
-                    visualDensity: VisualDensity.compact,
                     label: Text(word, style: T.tiny),
                     selected: _week == week,
                     onSelected: (_) => setState(() => _week = week),

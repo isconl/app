@@ -83,7 +83,6 @@ class _MentalStateChartState extends State<MentalStateChart> {
               key: Key('mood-range-${moodRanges[i].$1}'),
               label: Text(moodRanges[i].$1, style: T.tiny),
               selected: _range == i,
-              visualDensity: VisualDensity.compact,
               onSelected: (_) => setState(() => _range = i),
             ),
           ),

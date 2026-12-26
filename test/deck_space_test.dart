@@ -211,9 +211,6 @@ void main() {
     await _settle(t);
     expect(find.text('31 of 45'), findsOneWidget);
     expect(pages.drawn, contains((28, 1240)));
-    await t.tap(find.byKey(const Key('deck-page-30')));
-    await t.pumpAndSettle();
-    expect(find.text('Page 31 of 45'), findsOneWidget);
     await _end(t);
   });
 

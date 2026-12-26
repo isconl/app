@@ -339,7 +339,6 @@ class _CourseStandardsViewState extends State<CourseStandardsView> {
                       label: Text('${changes[i].version.isEmpty ? '' : '${changes[i].version} → '}${changes[i].newVersion} · ${changes[i].at.day}/${changes[i].at.month}',
                           style: T.tiny),
                       selected: idx == i,
-                      visualDensity: VisualDensity.compact,
                       onSelected: (_) => set(() => idx = i),
                     ),
                 ]),
@@ -534,10 +533,10 @@ class _SectionRow extends StatelessWidget {
               padding: const EdgeInsets.only(right: 4),
               child: Material(
                 color: C.amberBg,
-                shape: const StadiumBorder(),
+                shape: Sz.buttonShape,
                 child: InkWell(
                   key: Key('standards-changed-${section.id}'),
-                  customBorder: const StadiumBorder(),
+                  customBorder: Sz.buttonShape,
                   onTap: onChanges,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

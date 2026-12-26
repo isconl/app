@@ -406,19 +406,18 @@ class _MindChartState extends State<MindChart> {
   Widget _dayButtons(DateTime today) {
     final t = DateTime(today.year, today.month, today.day);
     final y = t.subtract(const Duration(days: 1));
-    const shape = StadiumBorder();
     return Row(children: [
       const Spacer(),
       FilledButton.tonal(
         key: Key('${widget.keyPrefix}-yesterday'),
-        style: FilledButton.styleFrom(backgroundColor: C.surface, foregroundColor: C.text2, shape: shape, visualDensity: VisualDensity.compact),
+        style: FilledButton.styleFrom(backgroundColor: C.surface, foregroundColor: C.text2),
         onPressed: () => widget.onDay!(y, rowOn(widget.rows, y)),
         child: const Text('Yesterday'),
       ),
       const SizedBox(width: 8),
       FilledButton(
         key: Key('${widget.keyPrefix}-today'),
-        style: FilledButton.styleFrom(backgroundColor: C.green, foregroundColor: C.textInverse, shape: shape, visualDensity: VisualDensity.compact),
+        style: FilledButton.styleFrom(backgroundColor: C.green, foregroundColor: C.textInverse),
         onPressed: () => widget.onDay!(t, rowOn(widget.rows, t)),
         child: const Text('Today'),
       ),
@@ -430,28 +429,18 @@ class _MindChartState extends State<MindChart> {
         for (var i = 0; i < moodRanges.length; i++) ...[
           if (i > 0) const SizedBox(width: 6),
           Expanded(
-            child: Material(
-              color: _range == i ? C.greenBg2 : C.surface,
-              shape: StadiumBorder(side: BorderSide(color: _range == i ? C.greenDim : C.border)),
-              child: InkWell(
-                key: Key('${widget.keyPrefix}-range-${moodRanges[i].$1}'),
-                customBorder: const StadiumBorder(),
-                onTap: () {
-                  HapticFeedback.selectionClick();
+            child: Pill(
+              moodRanges[i].$1,
+              key: Key('${widget.keyPrefix}-range-${moodRanges[i].$1}'),
+              fill: true,
+              selected: _range == i,
+              onTap: () {
                   _zoom.value = Matrix4.identity();
                   setState(() {
                     _range = i;
                     _scale = 1;
                   });
                 },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Center(
-                    child: Text(moodRanges[i].$1,
-                        style: T.tiny.copyWith(color: _range == i ? C.greenBright : C.text2, fontWeight: _range == i ? FontWeight.w700 : FontWeight.w500)),
-                  ),
-                ),
-              ),
             ),
           ),
         ],

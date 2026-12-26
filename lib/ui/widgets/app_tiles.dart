@@ -10,7 +10,7 @@ import 'common.dart';
 
 /// BI26122411: a dashboard's tiles, movable, sizable and savable as pictures, arranged under [page].
 class AppTiles extends StatelessWidget {
-  const AppTiles({super.key, required this.page, required this.tiles, this.gap = 14, this.layouts, this.savePicture = keepTilePicture});
+  const AppTiles({super.key, required this.page, required this.tiles, this.gap = Sz.cardGap, this.layouts, this.savePicture = keepTilePicture});
   final String page;
   final List<KitTile> tiles;
   final double gap;

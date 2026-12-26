@@ -443,8 +443,11 @@ class IsparkCharts extends StatelessWidget {
             // large cards, each followed by two small ones. BI26121104: grouped under three quiet section heads
             // (At a glance, Rhythm, Progress) so the long page reads in parts.
             const _Section('At a glance', first: true),
-            SpaceDashboard(page: 'ispark-figures', glance: null, top: _NowCard(activity: a), hero: _hero(s), side: _side(s), tri: _tri(s)),
-            const ComeBackCard(always: true),
+            // BI26122662: each optional card brings its own gap, so none is missing or doubled when one is away.
+            _NowCard(activity: a),
+            SpaceDashboard(page: 'ispark-figures', glance: null, hero: _hero(s), side: _side(s), tri: _tri(s)),
+            const ComeBackCard(always: true, margin: EdgeInsets.only(top: Sz.cardGap)),
+            const SizedBox(height: Sz.cardGap),
             AppTiles(page: 'ispark', tiles: [
               if (notes != null) KitTile(id: 'notes', name: 'Notes', sizes: const [], heading: const _Section('Notes'), child: notes!),
               _tile('last-30', 'Last 30 days', _last30(s), heading: 'Rhythm'),
@@ -516,7 +519,7 @@ class IsparkCharts extends StatelessWidget {
 
   Widget _pair(List<DashStat> two) => Row(children: [
         Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[0]))),
-        const SizedBox(width: 12),
+        const SizedBox(width: Sz.cardGap),
         Expanded(child: SizedBox(height: 92, child: DashStatCard(stat: two[1]))),
       ]);
 
@@ -991,7 +994,7 @@ class _NowCardState extends State<_NowCard> with SingleTickerProviderStateMixin 
     final s = widget.activity.current;
     if (s == null) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Sz.cardGap),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: C.greenBg,

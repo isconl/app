@@ -94,6 +94,17 @@ class PlatformBridge {
     }
   }
 
+  /// BI26122661: one part of a page, [part] in fractions of it, drawn at [width] by [height] pixels. Null where the phone cannot.
+  Future<Uint8List?> renderPdfPart(String path, {required int page, required Rect part, required int width, required int height}) async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<Uint8List>(
+          'renderPdfPart', {'path': path, 'page': page, 'left': part.left, 'top': part.top, 'across': part.width, 'width': width, 'height': height});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// BI26122541: Android's share sheet with the file itself. [path] sits in the exports folder. False when nothing took it.
   Future<bool> shareFile(String path, {String title = '', String mime = 'application/pdf'}) async {
     if (kIsWeb) return false;

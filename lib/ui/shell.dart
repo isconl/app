@@ -601,7 +601,8 @@ class SubTabBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: selected ? NavTint.bg : Colors.transparent,
-          borderRadius: BorderRadius.circular(Sz.rSm),
+          // BI26122664: the button corner, as every other subtab.
+          borderRadius: BorderRadius.circular(Sz.rButton),
           border: selected ? Border.all(color: NavTint.border) : null,
         ),
         child: Center(

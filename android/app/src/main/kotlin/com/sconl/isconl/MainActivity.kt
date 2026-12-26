@@ -232,6 +232,53 @@ class MainActivity : AudioServiceFragmentActivity() {
                         }.start()
                     }
                 }
+                // BI26122661: the part of a page he has zoomed to, at the screen's own detail.
+                "renderPdfPart" -> {
+                    val path = call.argument<String>("path")
+                    val page = call.argument<Int>("page") ?: 0
+                    val left = call.argument<Double>("left") ?: 0.0
+                    val top = call.argument<Double>("top") ?: 0.0
+                    val across = (call.argument<Double>("across") ?: 1.0).coerceIn(0.01, 1.0)
+                    val width = (call.argument<Int>("width") ?: 1080).coerceIn(8, 2400)
+                    val height = (call.argument<Int>("height") ?: 1080).coerceIn(8, 2400)
+                    if (path == null) {
+                        result.error("ARG", "path required", null)
+                    } else {
+                        Thread {
+                            try {
+                                var png: ByteArray? = null
+                                val fd = android.os.ParcelFileDescriptor.open(File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                                val r = android.graphics.pdf.PdfRenderer(fd)
+                                try {
+                                    if (page in 0 until r.pageCount) {
+                                        val pg = r.openPage(page)
+                                        try {
+                                            val scale = (width / (across * maxOf(1, pg.width))).toFloat()
+                                            val m = android.graphics.Matrix()
+                                            m.postScale(scale, scale)
+                                            m.postTranslate((-left * pg.width * scale).toFloat(), (-top * pg.height * scale).toFloat())
+                                            val bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                                            bmp.eraseColor(android.graphics.Color.WHITE)
+                                            pg.render(bmp, null, m, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                            val bos = java.io.ByteArrayOutputStream()
+                                            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bos)
+                                            bmp.recycle()
+                                            png = bos.toByteArray()
+                                        } finally {
+                                            pg.close()
+                                        }
+                                    }
+                                } finally {
+                                    r.close()
+                                    fd.close()
+                                }
+                                runOnUiThread { result.success(png) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("PDF", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
                 // BI26122541: the share sheet, with the PDF itself.
                 "shareFile" -> {
                     val path = call.argument<String>("path")

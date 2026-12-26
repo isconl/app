@@ -14,6 +14,7 @@ import '../../data/note_entries.dart' show parseNoteEntries, noteWordCount, note
 import '../../data/note_time.dart';
 import '../../data/notes_analytics.dart';
 import '../../theme.dart';
+import 'common.dart' show Pill;
 import '../../util/fmt.dart' as fmt;
 import '../views/study_notes_view.dart' show openStudyNotes;
 
@@ -232,24 +233,7 @@ class _NotesAnalyticsState extends State<NotesAnalytics> {
 
   Widget _chip(String label, bool on, VoidCallback tap, {IconData? icon}) => Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: Material(
-          color: on ? C.greenBg2 : C.surface,
-          shape: StadiumBorder(side: BorderSide(color: on ? C.greenDim : C.border)),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              tap();
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[Icon(icon, size: 14, color: on ? C.greenBright : C.text2), const SizedBox(width: 6)],
-                Text(label, style: T.small.copyWith(color: on ? C.greenBright : C.text2, fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
-              ]),
-            ),
-          ),
-        ),
+        child: Pill(label, selected: on, icon: icon, onTap: tap),
       );
 
   Widget _kpis(NotesStats s) => LayoutBuilder(builder: (context, c) {

@@ -139,16 +139,9 @@ class _Chip extends StatelessWidget {
               if (pinned) const Icon(Icons.push_pin_rounded, key: Key('revisit-pin-mark'), size: 12, color: C.text3),
             ]),
             const SizedBox(height: 6),
-            // One text, two lines: the space in light green, the view in bold.
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(text: title, style: T.tiny.copyWith(color: C.greenBright)),
-                const TextSpan(text: '\n'),
-                TextSpan(text: item.tab, style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
-              ]),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            // The space in light green, the view in bold, each on its own line however large the text.
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.tiny.copyWith(color: C.greenBright)),
+            Text(item.tab, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.small.copyWith(color: C.text, fontWeight: FontWeight.w600)),
           ]),
         ),
       ),

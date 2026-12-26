@@ -13,10 +13,13 @@ import 'centered_card.dart';
 import 'common.dart';
 
 class ComeBackCard extends StatefulWidget {
-  const ComeBackCard({super.key, this.always = false, this.store, this.now});
+  const ComeBackCard({super.key, this.always = false, this.store, this.now, this.margin = const EdgeInsets.only(bottom: Sz.cardGap)});
 
   /// Keep the card up with nothing due, so the waiting list stays reachable (iSpark). Home shows it only when due.
   final bool always;
+
+  /// Room around the card, only while it shows.
+  final EdgeInsets margin;
   final ComeBackStore? store;
   final DateTime Function()? now;
 
@@ -59,7 +62,7 @@ class _ComeBackCardState extends State<ComeBackCard> {
           final due = _s.due(_now), waiting = _s.waiting(_now);
           if (due.isEmpty && (!widget.always || waiting.isEmpty)) return const SizedBox.shrink();
           return Padding(
-            padding: const EdgeInsets.only(bottom: Sz.cardGap),
+            padding: widget.margin,
             child: Panel(
               key: const Key('come-back-card'),
               child: Material(
