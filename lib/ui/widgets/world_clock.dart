@@ -13,6 +13,7 @@ import '../../util/world_clock.dart';
 import 'centered_card.dart';
 import 'common.dart';
 import 'country_map.dart';
+import 'time_converter.dart' show ConvertTimeButton;
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -214,13 +215,14 @@ class _WorldClockStripState extends State<WorldClockStrip> {
                   child: Text('Nairobi ${home.local.hour}:${_two(home.local.minute)}', style: T.small.copyWith(color: C.text3)),
                 ),
               ),
+              const SizedBox(width: 8),
+              ConvertTimeButton(key: const Key('world-clock-convert'), now: widget.now),
               InkWell(
                 key: const Key('world-clock-pin'),
                 customBorder: const CircleBorder(),
                 onTap: () => pickWorldClockPins(context),
                 child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.push_pin_outlined, size: 15, color: C.text3)),
               ),
-              Icon(Icons.chevron_right_rounded, size: 16, color: C.text3),
             ]),
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -349,7 +351,10 @@ class _AllClocksState extends State<_AllClocks> {
       ('europe', 'France'),
     ];
     final children = <Widget>[
-      Text('World clock', style: T.title),
+      Row(children: [
+        Expanded(child: Text('World clock', style: T.title)),
+        ConvertTimeButton(key: const Key('all-clocks-convert'), now: widget.now),
+      ]),
       const SizedBox(height: 4),
       Text('Live local time, measured from Nairobi (${home.abbreviation}, ${home.utcLabel}).',
           style: T.small.copyWith(color: C.text3)),

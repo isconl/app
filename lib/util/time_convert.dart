@@ -130,13 +130,14 @@ String copyLine(DateTime instant, List<WorldCity> cities) {
 
 /// One way a phrase can be read.
 class TimeReading {
-  const TimeReading(this.place, this.wall, {this.note = ''});
+  const TimeReading(this.place, this.wall, {this.note = '', this.sayYear = false});
+  final bool sayYear;
   final WorldCity place;
   final DateTime wall;
 
   /// Something he should know, such as a zone name that does not apply on that day.
   final String note;
-  String get label => '${clock12(wall)} ${place.city}, ${dayLine(wall)}';
+  String get label => '${clock12(wall)} ${place.city}, ${dayLine(wall)}${sayYear ? ' ${wall.year}' : ''}';
 }
 
 /// [readings] has one entry when the phrase is clear, several when it must be asked, none when [problem] says why.
@@ -294,7 +295,7 @@ ReadResult readTime(String text, {required WorldCity here, required DateTime now
         final at = instantsOf(p, wall);
         final zone = at.isEmpty ? '' : wallAt(p, at.first).zone;
         final off = said.isNotEmpty && zone.isNotEmpty && at.length == 1 && zone.toLowerCase() != said && p.id != 'sydney';
-        out.add(TimeReading(p, wall, note: off ? '${p.city} is on $zone that day, not ${said.toUpperCase()}. This uses $zone.' : ''));
+        out.add(TimeReading(p, wall, sayYear: wall.year > t.year + 1 || (wall.year != t.year && wall.difference(t).inDays.abs() > 60), note: off ? '${p.city} is on $zone that day, not ${said.toUpperCase()}. This uses $zone.' : ''));
       }
     }
   }
