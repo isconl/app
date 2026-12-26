@@ -12,6 +12,7 @@ import 'deck_doc.dart';
 import 'deck_library.dart';
 import 'deck_live.dart';
 import 'deck_new.dart';
+import 'deck_shelf_view.dart';
 import '../../util/fmt.dart' as fmt;
 import '../nav_menu.dart' show parseNavGroups;
 import '../widgets/common.dart';
@@ -397,7 +398,7 @@ class _DeckChannelViewState extends State<DeckChannelView> {
               ]),
           SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter), actions: [_newDocument]),
           SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
-          SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared)),
+          SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared, base: const DeckFilter(sharing: 'shared'))),
           SpaceTab(DeckChannelView.tabLabels[3], _activity(context)),
         ],
       );

@@ -18,6 +18,18 @@ class DeckFiles {
     return null;
   }
 
+  /// Every PDF kept on this phone, by document, in one read of the folder.
+  static Future<Map<String, ({String path, int rev})>> all() async {
+    final out = <String, ({String path, int rev})>{};
+    try {
+      await for (final f in (await _dir()).list()) {
+        final m = RegExp(r'([^/\\]+)@(\d+)\.pdf$').firstMatch(f.path);
+        if (m != null) out[m.group(1)!] = (path: f.path, rev: int.parse(m.group(2)!));
+      }
+    } catch (_) {}
+    return out;
+  }
+
   static Future<String> keep(String id, int rev, List<int> bytes) async {
     final dir = await _dir();
     final out = File('${dir.path}/$id@$rev.pdf');
