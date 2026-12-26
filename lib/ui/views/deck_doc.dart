@@ -63,6 +63,30 @@ String deckSays(Object e) => switch (e) {
 Future<void> openDeckDoc(BuildContext context, String id, String title, {bool pdf = false}) =>
     Navigator.push<void>(context, MaterialPageRoute(builder: (_) => DeckDocScreen(id: id, title: title, pdf: pdf)));
 
+const _noTaker = 'No app on this phone took the file.';
+
+/// Hands the document's PDF, under its readable name, to [use]; [nothing] is said when no app took it.
+Future<void> _useDeckPdf(BuildContext context, DeckDoc doc, Future<bool> Function(String path, String name) use, String nothing) async {
+  if (kIsWeb) return openDeckWeb();
+  try {
+    final f = await DeckPdfSource.of(AppScope.of(context).api).open(doc.id, doc.rev);
+    final name = deckFileName(doc.title);
+    final ok = await use(await DeckFiles.forSharing(f.path, name), name);
+    if (!context.mounted) return;
+    if (!ok) {
+      toast(context, nothing, error: true);
+    } else if (f.old) {
+      toast(context, 'This is the copy kept on the phone. Deck has a newer one.');
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, deckSays(e), error: true);
+  }
+}
+
+/// Shares a document as a PDF. Who can open it on deck does not change.
+Future<void> shareDeckPdf(BuildContext context, DeckDoc doc) =>
+    _useDeckPdf(context, doc, (p, _) => PlatformBridge.instance.shareFile(p, title: doc.title), _noTaker);
+
 class DeckDocScreen extends StatefulWidget {
   const DeckDocScreen({super.key, required this.id, required this.title, this.pdf = false});
   final String id, title;
@@ -126,27 +150,12 @@ class _DeckDocScreenState extends State<DeckDocScreen> {
 
   Future<void> _withPdf(Future<bool> Function(String path, String name) use, String nothing) async {
     if (_busy) return;
-    if (kIsWeb) return openDeckWeb();
     setState(() => _busy = true);
-    final doc = _doc;
-    try {
-      final f = await DeckPdfSource.of(AppScope.of(context).api).open(doc.id, doc.rev);
-      final name = deckFileName(doc.title);
-      final ok = await use(await DeckFiles.forSharing(f.path, name), name);
-      if (!mounted) return;
-      if (!ok) {
-        toast(context, nothing, error: true);
-      } else if (f.old) {
-        toast(context, 'This is the copy kept on the phone. Deck has a newer one.');
-      }
-    } catch (e) {
-      if (mounted) toast(context, deckSays(e), error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await _useDeckPdf(context, _doc, use, nothing);
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _share() => _withPdf((p, _) => PlatformBridge.instance.shareFile(p, title: _doc.title), 'No app on this phone took the file.');
+  Future<void> _share() => _withPdf((p, _) => PlatformBridge.instance.shareFile(p, title: _doc.title), _noTaker);
   Future<void> _print() => _withPdf((p, n) => PlatformBridge.instance.printPdf(p, n), 'This phone has no print service switched on.');
 
   Future<void> _copyLink() async {
