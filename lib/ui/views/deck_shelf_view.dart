@@ -262,10 +262,17 @@ class _DeckLibraryViewState extends State<DeckLibraryView> {
           height: _captionHeight(context) - 8,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(d.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(color: d.sent == 'pending_send' && !d.archived ? C.amber : C.text, fontWeight: FontWeight.w600)),
-            Row(children: [
-              Flexible(child: _open1(d, small)),
-              if (_age(d).isNotEmpty) Flexible(child: Text(' · ${_age(d)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(color: C.text3))),
-            ]),
+            // One line, so when the room runs out the age gives way and who can open it stays. A narrow cover leaves the age out.
+            Text.rich(
+              TextSpan(children: [
+                WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 4), child: Icon(_openIcon(d), size: 13, color: d.private ? C.text3 : C.amber))),
+                TextSpan(text: _openWord(d), style: TextStyle(color: d.private ? C.text2 : C.amber)),
+                if (where == 'doc' && _age(d).isNotEmpty) TextSpan(text: ' · ${_age(d)}'),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: small.copyWith(color: C.text3),
+            ),
           ]),
         ),
       ]),

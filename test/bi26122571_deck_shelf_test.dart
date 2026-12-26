@@ -1,5 +1,8 @@
 // BI26122571 (Sconl, 25 Dec 2026): deck's documents as "the most elegant and aesthetic 'file manager' for documents,
 // organized well, even with a grid view, not just a generic list".
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +11,10 @@ import 'package:isconl/data/deck_docs.dart';
 import 'package:isconl/data/deck_shelf.dart';
 import 'package:isconl/data/tile_layouts.dart';
 import 'package:isconl/theme.dart';
+import 'package:isconl/ui/views/deck_doc.dart';
 import 'package:isconl/ui/views/deck_library.dart';
 import 'package:isconl/ui/views/deck_shelf_view.dart';
+import 'package:isconl/ui/widgets/deck_cover.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import 'support/test_services.dart';
@@ -41,6 +46,13 @@ Future<AppServices> _pump(WidgetTester t, {DeckFilterState? filter, DeckFilter b
   ));
   await _settle(t);
   return s;
+}
+
+class _First extends DeckPdfSource {
+  _First(super.api, this.png);
+  final Uint8List png;
+  @override
+  Future<({int total, List<Uint8List> pages})?> draw(String path, {required int first, required int pages, required int width}) async => (total: 1, pages: [png]);
 }
 
 Future<void> _settle(WidgetTester t) async {
@@ -181,6 +193,34 @@ void main() {
       await _settle(t);
     }
     sem.dispose();
+    await _end(t);
+  });
+
+  testWidgets('two hundred documents: only the pages near the screen are built', (t) async {
+    await _pump(t, docs: [for (var i = 0; i < 200; i++) _doc('n$i', 'Paper $i')]);
+    final list = find.descendant(of: find.byKey(const Key('deck-documents')), matching: find.byType(Scrollable)).first;
+    for (var i = 0; i < 12; i++) {
+      await t.drag(list, const Offset(0, -900));
+      await t.pump(const Duration(milliseconds: 16));
+      expect(find.byType(DeckCover, skipOffstage: false).evaluate().length, lessThan(40));
+    }
+    await _end(t);
+  });
+
+  testWidgets('a cover is the real first page when the phone holds this revision, never an older one', (t) async {
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    DeckPdfSource.forTesting = (a) => _First(a, png);
+    addTearDown(() => DeckPdfSource.forTesting = null);
+    final docs = [for (final (i, r) in const [('now', 3), ('old', 3)]) {..._doc(i, 'Paper $i'), 'rev': r}];
+    await _pump(t, docs: docs);
+    DeckCovers.instance.holdForTesting({'now': (path: '/now.pdf', rev: 3), 'old': (path: '/old.pdf', rev: 2)});
+    await t.tap(find.byKey(const Key('deck-view-switch')));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('deck-view-switch')));
+    await _settle(t);
+    Finder page(String id) => find.descendant(of: find.byKey(ValueKey('deck-doc-$id')), matching: find.byKey(const ValueKey('page')));
+    expect(page('now'), findsOneWidget);
+    expect(page('old'), findsNothing);
     await _end(t);
   });
 

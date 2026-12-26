@@ -6,7 +6,6 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
@@ -47,6 +46,7 @@ class DeckCovers {
   void holdForTesting(Map<String, ({String path, int rev})> kept) {
     _kept = kept;
     _drawn.clear();
+    _line = Future.value();
   }
 
   /// The kept file, when it is the present revision: an older page would show what the document no longer says.
