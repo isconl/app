@@ -14,6 +14,7 @@ import 'package:isconl/ui/views/deck_doc.dart';
 import 'package:isconl/ui/views/deck_library.dart';
 import 'package:isconl/ui/views/deck_live.dart';
 import 'package:isconl/ui/views/deck_new.dart';
+import 'package:isconl/ui/views/deck_shelf_view.dart';
 
 import 'support/test_services.dart';
 
@@ -127,7 +128,7 @@ void main() {
   testWidgets('every document is there past 200, the count says so, and the last one can be reached', (t) async {
     await _pump(t, () => Scaffold(body: DeckLibraryView(filter: DeckFilterState())));
     expect(find.text('230 documents'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Paper 229'), 2000, scrollable: find.descendant(of: find.byKey(const Key('deck-documents')), matching: find.byType(Scrollable)), maxScrolls: 60);
+    await t.scrollUntilVisible(find.text('Paper 229'), 2000, scrollable: find.descendant(of: find.byKey(const Key('deck-documents')), matching: find.byType(Scrollable)).first, maxScrolls: 60);
     expect(find.text('Paper 229'), findsOneWidget);
     await _end(t);
   });
