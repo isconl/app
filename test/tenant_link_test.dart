@@ -15,7 +15,7 @@ void main() {
   test('printed product names: Deck is QDeck, Slate is xSlate', () {
     expect(productLabel('deck', 'Deck'), 'QDeck');
     expect(productLabel('canvas', 'Canvas'), 'QDeck');
-    expect(productLabel('tasks', 'Slate'), 'xSlate');
+    expect(productLabel('tasks', 'Slate'), 'QSlate');
     expect(productLabel('deck', 'Studio'), 'Studio');
   });
 }

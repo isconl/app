@@ -29,6 +29,7 @@ import '../views/projects.dart';
 import '../views/rhythm.dart';
 import '../views/settings.dart';
 import '../views/spaces.dart';
+import '../views/qsail.dart';
 import '../views/slate.dart';
 import '../views/teams.dart';
 import '../nav_structure.dart';
@@ -67,6 +68,9 @@ class NavGroup {
 final Map<String, (IconData, Widget Function())> _navViews = {
   'hub': (Icons.bolt_rounded, () => const HubView()),
   'calendar': (Icons.calendar_month_rounded, () => const CalendarView()),
+  'sail': (Icons.language_rounded, () => const QSailView()),
+  'zest': (Icons.fitness_center_rounded, () => const ProductPane.zest()),
+  'rope': (Icons.cable_rounded, () => const ProductPane.rope()),
   'qtrue': (Icons.rule_rounded, () => const ProductPane.qtrue()),
   'qprow': (Icons.rocket_launch_rounded, () => const ProjectsView(cat: 'product')),
   'xkeel': (Icons.hub_rounded, () => const ProjectsView(cat: 'platform')),

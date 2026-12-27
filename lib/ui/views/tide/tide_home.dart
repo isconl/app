@@ -636,9 +636,9 @@ class _TidePeopleState extends State<TidePeople> with AutomaticKeepAliveClientMi
   Widget build(BuildContext context) {
     super.build(context);
     return Column(children: [
-      // BI26122502 (Sconl, 25 Dec 2026): the People tab has the header's search button, so the field lives only where
-      // that button leads, and inside a pipeline stage, which has no header of its own.
-      if (widget.autofocus || widget.stage.isNotEmpty) Padding(
+      // BI26122711 (Sconl, 27 Dec 2026): the header's search button is enough, so the field lives only on the screen
+      // that button opens. People and Pipeline carry no search row.
+      if (widget.autofocus) Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: TextField(
           key: const Key('tide-search'),
@@ -648,7 +648,7 @@ class _TidePeopleState extends State<TidePeople> with AutomaticKeepAliveClientMi
           decoration: InputDecoration(
             isDense: true,
             prefixIcon: const Icon(Icons.search_rounded, size: 18, color: C.text3),
-            hintText: widget.stage.isEmpty ? 'Search name, company, country, tag' : 'Search within ${_label(widget.stage)}',
+            hintText: 'Search name, company, country, tag',
             hintStyle: T.small.copyWith(color: C.text3),
             filled: true,
             fillColor: C.panel,

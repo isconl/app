@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import 'apps.g.dart';
 import 'brands.g.dart';
 
@@ -22,7 +20,10 @@ class KitApp {
   String get id => bareName(name).toLowerCase();
 
   /// The product's colours from sail's brand registry, or null for an app that has none of its own.
-  BrandColors? get brand => kitBrands[const {'mint': 'qmint', 'true': 'qtrue'}[id] ?? id];
+  BrandColors? get brand => kitBrands[const {'mint': 'qmint', 'true': 'qtrue', 'rope': 'xrope'}[id] ?? id];
+
+  /// The name as it is printed. xSlate prints QSlate (Sconl, 27 Dec 2026) while sail's list still has the old name.
+  String get label => id == 'slate' ? 'QSlate' : name;
 
   /// The tile's letter, the same rule as the web shell's `bare_name`.
   String get mark => bareName(name).substring(0, 1);
@@ -49,3 +50,16 @@ List<KitApp> gridApps({bool owner = false, List<KitApp> from = const [...kitApps
         final w = b.weight.compareTo(a.weight);
         return w != 0 ? w : a.name.compareTo(b.name);
       });
+
+/// The product modal's three rows, by [KitApp.id] (Sconl, 27 Dec 2026). Beau and Aria are sold separately, so they are
+/// not in it.
+const kitAppRows = [
+  ('Win the work', ['sail', 'tide', 'deck']),
+  ('Run the work', ['mint', 'true', 'cove']),
+  ('xKeel', ['slate', 'hold', 'rope']),
+];
+
+List<KitApp> kitAppsOf(List<String> ids) {
+  final all = {for (final a in const [...kitApps, ...kitExtraApps]) a.id: a};
+  return [for (final id in ids) all[id]!];
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../nav_structure.dart';
 import '../../theme.dart';
 import '../widgets/dashboard/space_dashboard.dart';
 import 'projects_dash_model.dart';
@@ -25,7 +26,7 @@ class ProjectsDashboard extends StatelessWidget {
           icon: Icons.account_tree_rounded,
           color: C.greenBright,
           sub: '${of('Practice')} in the practice',
-          onTap: onOpenSub == null ? null : () => onOpenSub!(2),
+          onTap: onOpenSub == null ? null : () => onOpenSub!(navPlaceOf('xkeel')!.$2),
           detail: (_) => DashBreakdown(items: dash.byCategory),
         ),
         second: DashStat(label: 'products', value: of('Product').toDouble(), icon: Icons.inventory_2_rounded, color: C.amber),

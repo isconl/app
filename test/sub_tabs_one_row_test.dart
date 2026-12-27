@@ -1,16 +1,12 @@
 // BI26121501 (Sconl, 14 Dec 2026): every group's sub-tabs fit in one row at phone width, no scrolling.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isconl/ui/nav_structure.dart';
 import 'package:isconl/ui/shell.dart';
 
 void main() {
-  const groups = {
-    'Home': ['Hub', 'iSignal', 'QTrue', 'xKeel', 'Alerts'],
-    'Channels': ['Inbox', 'iSocial', 'QBeau', 'xCover', 'Tools'],
-    'Personal': ['Rhythm', 'iSpark', 'QMint', 'xHold', 'Codex'],
-    'Work': ['Docket', 'iArc', 'QTide', 'QDeck', 'xSlate', 'Teams'],
-    'Systems': ['Settings', 'Accounts', 'OpSec', 'Vitals'],
-  };
+  // BI26122713: the app's own five lists, from the one manifest.
+  final groups = {for (final s in appSpaces) s.label: [for (final e in s.items) e.label]};
   for (final e in groups.entries) {
     testWidgets('${e.key}: ${e.value.length} sub-tabs in one row at 360 dp, none scrolled or clipped', (t) async {
       t.view.physicalSize = const Size(360, 640);

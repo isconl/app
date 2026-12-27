@@ -18,10 +18,9 @@ const int kitAppGridColumns = 3;
 
 /// The grid icon that opens [showAppGrid]: a 44 px target.
 class AppGridButton extends StatelessWidget {
-  const AppGridButton({super.key, this.native = const {}, this.owner = false, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
+  const AppGridButton({super.key, this.native = const {}, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
 
   final Map<String, WidgetBuilder> native;
-  final bool owner;
   final String? current;
   final KitLang lang;
   final KitAppLauncher launcher;
@@ -35,24 +34,23 @@ class AppGridButton extends StatelessWidget {
       child: IconButton(
         tooltip: label,
         icon: const Icon(Icons.apps, color: TokenColors.text2),
-        onPressed: () => showAppGrid(context, native: native, owner: owner, current: current, lang: lang, launcher: launcher),
+        onPressed: () => showAppGrid(context, native: native, current: current, lang: lang, launcher: launcher),
       ),
     );
   }
 }
 
 /// Shows the app grid as a centred modal. A tile whose app id is a key of [native] pushes that module; any other opens
-/// its web link with [launcher]. With [owner], the owner-only apps follow under "Only you". [current] is the id of the
+/// its web link with [launcher]. The tiles stand in the three rows of [kitAppRows]. [current] is the id of the
 /// app showing the grid, marked as current.
 Future<void> showAppGrid(
   BuildContext context, {
   Map<String, WidgetBuilder> native = const {},
-  bool owner = false,
   String? current,
   KitLang lang = KitLang.en,
   KitAppLauncher launcher = launchInAppBrowser,
 }) {
-  final grid = KitAppGrid(native: native, owner: owner, current: current, lang: lang, launcher: launcher);
+  final grid = KitAppGrid(native: native, current: current, lang: lang, launcher: launcher);
   return showDialog<void>(
     context: context,
     builder: (_) => Dialog(
@@ -66,10 +64,9 @@ Future<void> showAppGrid(
 
 /// The grid itself, for a product that wants to place it on its own page.
 class KitAppGrid extends StatelessWidget {
-  const KitAppGrid({super.key, this.native = const {}, this.owner = false, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
+  const KitAppGrid({super.key, this.native = const {}, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
 
   final Map<String, WidgetBuilder> native;
-  final bool owner;
   final String? current;
   final KitLang lang;
   final KitAppLauncher launcher;
@@ -80,7 +77,7 @@ class KitAppGrid extends StatelessWidget {
     Widget section(String head, List<KitApp> apps) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: Text(head.toUpperCase(), style: TokenType.label)),
+            Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: Text(head, style: TokenType.label)),
             // BI26120611 (Sconl, 6 Dec): three columns, each tile as wide as a third of the row.
             LayoutBuilder(builder: (context, c) {
               final w = ((c.maxWidth - 2 * TokenSize.gap) / kitAppGridColumns).floorToDouble();
@@ -94,8 +91,7 @@ class KitAppGrid extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          section(l.t('apps.title'), gridApps()),
-          if (owner && gridApps(owner: true).isNotEmpty) section(l.t('apps.onlyYou'), gridApps(owner: true)),
+          for (final (head, ids) in kitAppRows) section(head, kitAppsOf(ids)),
         ],
       ),
     );
@@ -140,7 +136,7 @@ class _Tile extends StatelessWidget {
             child: ExcludeSemantics(child: Text(app.mark, style: TokenType.title.copyWith(color: on))),
           ),
           const SizedBox(height: 6),
-          Text(app.name, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(app.label, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
           Text([if (soon) l.t('apps.soon'), if (app.line.isNotEmpty) app.line].join(' · '), style: TokenType.tiny.copyWith(color: on), maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),

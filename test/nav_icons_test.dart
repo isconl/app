@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/theme.dart';
+import 'package:isconl/ui/nav_structure.dart';
 import 'package:isconl/ui/shell.dart';
 import 'package:isconl/ui/widgets/nav_bar.dart';
 
 void main() {
   test('Channels, Projects, Personal and Systems use the new assets; Command keeps its glyph', () {
     final items = bottomNavItems();
-    // Sconl, 29 Nov 2026: Life before Work on the bar; the tab numbers behind them do not move.
+    // BI26122713: a space's number is its place on the bar.
     expect(items.map((i) => i.label), ['Home', 'Channels', 'Personal', 'Work', 'Systems']);
-    expect([for (var t = 0; t < 5; t++) navTabOfSlot[navSlotOfTab[t]]], [0, 1, 2, 3, 4]);
-    expect(items[navSlotOfTab[3]].label, 'Personal');
+    expect(items.map((i) => i.label), appSpaceLabels);
     expect(items[0].svgAsset, isNull);
     expect(items.sublist(1).map((i) => i.svgAsset), [
       'assets/icons/nav/channels.svg',

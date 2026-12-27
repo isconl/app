@@ -51,6 +51,22 @@ const qmintAccent = Color(0xFF33BB55);
 const qmintHi = Color(0xFFBBBB00);
 const qmintLo = Color(0xFF119977);
 const qmintOn = Color(0xFF0B0C0E);
+const xropeAccent = Color(0xFFBB7711);
+const xropeHi = Color(0xFFBBAA33);
+const xropeLo = Color(0xFFCC5533);
+const xropeOn = Color(0xFF0B0C0E);
+const zestAccent = Color(0xFFDD5522);
+const zestHi = Color(0xFFDD8800);
+const zestLo = Color(0xFFDD5577);
+const zestOn = Color(0xFF0B0C0E);
+const xkeelAccent = Color(0xFF99BBBB);
+const xkeelHi = Color(0xFFBBDDCC);
+const xkeelLo = Color(0xFF7799AA);
+const xkeelOn = Color(0xFF0B0C0E);
+const qprowAccent = Color(0xFFEEEEFF);
+const qprowHi = Color(0xFFEEEEFF);
+const qprowLo = Color(0xFFBBCCDD);
+const qprowOn = Color(0xFF0B0C0E);
 
 const Map<String, BrandColors> kitBrands = {
   'tide': BrandColors(tideAccent, tideHi, tideLo, tideOn),
@@ -63,6 +79,10 @@ const Map<String, BrandColors> kitBrands = {
   'hold': BrandColors(holdAccent, holdHi, holdLo, holdOn),
   'aria': BrandColors(ariaAccent, ariaHi, ariaLo, ariaOn),
   'qmint': BrandColors(qmintAccent, qmintHi, qmintLo, qmintOn),
+  'xrope': BrandColors(xropeAccent, xropeHi, xropeLo, xropeOn),
+  'zest': BrandColors(zestAccent, zestHi, zestLo, zestOn),
+  'xkeel': BrandColors(xkeelAccent, xkeelHi, xkeelLo, xkeelOn),
+  'qprow': BrandColors(qprowAccent, qprowHi, qprowLo, qprowOn),
 };
 
 /// Products the generated estate list does not carry.
@@ -70,4 +90,5 @@ const List<KitApp> kitExtraApps = [
   KitApp(name: "Beau", weight: 72, ownerOnly: false, live: "https://beau.qprow.com/", local: '-', line: "Closer than texts."),
   KitApp(name: "QTrue", weight: 70, ownerOnly: false, live: "-", local: '-', line: "Answers for action."),
   KitApp(name: "xCove", weight: 55, ownerOnly: false, live: "https://cove.qprow.com/", local: '-', line: ""),
+  KitApp(name: "xRope", weight: 50, ownerOnly: false, live: "-", local: '-', line: "Clicks to clockwork."),
 ];

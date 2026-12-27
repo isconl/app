@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'ai_service_view.dart';
+import '../shell.dart' show openNavRoute;
 import '../widgets/lights_out_card.dart';
 import '../widgets/sms_import_status.dart';
 import '../../features/spark/widgets/study_model_card.dart';
@@ -317,6 +318,16 @@ class _SettingsViewState extends State<SettingsView> {
               // ---- account: connection + security, regrouped from two
               // separate top-level sections into one - both are "who is
               // signed in and how is that guarded", not two different topics.
+              // BI26122713: Accounts has no tab of its own any more; it opens from here and from the menu.
+              const SectionLabel('Accounts'),
+              Panel(
+                key: const Key('settings-accounts'),
+                onTap: () => openNavRoute(context, 'accounts'),
+                child: Row(children: [
+                  Expanded(child: Text('Email addresses, sign-ups and renewals', style: T.body2.copyWith(color: C.text))),
+                  const Icon(Icons.chevron_right_rounded, color: C.text3),
+                ]),
+              ),
               const SectionLabel('Account'),
               Panel(
                 child: Column(

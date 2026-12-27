@@ -6,7 +6,7 @@ import '../services/cycle_word.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 import '../util/fmt.dart' as fmt;
-import 'shell.dart' show SecondaryScreen, viewForNavRoute;
+import 'shell.dart' show SecondaryScreen, gridNative, viewForNavRoute;
 import 'widgets/command_palette.dart';
 import 'widgets/common.dart';
 import '../util/equicycle.dart';
@@ -278,7 +278,7 @@ class _NavMenuScreenState extends State<NavMenuScreen> with SingleTickerProvider
                               ),
                       ),
                       // BI26120611 (Sconl, 6 Dec): with the menu open, the app grid sits on the close button's row, to its left.
-                      const AppGridButton(key: Key('nav-app-grid'), owner: true, current: 'isconl'),
+                      AppGridButton(key: const Key('nav-app-grid'), native: gridNative, current: 'isconl'),
                       IconButton(
                         key: const Key('nav-close'),
                         tooltip: 'Close menu',
@@ -331,11 +331,11 @@ class _NavMenuScreenState extends State<NavMenuScreen> with SingleTickerProvider
 }
 
 /// BI26112911: the printed product names, whatever an older nav on the server still says (Sconl, 29 Nov 2026: the
-/// deck label "still shows just 'deck'"). Deck is QDeck, the slate view is xSlate.
+/// deck label "still shows just 'deck'"). Deck is QDeck, the slate view is QSlate.
 String productLabel(String view, String label) {
   final v = view.toLowerCase();
   final l = label.trim();
   if ((v == 'deck' || v == 'canvas') && (l.toLowerCase() == 'deck' || l.toLowerCase() == 'canvas')) return 'QDeck';
-  if ((v == 'slate' || v == 'tasks' || v == 'backlog') && l.toLowerCase() == 'slate') return 'xSlate';
+  if ((v == 'slate' || v == 'tasks' || v == 'backlog') && l.toLowerCase() == 'slate') return 'QSlate';
   return label;
 }

@@ -22,7 +22,7 @@ const practiceTools = [
   PracticeTool('Cove', 'cove', 'Shops', ['cove'], live: 'https://cove.qprow.com/'),
   PracticeTool('Beau', 'beau', 'Gifts, events and hosting', ['beau', 'wishbox', 'fanfare', 'empress'], live: 'https://beau.qprow.com/'),
   PracticeTool('Aria', 'aria', 'Courses and video', ['aria'], live: 'https://aria.qprow.com/app'),
-  PracticeTool('xSlate', 'slate', 'Work queue and decisions', ['xslate', 'slate'], live: 'https://slate.acexoft.com/app'),
+  PracticeTool('QSlate', 'slate', 'Work queue and decisions', ['xslate', 'slate'], live: 'https://slate.acexoft.com/app'),
   PracticeTool('xHold', 'hold', 'Files, kept safe', ['xhold'], live: 'https://hold.acexoft.com/'),
 ];
 

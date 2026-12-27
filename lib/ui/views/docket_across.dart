@@ -424,7 +424,7 @@ class DocketWorkSection extends StatelessWidget {
                 ? Text('No open slate row for $name.', style: T.small.copyWith(color: C.text3))
                 : _Tiles([
                     for (final x in mineFirst.take(_show)) SlateRowTile(x),
-                    if (mineFirst.length > _show) _more(mineFirst.length - _show, 'xSlate'),
+                    if (mineFirst.length > _show) _more(mineFirst.length - _show, 'QSlate'),
                   ]),
       ),
       const SizedBox(height: 8),

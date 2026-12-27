@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../nav_structure.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/dashboard/dashboard.dart';
@@ -78,7 +79,7 @@ class PersonalDashboard extends StatelessWidget {
       const DashItem(StatTile(label: 'Study this week', value: null)),
       const DashItem(StatTile(label: 'Journal this week', value: null)),
       DashItem(
-        HoldingsTile(netWorth: netWorth, currency: currency, unlock: unlock, onTap: onOpenSub == null ? null : () => onOpenSub!(2)),
+        HoldingsTile(netWorth: netWorth, currency: currency, unlock: unlock, onTap: onOpenSub == null ? null : () => onOpenSub!(navPlaceOf('finance')!.$2)),
         span: 2,
       ),
     ]);

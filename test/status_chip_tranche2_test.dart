@@ -94,7 +94,7 @@ void main() {
         chip!.onTap(c);
         return const SizedBox();
       })));
-      expect(titles, ['OpSec']);
+      expect(titles, ['iOps']);
     });
   });
 

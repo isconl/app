@@ -31,18 +31,19 @@ void main() {
     expect(find.byKey(const Key('appbar-app-grid')), findsOneWidget);
 
     await t.pumpWidget(MaterialApp(
-      home: Scaffold(body: KitAppGrid(owner: true, launcher: (u) async {
+      home: Scaffold(body: KitAppGrid(launcher: (u) async {
         opened.add(u);
         return true;
       })),
     ));
     await t.pump();
-    final soon = kitApps.firstWhere((a) => a.url() == null);
-    await t.tap(find.text(soon.name).first, warnIfMissed: false);
+    final shown = [for (final (_, ids) in kitAppRows) ...kitAppsOf(ids)];
+    final soon = shown.firstWhere((a) => a.url() == null);
+    await t.tap(find.text(soon.label).first, warnIfMissed: false);
     await t.pump();
     expect(opened, isEmpty, reason: 'a Soon tile opens nothing');
-    final live = kitApps.firstWhere((a) => a.url() != null && !a.ownerOnly);
-    await t.tap(find.text(live.name).first);
+    final live = shown.firstWhere((a) => a.url() != null);
+    await t.tap(find.text(live.label).first);
     await t.pump();
     expect(opened.single.toString(), live.url());
   });

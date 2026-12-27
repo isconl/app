@@ -34,6 +34,11 @@ class Brand {
   static const cove = Brand(accent: coveAccent, hi: coveHi, lo: coveLo, on: coveOn);
   static const aria = Brand(accent: ariaAccent, hi: ariaHi, lo: ariaLo, on: ariaOn);
   static const qmint = Brand(accent: qmintAccent, hi: qmintHi, lo: qmintLo, on: qmintOn);
+  static const zest = Brand(accent: zestAccent, hi: zestHi, lo: zestLo, on: zestOn);
+  static const xrope = Brand(accent: xropeAccent, hi: xropeHi, lo: xropeLo, on: xropeOn);
+  static const xkeel = Brand(accent: xkeelAccent, hi: xkeelHi, lo: xkeelLo, on: xkeelOn);
+  static const qprow = Brand(accent: qprowAccent, hi: qprowHi, lo: qprowLo, on: qprowOn);
+
   /// The app's own green, for a space that is not a product.
   static const app = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
 
@@ -55,6 +60,8 @@ const Map<String, Brand> _headerBrands = {
   'sail': Brand.sail,
   'beau': Brand.beau,
   'qtrue': Brand.qtrue,
+  'projects-platform': Brand.xkeel,
+  'projects-product': Brand.qprow,
 };
 Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.app;
 

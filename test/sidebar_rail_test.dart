@@ -39,7 +39,7 @@ void main() {
   });
 
   test('BI26122360: the web menu is the app: five spaces of five, then the Settings folds', () {
-    expect(navGroups.take(5).map((g) => g.label), ['Home', 'Channels', 'Work', 'Personal', 'Systems']);
+    expect(navGroups.take(5).map((g) => g.label), ['Home', 'Channels', 'Personal', 'Work', 'Systems']);
     expect(navGroups.take(5).map((g) => g.label), appSpaceLabels);
     for (var i = 0; i < 5; i++) {
       expect(navGroups[i].items.map((x) => x.label), subLabelsOf(i), reason: navGroups[i].label);

@@ -111,13 +111,8 @@ void main() {
     await t.pump(const Duration(seconds: 11));
   });
 
-  test('QTrue sits where QProw sat, and the QProw board is still in the menu', () {
-    final home = appSpaces.firstWhere((s) => s.label == 'Home');
-    final ids = [for (final e in home.items) e.id];
-    expect(ids, contains('qtrue'));
-    expect(ids, isNot(contains('qprow')));
-    expect(ids.indexOf('qtrue') + 1, ids.indexOf('xkeel'));
-    expect([for (final f in settingsFolds) for (final e in f.items) e.id], contains('qprow'));
+  test('QTrue and the QProw board are in the menu', () {
+    expect([for (final f in settingsFolds) for (final e in f.items) e.id], containsAll(['qprow', 'qtrue']));
   });
 
   testWidgets('iArc opens the whole QProw board, and an old link to the board lands on iArc', (t) async {

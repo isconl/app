@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../nav_structure.dart';
 import '../../services/notify_prefs.dart';
 import 'notification_settings.dart';
 import '../../app_scope.dart';
@@ -177,7 +178,7 @@ class SystemsDashboard extends StatelessWidget {
       DashItem(
         DashTile(
           label: 'Fleet health',
-          onTap: onOpenSub == null ? null : () => onOpenSub!(2),
+          onTap: onOpenSub == null ? null : () => onOpenSub!(navPlaceOf('opsec')!.$2),
           child: dash.engines.isEmpty
               ? const DashEmpty(text: 'No engine status yet')
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -213,7 +214,7 @@ class SystemsDashboard extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute<void>(
-                  builder: (_) => const SecondaryScreen(title: 'xSlate', child: SlateView())),
+                  builder: (_) => const SecondaryScreen(title: 'QSlate', child: SlateView())),
             );
           },
           child: BarStrip(segments: [

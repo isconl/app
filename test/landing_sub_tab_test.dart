@@ -305,7 +305,7 @@ void main() {
           {'name': 'Old', 'status': 'closed'},
         ],
       };
-      expect(SubTabBar.countFor(2, services), 2);
+      expect(SubTabBar.countFor(3, services), 2);
 
       // Tab 3: Personal -> Rhythm (blocks in day)
       services.store.day.value = {
@@ -316,7 +316,7 @@ void main() {
           {'id': '4'},
         ],
       };
-      expect(SubTabBar.countFor(3, services), 4);
+      expect(SubTabBar.countFor(2, services), 4);
 
       // Tab 4: Systems -> Settings (no count)
       expect(SubTabBar.countFor(4, services), isNull);

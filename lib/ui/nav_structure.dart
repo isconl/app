@@ -30,14 +30,15 @@ class NavSpace {
   final List<NavEntry> items;
 }
 
-/// The five spaces, in bottom-bar order, five sub-tabs each.
+/// The five spaces, in bottom-bar order, five sub-tabs each. BI26122713 (Sconl, 27 Dec 2026): place 1 is the space's own,
+/// 2 iSconl, 3 QProw, 4 xKeel, 5 Sconl's own; Personal sits in the middle, under the thumb. The number of a space is its
+/// place here everywhere in the app: the bottom bar, the shell's tabs and the web sidebar.
 const appSpaces = [
   NavSpace('home', 'Home', [
     NavEntry('hub', 'Hub'),
     NavEntry('calendar', 'iSignal'),
-    // BI26122543 (Sconl, 25 Dec 2026: "swap the qprow position for the qtrue"): the QProw board lives in iArc.
-    NavEntry('qtrue', 'QTrue'),
-    NavEntry('xkeel', 'xKeel'),
+    NavEntry('sail', 'QSail'),
+    NavEntry('zest', 'Zest'),
     NavEntry('notifications', 'Alertx'),
   ]),
   NavSpace('channels', 'Channels', [
@@ -47,13 +48,6 @@ const appSpaces = [
     NavEntry('cove', 'xCove'),
     NavEntry('beau', 'Beaux'),
   ]),
-  NavSpace('work', 'Work', [
-    NavEntry('corporate', 'Docket'),
-    NavEntry('practice', 'iArc'),
-    NavEntry('deck', 'QDeck'),
-    NavEntry('tasks', 'xSlate'),
-    NavEntry('tools', 'toolx'),
-  ]),
   NavSpace('personal', 'Personal', [
     NavEntry('rhythm', 'Rhythm'),
     NavEntry('learning', 'iSpark'),
@@ -61,18 +55,27 @@ const appSpaces = [
     NavEntry('files', 'xHold'),
     NavEntry('codex', 'Codex'),
   ]),
+  NavSpace('work', 'Work', [
+    NavEntry('corporate', 'Docket'),
+    NavEntry('practice', 'iArc'),
+    NavEntry('deck', 'QDeck'),
+    NavEntry('xkeel', 'xKeel'),
+    NavEntry('tools', 'toolx'),
+  ]),
   NavSpace('systems', 'Systems', [
     NavEntry('settings', 'Settings'),
-    NavEntry('accounts', 'Accounts'),
-    NavEntry('opsec', 'OpSec'),
-    NavEntry('vitals', 'Vitals'),
-    NavEntry('planning', 'Compass'),
+    NavEntry('opsec', 'iOps'),
+    NavEntry('tasks', 'QSlate'),
+    NavEntry('rope', 'xRope'),
+    NavEntry('vitals', 'Vitalx'),
   ]),
 ];
 
 /// Views with no tab of their own, grouped under Settings by what they are for.
 const settingsFolds = [
   NavSpace('settings-tools', 'Settings · Tools', [
+    NavEntry('accounts', 'Accounts'),
+    NavEntry('planning', 'Compass'),
     NavEntry('jira', 'Kanban'),
     NavEntry('github', 'GitHub'),
     NavEntry('buffer', 'Buffer'),
@@ -88,6 +91,7 @@ const settingsFolds = [
     NavEntry('spaces', 'Spaces'),
     NavEntry('projects', 'Projects'),
     NavEntry('qprow', 'QProw'),
+    NavEntry('qtrue', 'QTrue'),
     NavEntry('hosted-services', 'Services'),
   ]),
 ];
@@ -107,3 +111,12 @@ List<String> get appSpaceLabels => [for (final s in appSpaces) s.label];
 
 /// The sub-tab labels of the space at [index].
 List<String> subLabelsOf(int index) => [for (final e in appSpaces[index].items) e.label];
+
+/// Where the entry [id] sits: (space, sub-tab), or null when it has no tab. Ask this instead of writing a number.
+(int, int)? navPlaceOf(String id) {
+  for (var s = 0; s < appSpaces.length; s++) {
+    final i = appSpaces[s].items.indexWhere((e) => e.id == id);
+    if (i >= 0) return (s, i);
+  }
+  return null;
+}

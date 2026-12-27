@@ -118,9 +118,9 @@ const _commandSubs = [
   // BI26122351 (Sconl, 23 Dec 2026): the hub and home labels swap: the bottom tab reads Home, its landing sub-tab Hub.
   _SubTab('Hub',       HubView()),
   _SubTab('iSignal',   CalendarView()),
-  // BI26122543 (Sconl, 25 Dec 2026): QTrue takes QProw's place; the QProw board lives in iArc.
-  _SubTab('QTrue',     ProductPane.qtrue()),
-  _SubTab('xKeel',     ProjectsView(cat: 'platform')),
+  // BI26122713 (Sconl, 27 Dec 2026): QSail and Zest; the xKeel board goes to Work, QTrue stays in the menu.
+  _SubTab('QSail',     QSailView()),
+  _SubTab('Zest',      ProductPane.zest()),
   // BI26121518 (Sconl, 15 Dec 2026): the last Hub tab is Alertx.
   _SubTab('Alertx',    NotificationsView()),
 ];
@@ -147,7 +147,7 @@ List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
   // BI26121518 (Sconl, 15 Dec 2026): QTide moved to Channels; Teams folds into Docket's engagements and entities
   // (still in the menu); its slot is toolx, the tools that were in Channels (Jira, social, GitHub).
   const _SubTab('QDeck', DeckChannelView()),
-  const _SubTab('xSlate', SlateView()),
+  const _SubTab('xKeel', ProjectsView(cat: 'platform')),
   _SubTab('toolx', ToolsView(views: toolViewsIn(null))),
 ];
 
@@ -163,15 +163,15 @@ List<_SubTab> _projectsSubsFor(void Function(int) openSub) => [
 List<_SubTab> _settingsSubsFor(void Function(int) openSub) => [
   _SubTab('Settings', SettingsView(onOpenSub: openSub)),
   // BI26112926: xHold lives in Life only; Systems takes Vitals (fleet and data health) in its place.
-  const _SubTab('Accounts', AccountsSpace()),
-  const _SubTab('OpSec',    OpsView()),
-  const _SubTab('Vitals',   VitalsView()),
-  // BI26122360: Systems gets its fifth sub-tab, Compass (planning), which had a menu line and no tab.
-  const _SubTab('Compass',  PlanningView()),
+  // BI26122713: Accounts opens from Settings; Compass stays in iSignal and in the menu.
+  const _SubTab('iOps',     OpsView()),
+  const _SubTab('QSlate',   SlateView()),
+  const _SubTab('xRope',    ProductPane.rope()),
+  const _SubTab('Vitalx',   VitalsView()),
 ];
 
 class _ShellState extends State<Shell> {
-  late int _tab;          // 0=Command 1=Channels 2=Projects 3=Personal 4=Systems
+  late int _tab;          // the space's place in appSpaces: 0 Home, 1 Channels, 2 Personal, 3 Work, 4 Systems
   late int _sub;          // sub-tab index within current tab
 
   // BI26092605: horizontal swipe now moves between the sub-tabs of the
@@ -370,10 +370,11 @@ class _ShellState extends State<Shell> {
     };
     if (work != null) {
       final i = _projectsSubsFor(_switchSub).indexWhere((x) => x.label == work);
-      _subControllers[2].dispose();
-      _subControllers[2] = PageController(initialPage: i);
+      final t = navPlaceOf('corporate')!.$1;
+      _subControllers[t].dispose();
+      _subControllers[t] = PageController(initialPage: i);
       setState(() {
-        _tab = 2;
+        _tab = t;
         _sub = i;
       });
       return;
@@ -405,8 +406,8 @@ class _ShellState extends State<Shell> {
   List<_SubTab> _subsFor(int tab) => switch (tab) {
     0 => _commandSubs,
     1 => _channelSubs,
-    2 => _projectsSubsFor(_switchSub),
-    3 => _personalSubs,
+    2 => _personalSubs,
+    3 => _projectsSubsFor(_switchSub),
     4 => _settingsSubsFor(_switchSub),
     _ => _commandSubs,
   };
@@ -457,9 +458,9 @@ class _ShellState extends State<Shell> {
         );
     final fallback = FreshnessChipSource(services, open);
     if (_tab == 0) EquicycleYears.instance.ensureLoaded(services.api, services.db);
-    final StatusChipSource? specific = switch ((_tab, _sub)) {
-      (4, 2) => OpsChipSource(services, open),
-      (0, _) => CycleChipSource(open),
+    final StatusChipSource? specific = switch (_tab) {
+      _ when _subLabel == 'iOps' => OpsChipSource(services, open),
+      0 => CycleChipSource(open),
       _ when _subLabel == 'iSpark' => StudyChipSource(open),
       _ => null,
     };
@@ -546,14 +547,14 @@ class SubTabBar extends StatelessWidget {
         final feed = fmt.lm(state['feed']);
         final unread = feed.where((m) => fmt.s(m['STATUS']) == 'new').length;
         return unread > 0 ? unread : null;
-      case 2: // Work -> Docket: the corporate engagements running now (BI26112931; it counted portfolio entries before)
+      case 3: // Work -> Docket: the corporate engagements running now (BI26112931; it counted portfolio entries before)
         final engagements = fmt.lm(fmt.m(services.store.corporate.value)['engagements']);
         final active = engagements.where((e) {
           final st = fmt.s(e['status']).toLowerCase();
           return st.isEmpty || st == 'active' || st == 'live' || st == 'ongoing';
         }).length;
         return active > 0 ? active : null;
-      case 3: // Personal -> Rhythm: today's day blocks
+      case 2: // Personal -> Rhythm: today's day blocks
         final dayData = fmt.m(services.store.day.value);
         final blocks = fmt.l(dayData['blocks']);
         return blocks.isNotEmpty ? blocks.length : null;
@@ -569,9 +570,9 @@ class SubTabBar extends StatelessWidget {
       case 1:
         return services.store.state;
       case 2:
-        return services.store.portfolio;
-      case 3:
         return services.store.day;
+      case 3:
+        return services.store.portfolio;
       default:
         return null;
     }
@@ -765,7 +766,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
         const SyncIndicator(),
         // BI26111903, moved by BI26120611 (Sconl, 6 Dec): sail's app grid sits right beside the hamburger. Every app opens
         // in the system's in-app browser tab; a native module joins `native` when one exists (Beau, empress:BE26111906).
-        const AppGridButton(key: Key('appbar-app-grid'), owner: true, current: 'isconl'),
+        AppGridButton(key: const Key('appbar-app-grid'), native: gridNative, current: 'isconl'),
         IconButton(
           icon: const Icon(Icons.menu_rounded),
           tooltip: 'Navigation menu',
@@ -966,11 +967,9 @@ const shellLabelOfSpace = <String, String>{
   'projects-platform': 'xKeel',
   'study': 'iSpark',
   'iSpark': 'iSpark',
+  'deck': 'QDeck',
+  'tools': 'toolx',
 };
-
-/// Where each tab (0 Command, 1 Inbox, 2 Work, 3 Life, 4 Systems) sits on the bar, and back: Life shows before Work.
-const navSlotOfTab = [0, 1, 3, 2, 4];
-const navTabOfSlot = [0, 1, 3, 2, 4];
 
 /// BI26101809: the five bottom tabs. Channels, Projects, Personal and Systems wear Sconl's own icons (single-path SVGs
 /// traced from his PNGs, under assets/icons/nav/), tinted by the nav: dim at rest, the nav green when selected. Command
@@ -979,7 +978,7 @@ const navTabOfSlot = [0, 1, 3, 2, 4];
 List<PillNavItem> bottomNavItems({Widget? alerts}) => [
       const PillNavItem(icon: Icons.bolt_rounded, label: 'Home', initial: 'H'),
       const PillNavItem(icon: Icons.share_rounded, label: 'Channels', initial: 'C', svgAsset: 'assets/icons/nav/channels.svg'),
-      // Sconl, 29 Nov 2026: Life comes before Work. Only the order shown changes; tab numbers stay (see navSlotOfTab).
+      // The order of appSpaces (nav_structure.dart); a tab's number is its place on the bar (BI26122713).
       // Sconl, 15 Dec 2026: Life is named Personal (BI26121514).
       const PillNavItem(icon: Icons.person_rounded, label: 'Personal', initial: 'P', svgAsset: 'assets/icons/nav/personal.svg'),
       const PillNavItem(icon: Icons.folder_rounded, label: 'Work', initial: 'W', svgAsset: 'assets/icons/nav/projects.svg'),
@@ -1004,8 +1003,8 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     // BI26121601 (Sconl, 16 Dec 2026): the green alert count on the Systems tab is gone; alerts live in Hub · Alerts.
     return PillNavBar(
-      index: navSlotOfTab[tab],
-      onSelect: (slot) => onTab(navTabOfSlot[slot]),
+      index: tab,
+      onSelect: onTab,
       items: bottomNavItems(),
     );
   }
@@ -1103,8 +1102,6 @@ class MenuSheet extends StatelessWidget {
               () => go(const ReadinessHost(), 'Readiness')),
           _item(ctx, Icons.badge_rounded, 'Identity',
               () => go(const IdentityView(), 'Identity')),
-          _item(ctx, Icons.language_rounded, 'QSail',
-              () => go(const QSailView(), 'QSail')),
           _item(ctx, Icons.dashboard_rounded, 'Channels at a glance',
               () => go(const ChannelsHomeView(), 'Channels')),
           _item(ctx, Icons.flag_rounded, 'Surfaced',
@@ -1245,13 +1242,18 @@ Widget pageBottomBar(BuildContext context) => PillNavBar(
       index: -1,
       onSelect: (slot) {
         Navigator.of(context).popUntil((r) => r.isFirst);
-        ShellJump.instance.go(navTabOfSlot[slot], 0);
+        ShellJump.instance.go(slot, 0);
       },
       items: bottomNavItems(),
     );
 
 /// The app's theme, with the bar on every page.
 final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
+
+/// Products the app grid opens inside the app: QMint has no public web app yet, and its view is here.
+final Map<String, WidgetBuilder> gridNative = {
+  'mint': (_) => const SecondaryScreen(title: 'QMint', child: FinanceView()),
+};
 
 /// Resolves a nav route key to its (view, title) pair.
 (Widget, String)? viewForNavRoute(String route) {
@@ -1260,13 +1262,18 @@ final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
   if (r.startsWith('api/')) r = r.substring(4);
   return switch (r) {
     'hub' || 'command' => (const HubView(), 'Hub'),
-    'tasks' || 'slate' => (const SlateView(), 'xSlate'),
-    'planning' || 'plans' => (const PlanningView(), 'Compass'),
+    'tasks' || 'slate' => (const SlateView(), 'QSlate'),
+    'planning' || 'plans' || 'compass' => (const PlanningView(), 'Compass'),
     'calendar' || 'events' => (const CalendarView(), 'iSignal'),
     'notifications' || 'alerts' => (const NotificationsView(), 'Alertx'),
     'channels' => (const ChannelsHomeView(), 'Channels'),
     'teams' => (const TeamsView(), 'Teams'),
     'vela' || 'sail' || 'qsail' => (const QSailView(), 'QSail'),
+    'zest' || 'wellpath' => (const ProductPane.zest(), 'Zest'),
+    'rope' || 'xrope' => (const ProductPane.rope(), 'xRope'),
+    'qtrue' => (const ProductPane.qtrue(), 'QTrue'),
+    'xkeel' => (const ProjectsView(cat: 'platform'), 'xKeel'),
+    'vitals' || 'vitalx' => (const VitalsView(), 'Vitalx'),
     'beau' || 'qbeau' || 'beaux' => (const BeauxView(), 'Beaux'),
     'tide' || 'qtide' => (const TideHome(), 'QTide'),
     'surfaced' => (const SurfacedView(), 'Surfaced'),
@@ -1295,7 +1302,7 @@ final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
     'professional' => (const CircleView(ring: 'professional'), 'Professional'),
     'social_circle' => (const CircleView(ring: 'social'), 'Social'),
     'spaces' => (const SpacesView(), 'Spaces'),
-    'ops' => (const OpsView(), 'OpSec'),
+    'ops' || 'opsec' || 'iops' => (const OpsView(), 'iOps'),
     'services' || 'hosted' => (const HostedServicesView(), 'Services'),
     'files' || 'hold' => (const HoldSpace(), 'xHold'),
     'accounts' => (const AccountsSpace(), 'Accounts'),
@@ -1306,7 +1313,7 @@ final ThemeData appTheme = PageBar.on(buildTheme(), pageBottomBar);
     'outbox' => (const OutboxView(), 'Outbox'),
     'notes' || 'study_notes' => (const StudyNotesView(), 'Study notes'),
     'settings' => (const SettingsView(), 'Settings'),
-    'backlog' => (const SlateView(), 'xSlate'),
+    'backlog' => (const SlateView(), 'QSlate'),
     _ => null,
   };
 }

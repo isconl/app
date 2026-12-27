@@ -45,7 +45,7 @@ const estateSites = <SailSite>[
   SailSite(host: 'cove.qprow.com', name: 'Cove', kind: 'portal', engine: 'cove'),
   SailSite(host: 'beau.qprow.com', name: 'Beau', kind: 'site', engine: 'beau'),
   SailSite(host: 'isconl.acexoft.com', name: 'iSconl hub', kind: 'portal', engine: 'hub'),
-  SailSite(host: 'slate.acexoft.com', name: 'xSlate', kind: 'portal', engine: 'slate'),
+  SailSite(host: 'slate.acexoft.com', name: 'QSlate', kind: 'portal', engine: 'slate'),
   SailSite(host: 'id.acexoft.com', name: 'QAce ID', kind: 'portal', engine: 'portus'),
   SailSite(host: 'bearing.acexoft.com', name: 'bearing', kind: 'portal', engine: 'bearing'),
   SailSite(host: 'ledger.acexoft.com', name: 'ledger', kind: 'portal', engine: 'ledger'),

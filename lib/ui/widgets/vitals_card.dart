@@ -49,7 +49,7 @@ class _VitalsCardState extends State<VitalsCard> {
           margin: EdgeInsets.zero, // BI26122359: the hub GapColumn spaces cards
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Vitals', child: VitalsView())),
+            MaterialPageRoute(builder: (_) => const SecondaryScreen(title: 'Vitalx', child: VitalsView())),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

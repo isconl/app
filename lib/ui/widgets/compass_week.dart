@@ -171,7 +171,7 @@ class _CompassSlateState extends State<CompassSlate> {
           margin: const EdgeInsets.only(bottom: Sz.cardGap),
           onTap: () {
             SlateView.remembered = SlateTab.asks;
-            _push('xSlate', const SlateView());
+            _push('QSlate', const SlateView());
           },
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [

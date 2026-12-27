@@ -11,7 +11,20 @@ import json, pathlib, sys
 EXTRA = [("beau", 72, "https://beau.qprow.com/"), ("qtrue", 70, "-"), ("cove", 55, "https://cove.qprow.com/")]
 PRODUCTS = ["tide", "sail", "deck", "beau", "qtrue", "cove", "slate", "hold", "aria", "qmint"]
 
+# Settled with Sconl on 27 Dec 2026 and not in sail's registry yet (gradient start, middle, end). Delete an entry when
+# sail carries it: sail's own value always wins.
+PENDING = {
+    "xrope": ("#BBAA33", "#BB7711", "#CC5533"),
+    "zest": ("#DD8800", "#DD5522", "#DD5577"),
+    "xkeel": ("#BBDDCC", "#99BBBB", "#7799AA"),
+    "qprow": ("#EEEEFF", "#EEEEFF", "#BBCCDD"),
+}
+
 src = json.loads(pathlib.Path(sys.argv[1]).read_text())["brands"]
+
+for k, (hi, mid, lo) in PENDING.items():
+    src.setdefault(k, {"name": k, "dark": {"accent": mid, "accent_hi": hi, "accent_lo": lo, "on_accent": "#0B0C0E"}})
+PRODUCTS += list(PENDING)
 
 def colour(h):
     return f"Color(0xFF{h.lstrip('#').upper()})"
@@ -48,6 +61,7 @@ out += ["};", "", "/// Products the generated estate list does not carry.", "con
 for k, weight, live in EXTRA:
     line = (src[k].get("tagline") or {}).get("text", "") if (src[k].get("tagline") or {}).get("state") == "decided" else ""
     out.append(f"  KitApp(name: {json.dumps(printed(src[k]))}, weight: {weight}, ownerOnly: false, live: {json.dumps(live)}, local: '-', line: {json.dumps(line)}),")
+out.append("  KitApp(name: \"xRope\", weight: 50, ownerOnly: false, live: \"-\", local: '-', line: \"Clicks to clockwork.\"),")
 out += ["];", ""]
 dst = pathlib.Path(__file__).resolve().parents[1] / "packages/kit_apps/lib/src/brands.g.dart"
 dst.write_text("\n".join(out))

@@ -22,9 +22,20 @@ void main() {
     expect(found, isEmpty);
   });
 
-  test('every product is in the app list', () {
-    final names = [...gridApps(), ...gridApps(owner: true)].map((a) => a.name).toSet();
-    expect(names, containsAll(['QTrue', 'QTide', 'QDeck', 'QSail', 'QMint', 'xSlate', 'xHold', 'xCove', 'Beau', 'Aria']));
+  test('the product modal: three rows of three, each in its own gradient, Beau and Aria sold apart', () {
+    expect([for (final (head, ids) in kitAppRows) (head, [for (final a in kitAppsOf(ids)) a.label].join(' '))], [
+      ('Win the work', 'QSail QTide QDeck'),
+      ('Run the work', 'QMint QTrue xCove'),
+      ('xKeel', 'QSlate xHold xRope'),
+    ]);
+    for (final (_, ids) in kitAppRows) {
+      for (final a in kitAppsOf(ids)) {
+        expect(a.brand, isNotNull, reason: a.name);
+      }
+    }
+  });
+
+  test('every product has its colours', () {
     for (final a in [...gridApps(), ...gridApps(owner: true)]) {
       if (!['Chest', 'Link'].contains(a.name)) expect(a.brand, isNotNull, reason: a.name);
     }

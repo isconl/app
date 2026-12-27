@@ -44,7 +44,7 @@ const Map<String, List<String>> spaceDestinations = {
 /// The name each space shows on its dashboard (the sub-tab label the shell gives it).
 const Map<String, String> spaceTitles = {
   'hub': 'Hub',
-  'slate': 'xSlate',
+  'slate': 'QSlate',
   'calendar': 'iSignal',
   'compass': 'Compass',
   'inbox': 'Inbox',
@@ -63,7 +63,7 @@ const Map<String, String> spaceTitles = {
   'settings': 'Settings',
   'hold': 'xHold',
   'accounts': 'Accounts',
-  'opsec': 'OpSec',
+  'opsec': 'iOps',
   'isocial': 'iSocial',
 };
 

@@ -62,6 +62,32 @@ class ProductPane extends StatelessWidget {
           opens: false,
         );
 
+  /// BI26122713 (Sconl, 27 Dec 2026): Zest is the fitness app, once called Wellpath. Nothing of it runs in this app yet.
+  const ProductPane.zest({Key? key})
+      : this(
+          key: key,
+          name: 'Zest',
+          host: '',
+          line: 'Fitness and healthy habits. Coming soon: there is nothing to use here yet. Your habits today are in Rhythm.',
+          icon: Icons.fitness_center_rounded,
+          brand: Brand.zest,
+          status: ProductStatus.soon,
+          opens: false,
+        );
+
+  /// BI26122713: xRope joins one tool to the next. No part of it is live yet.
+  const ProductPane.rope({Key? key})
+      : this(
+          key: key,
+          name: 'xRope',
+          host: '',
+          line: 'Clicks to clockwork: steps you repeat between your tools, run for you. Coming soon: there is nothing to use here yet.',
+          icon: Icons.cable_rounded,
+          brand: Brand.xrope,
+          status: ProductStatus.soon,
+          opens: false,
+        );
+
   final String name;
   final String host;
   final String line;
@@ -83,8 +109,8 @@ class ProductPane extends StatelessWidget {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: brand.tint(), borderRadius: BorderRadius.circular(Sz.rCard)),
-              child: Icon(icon, color: brand.accent),
+              decoration: BoxDecoration(gradient: brand.grad, borderRadius: BorderRadius.circular(Sz.rCard)),
+              child: Icon(icon, color: brand.on),
             ),
             const SizedBox(width: 12),
             Expanded(

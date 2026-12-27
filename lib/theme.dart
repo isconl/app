@@ -245,6 +245,11 @@ ThemeData buildTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: C.greenDim,
         foregroundColor: Colors.white,
+        // A light shade over the button's own colour, so the app's green reads as a gradient (Sconl, 27 Dec 2026: "just
+        // to breathe a little life into the app"). A product's view replaces it with its own (brandTheme).
+        backgroundBuilder: (context, states, child) => states.contains(WidgetState.disabled)
+            ? child!
+            : Ink(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0x26FFFFFF), Color(0x1F000000)])), child: child),
         textStyle: T.w600(T.body2),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(Sz.rButton)),

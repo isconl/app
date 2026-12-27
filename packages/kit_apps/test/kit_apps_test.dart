@@ -24,14 +24,14 @@ List<List<String>> webTiles({required bool owner}) {
   return (owner ? rows : rows.take(visible)).map((c) => [c[0], c[3], c[5]]).toList();
 }
 
-Future<void> openGrid(WidgetTester t, {Map<String, WidgetBuilder> native = const {}, required List<Uri> launched, bool owner = false, Size size = const Size(400, 900)}) async {
+Future<void> openGrid(WidgetTester t, {Map<String, WidgetBuilder> native = const {}, required List<Uri> launched, Size size = const Size(400, 900)}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
     home: Scaffold(
       appBar: AppBar(actions: [
-        AppGridButton(native: native, owner: owner, launcher: (u) async {
+        AppGridButton(native: native, launcher: (u) async {
           launched.add(u);
           return true;
         }),
@@ -42,10 +42,12 @@ Future<void> openGrid(WidgetTester t, {Map<String, WidgetBuilder> native = const
   await t.pumpAndSettle();
 }
 
+final shown = [for (final (_, ids) in kitAppRows) ...kitAppsOf(ids)];
+
 void main() {
   test('the Flutter list is exactly the web shell list, in the same order (drift test)', () {
     for (final owner in [false, true]) {
-      final dart = gridApps(owner: owner).map((a) => [a.name, a.live, a.line]).toList();
+      final dart = gridApps(owner: owner, from: kitApps).take(owner ? kitApps.length : kitAppsVisible).map((a) => [a.name, a.live, a.line]).toList();
       expect(dart, webTiles(owner: owner), reason: 'run python3 kits/sync/gen-apps-dart.py');
     }
   });
@@ -63,7 +65,7 @@ void main() {
     final launched = <Uri>[];
     await openGrid(t, launched: launched);
     expect(find.byType(Dialog), findsOneWidget, reason: 'a centred modal');
-    final soon = gridApps().firstWhere((a) => a.url() == null);
+    final soon = shown.firstWhere((a) => a.url() == null);
     await t.tap(find.byKey(ValueKey('kit-app-${soon.id}')), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(launched, isEmpty);
@@ -86,19 +88,16 @@ void main() {
     expect(launched, isEmpty);
   });
 
-  testWidgets('owner-only apps show only for the owner, and a wide screen gets a dialog', (t) async {
-    final launched = <Uri>[];
-    await openGrid(t, launched: launched);
-    expect(find.text('ONLY YOU'), findsNothing);
-    expect(find.byKey(const ValueKey('kit-app-aria')), findsNothing);
-    await t.tapAt(const Offset(10, 10));
-    await t.pumpAndSettle();
-
-    await openGrid(t, launched: launched, owner: true, size: const Size(1200, 900));
-    expect(find.byType(Dialog), findsNothing);
-    expect(find.byType(Dialog).evaluate().isNotEmpty || find.byType(KitAppGrid).evaluate().isNotEmpty, isTrue);
-    expect(find.text('ONLY YOU'), findsOneWidget);
-    expect(find.byKey(const ValueKey('kit-app-aria')), findsOneWidget);
+  testWidgets('owner-only apps, Beau and Aria are not in the modal; a wide screen gets the same centred modal', (t) async {
+    await openGrid(t, launched: [], size: const Size(1200, 900));
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(t.getCenter(find.byType(KitAppGrid)).dx, 600);
+    for (final id in ['aria', 'beau', 'chest', 'link']) {
+      expect(find.byKey(ValueKey('kit-app-$id')), findsNothing, reason: id);
+    }
+    for (final (head, _) in kitAppRows) {
+      expect(find.text(head), findsWidgets);
+    }
   });
 
   test('Swahili labels exist', () {
@@ -109,10 +108,10 @@ void main() {
     }
   });
 
-  testWidgets('BI26120611: three tiles per row, each tinted with its app colour', (t) async {
+  testWidgets('BI26120611: three tiles per row, each in the gradient of its product', (t) async {
     final launched = <Uri>[];
     await openGrid(t, launched: launched);
-    final apps = gridApps();
+    final apps = shown;
     final first = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[0].id}')));
     final second = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[1].id}')));
     final third = t.getRect(find.byKey(ValueKey('kit-app-tile-${apps[2].id}')));
@@ -120,7 +119,9 @@ void main() {
     expect(first.top, second.top);
     expect(second.top, third.top, reason: 'three on the first row');
     expect(fourth.top, greaterThan(first.top), reason: 'the fourth wraps');
-    expect(kitAppTints['deck'], isNotNull);
-    expect(apps.map((a) => a.tint).toSet().length, greaterThan(1), reason: 'apps carry their own colours');
+    for (final a in apps) {
+      final box = t.widget<Container>(find.byKey(ValueKey('kit-app-tile-${a.id}'))).decoration! as BoxDecoration;
+      expect((box.gradient! as LinearGradient).colors, [a.brand!.hi, a.brand!.accent, a.brand!.lo], reason: a.name);
+    }
   });
 }
