@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'apps.g.dart';
+import 'brands.g.dart';
 
 /// One app of the estate, as listed in ESTATE in sail's kits/rust/app_shell.rs.
 class KitApp {
@@ -20,9 +21,8 @@ class KitApp {
   /// The id a native module is registered under: the name without its system letter, lower case ("QDeck" is `deck`).
   String get id => bareName(name).toLowerCase();
 
-  /// The app's theme colour, used as a subtle tint on its grid tile (BI26120611, Sconl 6 Dec: "the tiles to be colored
-  /// subtly by the app's themes"). Apps without a theme of their own fall back to a neutral grey.
-  Color get tint => kitAppTints[id] ?? const Color(0xFF8B949E);
+  /// The product's colours from sail's brand registry, or null for an app that has none of its own.
+  BrandColors? get brand => kitBrands[const {'mint': 'qmint', 'true': 'qtrue'}[id] ?? id];
 
   /// The tile's letter, the same rule as the web shell's `bare_name`.
   String get mark => bareName(name).substring(0, 1);
@@ -42,26 +42,10 @@ String bareName(String name) {
   return name;
 }
 
-/// The grid's tiles, heaviest first, ties by name: the [kitAppsVisible] heaviest public apps, or with [owner] the owner-only apps.
-List<KitApp> gridApps({bool owner = false, List<KitApp> from = kitApps}) {
-  final v = from.where((a) => a.ownerOnly == owner).toList()
-    ..sort((a, b) {
-      final w = b.weight.compareTo(a.weight);
-      return w != 0 ? w : a.name.compareTo(b.name);
-    });
-  return owner ? v : v.take(kitAppsVisible).toList();
-}
-
-/// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until sail's ESTATE carries a colour
-/// per app (follow-up row in sail); the generated file is never edited by hand.
-const Map<String, Color> kitAppTints = {
-  'sail': Color(0xFFFF8855), // sail's brand accent
-  'deck': Color(0xFFDDBB66), // deck's brand accent
-  'tide': Color(0xFF00BBDD), // tide's brand accent
-  'mint': Color(0xFF33BB55), // qmint's brand accent
-  'slate': Color(0xFFBBCCDD), // slate's brand accent
-  'hold': Color(0xFFBB6622), // hold's brand accent
-  'aria': Color(0xFFFFDD44), // aria's brand accent
-  'chest': Color(0xFFD9C15C), // gold: records
-  'link': Color(0xFF6EA6D9), // sky: connections
-};
+/// Every product, heaviest first, ties by name; with [owner] the owner-only ones. None is left out.
+List<KitApp> gridApps({bool owner = false, List<KitApp> from = const [...kitApps, ...kitExtraApps]}) =>
+    from.where((a) => a.ownerOnly == owner).toList()
+      ..sort((a, b) {
+        final w = b.weight.compareTo(a.weight);
+        return w != 0 ? w : a.name.compareTo(b.name);
+      });

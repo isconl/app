@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kit_apps/kit_apps.dart' show slateAccent;
 
 /// Obsidian neutrals (canon 1.4.0 section 2.1 and 2.3) with the silver accent
 /// that xkeel's operator engines use (section 2.4). Kept local until the sail
@@ -43,7 +44,7 @@ class SlateTokens {
     text: Color(0xFFECEDEE),
     text2: Color(0xFF9096A0),
     text3: Color(0xFF6A7079),
-    accent: Color(0xFFBBCCDD),
+    accent: slateAccent,
     onAccent: Color(0xFF0B0C0E),
     ok: Color(0xFF4CC38A),
     warn: Color(0xFFE0A93B),

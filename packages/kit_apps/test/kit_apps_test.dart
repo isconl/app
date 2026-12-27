@@ -48,7 +48,6 @@ void main() {
       final dart = gridApps(owner: owner).map((a) => [a.name, a.live, a.line]).toList();
       expect(dart, webTiles(owner: owner), reason: 'run python3 kits/sync/gen-apps-dart.py');
     }
-    expect(gridApps().length, kitAppsVisible);
   });
 
   test('marks and ids follow the web rule', () {
@@ -63,18 +62,18 @@ void main() {
   testWidgets('Soon tiles cannot be tapped; web tiles open in the in-app browser', (t) async {
     final launched = <Uri>[];
     await openGrid(t, launched: launched);
-    expect(find.byType(BottomSheet), findsOneWidget, reason: 'a phone gets a bottom sheet');
+    expect(find.byType(Dialog), findsOneWidget, reason: 'a centred modal');
     final soon = gridApps().firstWhere((a) => a.url() == null);
     await t.tap(find.byKey(ValueKey('kit-app-${soon.id}')), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(launched, isEmpty);
-    expect(find.byType(BottomSheet), findsOneWidget, reason: 'a Soon tile does nothing');
+    expect(find.byType(Dialog), findsOneWidget, reason: 'a Soon tile does nothing');
     expect(find.textContaining('Soon'), findsWidgets);
 
     await t.tap(find.byKey(const ValueKey('kit-app-deck')));
     await t.pumpAndSettle();
     expect(launched, [Uri.parse('https://deck.qprow.com/app')]);
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets('a native entry pushes its module instead of opening the web', (t) async {
@@ -96,7 +95,7 @@ void main() {
     await t.pumpAndSettle();
 
     await openGrid(t, launched: launched, owner: true, size: const Size(1200, 900));
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(find.byType(Dialog).evaluate().isNotEmpty || find.byType(KitAppGrid).evaluate().isNotEmpty, isTrue);
     expect(find.text('ONLY YOU'), findsOneWidget);
     expect(find.byKey(const ValueKey('kit-app-aria')), findsOneWidget);

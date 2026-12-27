@@ -645,18 +645,19 @@ class SpaceSearchButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // BI26122543 (Sconl, 25 Dec 2026): the product's colour, border included. It was green everywhere (BI26121517).
     final brand = this.brand ?? _HeaderBrand.of(context) ?? Brand.qmint;
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: brand.lo));
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14));
     return Tooltip(
       message: hint,
       child: Material(
-        color: brand.solid(0.08),
+        color: Colors.transparent,
         shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          splashColor: brand.tint(0.3),
-          highlightColor: brand.tint(0.18),
-          onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: brand.hi)),
+        child: Ink(
+          decoration: ShapeDecoration(gradient: brand.grad, shape: shape),
+          child: InkWell(
+            customBorder: shape,
+            onTap: onTap,
+            child: SizedBox(width: 42, height: 42, child: Icon(Icons.search_rounded, size: 21, color: brand.on)),
+          ),
         ),
       ),
     );
@@ -862,13 +863,16 @@ class _RailItem extends StatelessWidget {
           width: SpaceRail.item,
           height: SpaceRail.item,
           child: Material(
-            color: selected ? (brand?.solid(0.3) ?? NavTint.bgOn) : Colors.transparent,
-            shape: StadiumBorder(side: selected ? BorderSide(color: brand?.lo ?? NavTint.border) : BorderSide.none),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: onTap,
-              onLongPress: onHold,
-              child: Icon(icon, size: 22, color: selected ? (brand?.hi ?? NavTint.fg) : C.text3),
+            color: selected && brand == null ? NavTint.bgOn : Colors.transparent,
+            shape: StadiumBorder(side: selected && brand == null ? const BorderSide(color: NavTint.border) : BorderSide.none),
+            child: Ink(
+              decoration: selected && brand != null ? ShapeDecoration(gradient: brand!.grad, shape: const StadiumBorder()) : null,
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: onTap,
+                onLongPress: onHold,
+                child: Icon(icon, size: 22, color: selected ? (brand?.on ?? NavTint.fg) : C.text3),
+              ),
             ),
           ),
         ),
@@ -949,19 +953,21 @@ class SpaceSquircle extends StatelessWidget {
   Widget build(BuildContext context) {
     // BI26122543: in a space's header this wears the product's colour; [on] fills it. Anywhere else it stays grey.
     final brand = _HeaderBrand.of(context);
-    final edge = brand == null ? (on ? C.borderMid : C.border) : (on ? brand.accent : brand.tint(0.4));
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: edge));
+    // In a product's header the fill is its gradient, so the pressed one is told apart by a light edge.
+    final edge = brand == null ? BorderSide(color: on ? C.borderMid : C.border) : (on ? const BorderSide(color: C.text, width: 2) : BorderSide.none);
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: edge);
     return Tooltip(
       message: tip,
       child: Material(
-        color: brand == null ? (on ? C.panelHover : C.panel) : brand.solid(on ? 0.3 : 0.08),
+        color: brand == null ? (on ? C.panelHover : C.panel) : Colors.transparent,
         shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          splashColor: brand?.tint(0.3),
-          highlightColor: brand?.tint(0.18),
-          onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: brand == null ? (on ? C.text : C.text3) : (on ? brand.hi : brand.accent))),
+        child: Ink(
+          decoration: brand == null ? null : ShapeDecoration(gradient: brand.grad, shape: shape),
+          child: InkWell(
+            customBorder: shape,
+            onTap: onTap,
+            child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: brand == null ? (on ? C.text : C.text3) : brand.on)),
+          ),
         ),
       ),
     );

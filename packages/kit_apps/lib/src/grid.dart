@@ -13,13 +13,10 @@ typedef KitAppLauncher = Future<bool> Function(Uri url);
 
 Future<bool> launchInAppBrowser(Uri url) => launchUrl(url, mode: LaunchMode.inAppBrowserView);
 
-/// Width from which the grid opens as a popover-style dialog instead of a bottom sheet.
-const double kitAppGridWide = 720;
-
 /// Tiles per row in the grid.
 const int kitAppGridColumns = 3;
 
-/// The 2x2 grid icon that opens [showAppGrid]: a 44 px target.
+/// The grid icon that opens [showAppGrid]: a 44 px target.
 class AppGridButton extends StatelessWidget {
   const AppGridButton({super.key, this.native = const {}, this.owner = false, this.current, this.lang = KitLang.en, this.launcher = launchInAppBrowser});
 
@@ -44,9 +41,9 @@ class AppGridButton extends StatelessWidget {
   }
 }
 
-/// Shows the app grid: a bottom sheet on a phone, a dialog near the top on a wide screen. A tile whose app id is a key
-/// of [native] pushes that module; any other opens its web link with [launcher]. With [owner], the owner-only apps
-/// follow under "Only you". [current] is the id of the app showing the grid, marked as current.
+/// Shows the app grid as a centred modal. A tile whose app id is a key of [native] pushes that module; any other opens
+/// its web link with [launcher]. With [owner], the owner-only apps follow under "Only you". [current] is the id of the
+/// app showing the grid, marked as current.
 Future<void> showAppGrid(
   BuildContext context, {
   Map<String, WidgetBuilder> native = const {},
@@ -56,23 +53,15 @@ Future<void> showAppGrid(
   KitAppLauncher launcher = launchInAppBrowser,
 }) {
   final grid = KitAppGrid(native: native, owner: owner, current: current, lang: lang, launcher: launcher);
-  if (MediaQuery.sizeOf(context).width >= kitAppGridWide) {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => Align(
-        alignment: Alignment.topRight,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 56, right: 16),
-          child: Material(
-            color: TokenColors.panel,
-            borderRadius: BorderRadius.circular(TokenSize.rLg),
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: grid),
-          ),
-        ),
-      ),
-    );
-  }
-  return showModalBottomSheet<void>(context: context, backgroundColor: TokenColors.panel, isScrollControlled: true, builder: (_) => SafeArea(child: grid));
+  return showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      backgroundColor: TokenColors.panel,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(TokenSize.rLg)),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: grid),
+    ),
+  );
 }
 
 /// The grid itself, for a product that wants to place it on its own page.
@@ -127,36 +116,38 @@ class _Tile extends StatelessWidget {
     final url = app.url();
     final soon = nativeBuilder == null && url == null;
     final me = grid.current == app.id;
-    final tint = app.tint;
+    final brand = app.brand;
+    final on = brand?.on ?? TokenColors.text;
     final body = Container(
       key: ValueKey('kit-app-tile-${app.id}'),
       width: width,
       padding: const EdgeInsets.all(TokenSize.gap),
       decoration: BoxDecoration(
-        // A subtle wash of the app's own colour over the surface; the current app keeps the green mark.
-        color: me ? TokenColors.greenBg : Color.alphaBlend(tint.withValues(alpha: 0.10), TokenColors.surface),
+        // Sconl, 27 Dec 2026: every product in its own gradient.
+        gradient: brand == null
+            ? null
+            : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brand.hi, brand.accent, brand.lo], stops: const [0, 0.52, 1]),
+        color: brand == null ? TokenColors.surface : null,
         borderRadius: BorderRadius.circular(TokenSize.rMd),
-        border: Border.all(color: me ? TokenColors.greenDim : tint.withValues(alpha: 0.30)),
+        border: me ? Border.all(color: TokenColors.text, width: 2) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
+          SizedBox(
             width: 28,
             height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: tint.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(TokenSize.rSm)),
-            child: ExcludeSemantics(child: Text(app.mark, style: TokenType.title.copyWith(color: tint))),
+            child: ExcludeSemantics(child: Text(app.mark, style: TokenType.title.copyWith(color: on))),
           ),
           const SizedBox(height: 6),
-          Text(app.name, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold), maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(soon ? '${l.t('apps.soon')} · ${app.line}' : app.line, style: TokenType.tiny, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(app.name, style: TokenType.body.copyWith(fontWeight: TokenWeights.semibold, color: on), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text([if (soon) l.t('apps.soon'), if (app.line.isNotEmpty) app.line].join(' · '), style: TokenType.tiny.copyWith(color: on), maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
     if (soon) {
       // No host yet: greyed and inert, never a link to a host that does not exist.
-      return Semantics(key: ValueKey('kit-app-${app.id}'), enabled: false, child: Opacity(opacity: 0.45, child: body));
+      return Semantics(key: ValueKey('kit-app-${app.id}'), enabled: false, child: Opacity(opacity: 0.7, child: body));
     }
     return Semantics(
       key: ValueKey('kit-app-${app.id}'),

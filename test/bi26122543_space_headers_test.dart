@@ -52,9 +52,11 @@ void main() {
       ));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(_edge(t, find.byType(SpaceSearchButton)), brand.lo);
-      expect(t.widget<Icon>(find.descendant(of: find.byType(SpaceSearchButton), matching: find.byType(Icon))).color, brand.hi);
-      expect(t.widget<Icon>(find.descendant(of: find.byKey(const Key('one')), matching: find.byType(Icon))).color, brand.accent);
+      for (final b in [find.byType(SpaceSearchButton), find.byKey(const Key('one'))]) {
+        final fill = t.widget<Ink>(find.descendant(of: b, matching: find.byType(Ink))).decoration! as ShapeDecoration;
+        expect(fill.gradient, brand.grad);
+        expect(t.widget<Icon>(find.descendant(of: b, matching: find.byType(Icon))).color, brand.on);
+      }
       expect(_edge(t, find.byKey(const Key('outside'))), C.border, reason: 'a button in the view keeps its own colour');
       expect(find.byType(StatusPill), spaceStatuses[s] == null ? findsNothing : findsOneWidget);
     });

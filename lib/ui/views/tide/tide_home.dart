@@ -23,16 +23,17 @@ import '../../widgets/centered_card.dart';
 import '../../widgets/common.dart';
 import '../../widgets/dashboard/space_dashboard.dart';
 import '../../widgets/space_header.dart';
+import 'package:kit_apps/kit_apps.dart' show tideAccent, tideHi, tideLo, tideOn;
 
 part 'tide_live.dart';
 part 'tide_approvals.dart';
 
 /// tide's brand, from sail's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
-  static const accent = Color(0xFF00BBDD);
-  static const accent2 = Color(0xFF33CCBB);
-  static const deep = Color(0xFF0099BB);
-  static const on = Color(0xFF112222);
+  static const accent = tideAccent;
+  static const accent2 = tideHi;
+  static const deep = tideLo;
+  static const on = tideOn;
   static const grad = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent2, accent, deep], stops: [0, 0.52, 1]);
   static Color tint([double a = 0.14]) => accent.withValues(alpha: a);
 }

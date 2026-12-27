@@ -1,43 +1,39 @@
 /// BI26122186 (Sconl, 21 Dec 2026): "let us have the other q products uis, in the app, to use the product's colors, like
 /// deck to use deck's colors, float to be green... and while we have the 'beta' pill, we shall have other pills".
 ///
-/// The colours are sail's brand registry (`ui/brands/brands.json`), dark theme, copied here because the phone cannot
-/// read a web stylesheet. Change them there first, then here (last copied from sail 0.1.110). A space with no entry keeps the app's own green.
+/// The colours come from sail's brand registry through tool/gen_brands.py (BI26122709). A space with no entry keeps
+/// the app's own green.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:kit_apps/kit_apps.dart';
 
 import '../theme.dart';
 
 class Brand {
-  const Brand({required this.accent, required this.hi, required this.lo, required this.on, this.flat = false});
+  const Brand({required this.accent, required this.hi, required this.lo, required this.on});
   final Color accent, hi, lo;
 
   /// Text and icons on a fill of [accent].
   final Color on;
 
-  /// QTrue has no gradient.
-  final bool flat;
-
   /// 135 degrees: hi, accent at 52%, lo (brand colours canon, 27 Dec 2026).
-  LinearGradient get grad => LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: flat ? [accent, accent, accent] : [hi, accent, lo], stops: const [0, 0.52, 1]);
+  LinearGradient get grad => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [hi, accent, lo], stops: const [0, 0.52, 1]);
   Color tint([double a = 0.14]) => accent.withValues(alpha: a);
 
   /// A solid tint over the panel colour, for floating things nothing may show through (the rail).
   Color solid(double a) => Color.alphaBlend(accent.withValues(alpha: a), C.panel);
 
-  static const tide = Brand(accent: Color(0xFF00BBDD), hi: Color(0xFF33CCBB), lo: Color(0xFF0099BB), on: Color(0xFF112222));
-  static const deck = Brand(accent: Color(0xFFDDBB66), hi: Color(0xFFEEDD99), lo: Color(0xFFBB8833), on: Color(0xFF0B0C0E));
-  static const beau = Brand(accent: Color(0xFFEE7799), hi: Color(0xFFFF99BB), lo: Color(0xFFDD5577), on: Color(0xFFFFFFFF));
-  static const qtrue = Brand(accent: Color(0xFF9988FF), hi: Color(0xFFBBAAFF), lo: Color(0xFF7766DD), on: Color(0xFF0B0C0E), flat: true);
-  static const sail = Brand(accent: Color(0xFFFF8855), hi: Color(0xFFFF9966), lo: Color(0xFFCC6633), on: Color(0xFF0B0C0E));
-  static const slate = Brand(accent: Color(0xFFBBCCDD), hi: Color(0xFFCCDDEE), lo: Color(0xFF8899AA), on: Color(0xFF0B0C0E));
-  static const hold = Brand(accent: Color(0xFFBB6622), hi: Color(0xFFDD7733), lo: Color(0xFFAA4400), on: Color(0xFF0B0C0E));
-  static const cove = Brand(accent: Color(0xFF2277EE), hi: Color(0xFF3399FF), lo: Color(0xFF0066CC), on: Color(0xFF0B0C0E));
-  static const aria = Brand(accent: Color(0xFFFFDD44), hi: Color(0xFFFFDD66), lo: Color(0xFFCCBB44), on: Color(0xFF0B0C0E));
-  static const qmint = Brand(accent: Color(0xFF33BB55), hi: Color(0xFF66CC66), lo: Color(0xFF228833), on: Color(0xFF0B0C0E));
-
+  static const tide = Brand(accent: tideAccent, hi: tideHi, lo: tideLo, on: tideOn);
+  static const deck = Brand(accent: deckAccent, hi: deckHi, lo: deckLo, on: deckOn);
+  static const beau = Brand(accent: beauAccent, hi: beauHi, lo: beauLo, on: beauOn);
+  static const qtrue = Brand(accent: qtrueAccent, hi: qtrueHi, lo: qtrueLo, on: qtrueOn);
+  static const sail = Brand(accent: sailAccent, hi: sailHi, lo: sailLo, on: sailOn);
+  static const slate = Brand(accent: slateAccent, hi: slateHi, lo: slateLo, on: slateOn);
+  static const hold = Brand(accent: holdAccent, hi: holdHi, lo: holdLo, on: holdOn);
+  static const cove = Brand(accent: coveAccent, hi: coveHi, lo: coveLo, on: coveOn);
+  static const aria = Brand(accent: ariaAccent, hi: ariaHi, lo: ariaLo, on: ariaOn);
+  static const qmint = Brand(accent: qmintAccent, hi: qmintHi, lo: qmintLo, on: qmintOn);
   /// The app's own green, for a space that is not a product.
   static const app = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
 
@@ -127,6 +123,17 @@ ThemeData brandTheme(BuildContext context, Brand brand) {
       secondaryContainer: brand.solid(0.2),
       onSecondaryContainer: brand.hi,
       tertiary: brand.accent,
+    ),
+    // Gradients are the default: a filled button in a product's view wears it.
+    filledButtonTheme: FilledButtonThemeData(
+      style: (t.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+        foregroundColor: WidgetStatePropertyAll(brand.on),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        backgroundBuilder: (context, states, child) => Ink(
+          decoration: BoxDecoration(gradient: states.contains(WidgetState.disabled) ? null : brand.grad, color: states.contains(WidgetState.disabled) ? C.surface : null),
+          child: child,
+        ),
+      ),
     ),
     progressIndicatorTheme: t.progressIndicatorTheme.copyWith(color: brand.accent),
   );
