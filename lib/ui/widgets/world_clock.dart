@@ -78,7 +78,7 @@ class WorldClockPins extends ValueNotifier<List<String>> {
       final v = saved?.$1;
       if (v is List) {
         final ids = [for (final x in v) if (worldCities.any((c) => c.id == '$x')) '$x'];
-        if (ids.isNotEmpty) value = ids.take(3).toList();
+        value = ids.take(3).toList();
       }
     } catch (_) {}
   }
@@ -90,7 +90,42 @@ class WorldClockPins extends ValueNotifier<List<String>> {
     } catch (_) {}
   }
 
+  bool has(String id) => value.contains(id);
+
+  /// BI26122701: pins go on the end, so the list reads in the order pinned. [drop] makes room when three are held.
+  Future<void> pin(AppDb db, String id, {String? drop}) => set(db, [...value.where((x) => x != drop && x != id), id]);
+
+  Future<void> unpin(AppDb db, String id) => set(db, value.where((x) => x != id).toList());
+
   List<WorldCity> get cities => [for (final id in value) ...worldCities.where((c) => c.id == id)];
+}
+
+/// BI26122701: pin or unpin from the tile itself. With three held, a fourth asks which one it replaces.
+Future<void> toggleWorldClockPin(BuildContext context, WorldCity city) async {
+  final db = AppScope.of(context).db;
+  final pins = WorldClockPins.instance;
+  if (pins.has(city.id)) return pins.unpin(db, city.id);
+  if (pins.value.length < 3) return pins.pin(db, city.id);
+  final drop = await showCenteredCard<String>(
+    context: context,
+    backgroundColor: C.bgRaised,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: Text('Replace which with ${city.city}?', style: T.title),
+        ),
+        for (final c in pins.cities)
+          ListTile(
+            key: Key('replace-pin-${c.id}'),
+            title: Text(c.city, style: T.w600(T.body2)),
+            onTap: () => Navigator.pop(ctx, c.id),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+  if (drop != null) await pins.pin(db, city.id, drop: drop);
 }
 
 /// The picker: every city, tick up to three.
@@ -133,9 +168,7 @@ Future<void> pickWorldClockPins(BuildContext context) async {
               padding: const EdgeInsets.all(12),
               child: FilledButton(
                 key: const Key('pins-save'),
-                onPressed: chosen.isEmpty
-                    ? null
-                    : () async {
+                onPressed: () async {
                         await WorldClockPins.instance.set(db, chosen);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
@@ -289,7 +322,15 @@ class _WorldClockSectionState extends State<WorldClockSection> {
   Widget build(BuildContext context) {
     final now = _now();
     final home = cityTimeAt(homeCity, now);
-    final main = WorldClockPins.instance.cities;
+    final services = AppScope.maybeOf(context);
+    if (services != null) WorldClockPins.instance.load(services.db);
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: WorldClockPins.instance,
+      builder: (context, _, _) => _section(context, now, home, WorldClockPins.instance.cities),
+    );
+  }
+
+  Widget _section(BuildContext context, DateTime now, CityTime home, List<WorldCity> main) {
     return Column(
       key: const Key('world-clock'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -341,9 +382,15 @@ class _AllClocksState extends State<_AllClocks> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<List<String>>(
+        valueListenable: WorldClockPins.instance,
+        builder: (context, _, _) => _list(context),
+      );
+
+  Widget _list(BuildContext context) {
     final now = (widget.now ?? DateTime.now)();
     final home = cityTimeAt(homeCity, now);
+    final pins = WorldClockPins.instance;
     const groups = [
       ('main', 'Working markets'),
       ('next', 'South Africa and Estonia'),
@@ -359,8 +406,14 @@ class _AllClocksState extends State<_AllClocks> {
       Text('Live local time, measured from Nairobi (${home.abbreviation}, ${home.utcLabel}).',
           style: T.small.copyWith(color: C.text3)),
     ];
+    if (pins.value.isNotEmpty) {
+      children.add(const SizedBox(height: 14));
+      children.add(const SectionLabel('Pinned'));
+      children.add(_ClockGrid(cities: pins.cities, now: now, home: home));
+    }
     for (final (g, label) in groups) {
-      final cities = worldCities.where((c) => c.group == g).toList();
+      final cities = worldCities.where((c) => c.group == g && !pins.has(c.id)).toList();
+      if (cities.isEmpty) continue;
       children.add(const SizedBox(height: 14));
       children.add(SectionLabel(label));
       children.add(_ClockGrid(cities: cities, now: now, home: home));
@@ -400,7 +453,7 @@ class _ClockGrid extends StatelessWidget {
 }
 
 /// BI26121607: one city, to Sconl's own drawing (16 Dec 2026, note nhp4gsildtm). The flag fills the top left corner with
-/// no gap and one rounded inner corner; the country's map fills the rest of the upper half; a dotted line; then the city,
+/// no gap and one rounded inner corner; the country's map fills the rest of the upper half; then the city,
 /// the time, and how far it is from Nairobi beside the zone. A tap opens the full detail unless [onTap] says otherwise.
 class WorldClockCard extends StatelessWidget {
   const WorldClockCard({super.key, required this.time, required this.home, this.onTap});
@@ -428,7 +481,9 @@ class WorldClockCard extends StatelessWidget {
           height: MediaQuery.textScalerOf(context).scale(style.fontSize!) * 1.2,
           child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(s, key: key, maxLines: 1, style: style.copyWith(height: 1.2))),
         );
-    return Semantics(
+    final pinnable = city.id != homeCity.id && AppScope.maybeOf(context) != null;
+    final pinned = WorldClockPins.instance.has(city.id);
+    final card = Semantics(
       button: true,
       label: '${city.city}, $clock, ${differenceLabel(time.offset, home.offset)}',
       onTap: onTap ?? () => _detail(context),
@@ -440,6 +495,7 @@ class WorldClockCard extends StatelessWidget {
         child: InkWell(
           key: Key('world-clock-card-${city.id}'),
           onTap: onTap ?? () => _detail(context),
+          onLongPress: pinnable ? () => toggleWorldClockPin(context, city) : null,
           child: Container(
             foregroundDecoration: BoxDecoration(borderRadius: const BorderRadius.all(radius), border: Border.all(color: C.border)),
             child: LayoutBuilder(builder: (context, box) {
@@ -464,7 +520,7 @@ class WorldClockCard extends StatelessWidget {
                     ),
                   ]),
                 ),
-                SizedBox(key: Key('world-clock-dots-${city.id}'), height: 9, child: const CustomPaint(painter: _DotsPainter())),
+                const SizedBox(height: 9),
                 Padding(
                   padding: EdgeInsets.fromLTRB(w * 0.1, 1, 6, 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -480,6 +536,26 @@ class WorldClockCard extends StatelessWidget {
         ),
       ),
     );
+    if (!pinnable) return card;
+    return Stack(children: [
+      card,
+      Positioned(
+        right: 0,
+        top: 0,
+        child: Tooltip(
+          message: pinned ? 'Unpin ${city.city}' : 'Pin ${city.city}',
+          child: InkWell(
+            key: Key('world-clock-pin-${city.id}'),
+            customBorder: const CircleBorder(),
+            onTap: () => toggleWorldClockPin(context, city),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 14, color: pinned ? C.text : C.text3),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 
   void _detail(BuildContext context) {
@@ -539,19 +615,3 @@ const _flagFocus = <String, Alignment>{
 
 /// Countries too small to see at the usual width are drawn closer.
 const _mapSpan = <String, double>{'kuwait': 9, 'doha': 7};
-
-/// The dotted line between the map and the clock.
-class _DotsPainter extends CustomPainter {
-  const _DotsPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = C.text2;
-    final n = ((size.width - 16) / 7).floor().clamp(2, 200);
-    for (var i = 0; i <= n; i++) {
-      canvas.drawCircle(Offset(8 + (size.width - 16) * i / n, size.height / 2), 1.1, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DotsPainter o) => false;
-}

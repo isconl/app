@@ -92,13 +92,13 @@ void main() {
       final card = t.getRect(find.byKey(const Key('world-clock-card-dubai')));
       final flag = t.getRect(find.byKey(const Key('world-clock-flag-dubai')));
       final map = t.getRect(find.byKey(const Key('country-map-dubai')));
-      final dots = t.getRect(find.byKey(const Key('world-clock-dots-dubai')));
       final time = t.getRect(find.byKey(const Key('world-clock-time-dubai')));
       final diff = t.getRect(find.byKey(const Key('world-clock-diff-dubai')));
       expect(flag.topLeft, card.topLeft, reason: 'the flag sits in the corner with no gap');
       expect(flag.width / card.width, closeTo(0.42, 0.01));
       expect(map.width, card.width);
-      expect(map.bottom <= dots.top && dots.bottom < time.top && time.bottom <= diff.top, isTrue);
+      expect(map.bottom < time.top && time.bottom <= diff.top, isTrue);
+      expect(find.byKey(const Key('world-clock-dots-dubai')), findsNothing, reason: 'no dotted line (BI26122701)');
       expect(find.text('9:06'), findsOneWidget);
       expect(find.text('+1h  GST'), findsOneWidget);
       expect(find.bySemanticsLabel('Dubai, 9:06, 1 h ahead of Nairobi'), findsOneWidget);
