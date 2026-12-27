@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/cdm/cdm_cache.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_cache.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// BI26092620: the version-keyed offline cache, against a real (ffi) sqlite.

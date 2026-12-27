@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../study/cdm/cdm_cache.dart';
+import '../features/spark/data/cdm/cdm_cache.dart';
 import '../util/big_json.dart';
 import 'cursor_safe.dart';
 import 'vault_mirror.dart';

@@ -16,7 +16,7 @@ import '../../data/notes_analytics.dart';
 import '../../theme.dart';
 import 'common.dart' show Pill;
 import '../../util/fmt.dart' as fmt;
-import '../views/study_notes_view.dart' show openStudyNotes;
+import '../../features/spark/screens/study_notes_view.dart' show openStudyNotes;
 
 const _spaceColors = [
   Color(0xFF3FB950), Color(0xFF58A6FF), Color(0xFFD29922), Color(0xFFBC8CFF),

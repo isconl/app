@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
-import 'package:isconl/services/course_standard.dart';
-import 'package:isconl/ui/views/course_standards_view.dart';
+import 'package:isconl/features/spark/data/course_standard.dart';
+import 'package:isconl/features/spark/screens/course_standards_view.dart';
 
 import 'support/test_services.dart';
 

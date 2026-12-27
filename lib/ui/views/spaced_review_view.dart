@@ -5,7 +5,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../../util/spaced_review.dart';
 import '../widgets/common.dart';
-import 'learning.dart' show LessonScreen;
+import '../../features/spark/screens/learning.dart' show LessonScreen;
 
 /// The module text for a review item, from the offline cache first.
 Future<String> lessonContent(AppServices services, ReviewItem item) async {

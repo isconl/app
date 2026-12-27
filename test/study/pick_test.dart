@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/pick/index_cache.dart';
-import 'package:isconl/study/pick/models.dart';
-import 'package:isconl/study/pick/profile.dart';
-import 'package:isconl/study/pick/scorer.dart';
+import 'package:isconl/features/spark/data/pick/index_cache.dart';
+import 'package:isconl/features/spark/data/pick/models.dart';
+import 'package:isconl/features/spark/data/pick/profile.dart';
+import 'package:isconl/features/spark/data/pick/scorer.dart';
 
 // Golden vectors: test/study/golden/*.json hold inputs and the expected order and reasons (the same files are loaded
 // into abacus as profile isconl.study@1). Run with UPDATE_GOLDEN=1 to rewrite `expect` after a reviewed change.

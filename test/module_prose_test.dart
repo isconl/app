@@ -124,5 +124,5 @@ void main() {
     final src = File('lib/ui/widgets/global_fab.dart').readAsStringSync();
     expect(src.contains("'Scroll to the top'"), isTrue);
     expect(src.contains('Icons.keyboard_double_arrow_up_rounded'), isTrue);
-    expect(File('lib/ui/views/learning.dart').readAsStringSync().contains('Icons.vertical_align_top_rounded'), isFalse);
+    expect(File('lib/features/spark/screens/learning.dart').readAsStringSync().contains('Icons.vertical_align_top_rounded'), isFalse);
   });}

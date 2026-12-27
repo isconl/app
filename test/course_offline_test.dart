@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/services/audio_downloads.dart';
-import 'package:isconl/services/course_offline.dart';
+import 'package:isconl/features/spark/data/course_offline.dart';
 
 void main() {
   group('assetFilesIn', () {

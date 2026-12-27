@@ -1,7 +1,7 @@
 // BI26121502: long press and drag to reorder the tracks; the order is kept.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/track_grid.dart';
 
 LearningGroup _g(int i) => LearningGroup.fromApi({

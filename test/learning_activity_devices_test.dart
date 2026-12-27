@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/console/console_mode.dart' show ConsoleKeyValue;
 import 'package:isconl/data/analytics.dart';
-import 'package:isconl/study/learning_activity.dart';
+import 'package:isconl/features/spark/data/learning_activity.dart';
 
 class _Mem implements ConsoleKeyValue {
   final m = <String, String>{};

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/services/course_standard.dart';
+import 'package:isconl/features/spark/data/course_standard.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/ui/status_chip.dart';
 import 'package:isconl/util/equicycle.dart';

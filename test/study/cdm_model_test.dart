@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/cdm/cdm_model.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_model.dart';
 
 /// BI26092620: the deck document model as the phone parses it.
 CdmDoc fixture() => CdmDoc.fromJsonString(File('test/fixtures/cdm_v3_module.json').readAsStringSync());

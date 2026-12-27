@@ -6,7 +6,7 @@ import '../../app_scope.dart';
 import '../../services/documents.dart';
 import '../../theme.dart';
 import '../../util/markdown.dart';
-import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as export_impl;
+import '../../features/spark/screens/learning_export_stub.dart' if (dart.library.io) '../../features/spark/screens/learning_export_native.dart' as export_impl;
 import 'common.dart';
 
 DocumentsApi _defaultApi(BuildContext context) => HubDocumentsApi(AppScope.of(context).api);

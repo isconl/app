@@ -5,7 +5,7 @@ import '../../app_scope.dart';
 import '../../services/account_register.dart';
 import '../../services/ledger_tools.dart';
 import '../../theme.dart';
-import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as export_impl;
+import '../../features/spark/screens/learning_export_stub.dart' if (dart.library.io) '../../features/spark/screens/learning_export_native.dart' as export_impl;
 import 'common.dart';
 import 'entity_logo.dart';
 

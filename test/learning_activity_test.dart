@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/learning_activity.dart';
+import 'package:isconl/features/spark/data/learning_activity.dart';
 
 void main() {
   group('LearningActivity (BI26112913)', () {

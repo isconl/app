@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';
-import 'package:isconl/services/course_standard.dart';
+import 'package:isconl/features/spark/data/course_standard.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/widgets/standard_tag.dart';
-import 'package:isconl/util/module_standard.dart';
+import 'package:isconl/features/spark/data/module_standard.dart';
 
 import 'support/test_services.dart';
 

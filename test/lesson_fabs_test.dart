@@ -9,7 +9,7 @@ import 'package:isconl/data/store.dart';
 import 'package:isconl/data/sync.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/widgets/brand.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/common.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

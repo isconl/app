@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/pick/models.dart';
-import 'package:isconl/study/pick/scorer.dart';
-import 'package:isconl/study/study_service.dart';
+import 'package:isconl/features/spark/data/pick/models.dart';
+import 'package:isconl/features/spark/data/pick/scorer.dart';
+import 'package:isconl/features/spark/data/study_service.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/widgets/study_pick_card.dart';
+import 'package:isconl/features/spark/widgets/study_pick_card.dart';
 
 void main() {
   Map<String, dynamic> sampleData() => {

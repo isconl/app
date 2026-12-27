@@ -11,7 +11,7 @@ import '../widgets/space_header.dart';
 import 'codex_books.dart';
 import 'ideas.dart';
 import 'journal.dart';
-import 'study_notes_view.dart';
+import '../../features/spark/screens/study_notes_view.dart';
 
 /// BI26092651 and BI26100207: Codex, "what you thought, and what you did about it".
 /// Journal and Ideas merged into one place, as on the web console on 16 Sep 2026

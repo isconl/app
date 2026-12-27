@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/learning.dart' show safeModuleTitle;
+import 'package:isconl/features/spark/screens/learning.dart' show safeModuleTitle;
 
 /// BI26100404: a module title is never "---".
 void main() {

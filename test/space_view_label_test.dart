@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/ispark_dashboard.dart';
+import 'package:isconl/features/spark/screens/ispark_dashboard.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 
 /// BI26121104 (Sconl, 11 Dec 2026): in rail mode every space names the view it is in, and the iSpark dashboard says

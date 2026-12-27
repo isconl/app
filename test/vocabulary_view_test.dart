@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/ui/views/vocabulary_view.dart';
-import 'package:isconl/util/study_search.dart';
+import 'package:isconl/features/spark/data/study_search.dart';
 
 void main() {
   final docs = [

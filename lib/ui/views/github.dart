@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
-import '../../services/study_extras.dart';
+import '../../features/spark/data/study_extras.dart';
 import '../widgets/common.dart';
-import '../widgets/study_extras.dart';
+import '../../features/spark/widgets/study_extras.dart';
 
 /// GitHub snapshot: repos, notifications, contribution map.
 class GithubView extends StatelessWidget {

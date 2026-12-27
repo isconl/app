@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/lesson_pictures.dart';
+import '../features/spark/data/lesson_pictures.dart';
 import '../theme.dart';
 import 'reader_prefs.dart';
-import 'study_search.dart' show glossaryLookup, glossaryReady;
+import '../features/spark/data/study_search.dart' show glossaryLookup, glossaryReady;
 import '../ui/widgets/pannable_table.dart';
 import 'section_marker.dart';
 

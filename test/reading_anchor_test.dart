@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/data/db.dart';
 import 'package:isconl/ui/views/continue_reading.dart';
-import 'package:isconl/ui/views/learning.dart' show ReadingBar;
+import 'package:isconl/features/spark/screens/learning.dart' show ReadingBar;
 import 'package:isconl/util/markdown.dart';
 
 import 'console/test_services.dart';

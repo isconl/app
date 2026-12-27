@@ -10,7 +10,7 @@ import 'package:isconl/ui/widgets/common.dart';
 void main() {
   test('no view under lib/ui/views builds its own green FloatingActionButton', () {
     final offenders = <String>[];
-    for (final f in Directory('lib/ui/views').listSync(recursive: true).whereType<File>()) {
+    for (final f in [...Directory('lib/ui/views').listSync(recursive: true), ...Directory('lib/features').listSync(recursive: true)].whereType<File>()) {
       if (!f.path.endsWith('.dart')) continue;
       final src = f.readAsStringSync();
       if (RegExp(r'FloatingActionButton\s*\(').hasMatch(src) ||

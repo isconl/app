@@ -15,7 +15,7 @@ import '../data/store.dart';
 import '../util/fmt.dart' as fmt;
 import 'alerts.dart';
 import 'close_feed.dart';
-import 'lesson_pictures.dart';
+import '../features/spark/data/lesson_pictures.dart';
 import 'notes_sync_worker.dart';
 import 'prefetch.dart';
 import 'session.dart';

@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/learning_activity.dart';
+import 'package:isconl/features/spark/data/learning_activity.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/views/ispark_dashboard.dart';
+import 'package:isconl/features/spark/screens/ispark_dashboard.dart';
 
 /// BI26112914: the dashboard draws every chart from a realistic month without overflow or error.
 void main() {

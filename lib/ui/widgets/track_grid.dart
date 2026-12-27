@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:kit_ui/kit_ui.dart' show KitTileLayout;
 
 import '../../data/tile_layouts.dart';
-import '../views/learning.dart';
+import '../../features/spark/screens/learning.dart';
 
 /// BI26101803: the Tracks tab as a deliberate rhythm. In track order: a full-width tile, then two square tiles side by
 /// side, then a full-width tile, and so on. A square left on its own at the end stretches to full width.

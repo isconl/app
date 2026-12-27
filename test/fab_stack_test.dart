@@ -57,7 +57,7 @@ void main() {
   // The module view: scroll-to-top is the primary, notes is a secondary (read from the source,
   // so a later edit cannot quietly put a second green button back).
   test('the module view puts its small buttons in the logo button fan, not a stack of its own', () {
-    final src = File('lib/ui/views/learning.dart').readAsStringSync();
+    final src = File('lib/features/spark/screens/learning.dart').readAsStringSync();
     // BI26120611 (Sconl, 6 Dec): notes, scroll to top, tutor and chat are the logo's four fan buttons on this view.
     expect(src.contains('FabStack('), isFalse);
     expect(src.contains('floatingActionButton:'), isFalse);
@@ -71,7 +71,7 @@ void main() {
   });
 
   test('no screen builds two raw floating buttons of its own', () {
-    for (final f in Directory('lib/ui/views').listSync().whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+    for (final f in [...Directory('lib/ui/views').listSync(), ...Directory('lib/features/spark/screens').listSync()].whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       final n = RegExp(r'\bFloatingActionButton\(|\bCircleFab\(').allMatches(f.readAsStringSync()).length;
       expect(n <= 1, isTrue, reason: '${f.path} builds $n raw floating buttons; use FabStack');
     }

@@ -19,7 +19,7 @@ import '../../services/note_attachments.dart';
 import '../../services/here.dart' show NoteLocation;
 import '../../theme.dart';
 import '../note_spot.dart';
-import '../views/study_notes_view.dart';
+import '../../features/spark/screens/study_notes_view.dart';
 import 'centered_card.dart';
 import 'note_attachments_strip.dart';
 import 'rich_note_controller.dart';

@@ -8,7 +8,7 @@ import '../../app_scope.dart';
 import '../../console/console_services.dart' show SnapshotKeyValue;
 import '../../services/come_back.dart';
 import '../../theme.dart';
-import '../views/learning.dart' show LessonScreen;
+import '../../features/spark/screens/learning.dart' show LessonScreen;
 import 'centered_card.dart';
 import 'common.dart';
 

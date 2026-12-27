@@ -9,8 +9,8 @@ import '../../console/console_mode.dart' show ConsoleKeyValue;
 import '../../console/console_services.dart' show SnapshotKeyValue;
 import '../../data/db.dart' show AppDb;
 import '../../theme.dart';
-import '../../util/study_search.dart';
-import 'learning.dart' show LearningGroup, LessonScreen;
+import '../../features/spark/data/study_search.dart';
+import '../../features/spark/screens/learning.dart' show LearningGroup, LessonScreen;
 
 /// BI26121331 (Sconl, 13 Dec 2026: "a dedicated view for vocabulary improvement, breaking down each such vocabulary,
 /// what it means, how it is used..."), architecture 13 Dec section 11.

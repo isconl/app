@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/trajectory/trajectory_model.dart';
-import 'package:isconl/study/trajectory/trajectory_view.dart';
+import 'package:isconl/features/spark/data/trajectory/trajectory_model.dart';
+import 'package:isconl/features/spark/data/trajectory/trajectory_view.dart';
 
 Map<String, dynamic> _block() => {
       'question': 'Will the handover happen by March?',

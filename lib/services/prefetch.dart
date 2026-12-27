@@ -3,9 +3,9 @@ import 'dart:async';
 import '../data/db.dart';
 import '../data/modules.dart';
 import '../util/fmt.dart' as fmt;
-import '../util/module_order.dart';
-import 'lesson_pictures.dart';
-import 'course_offline.dart';
+import '../features/spark/data/module_order.dart';
+import '../features/spark/data/lesson_pictures.dart';
+import '../features/spark/data/course_offline.dart';
 
 /// BI26100140: quietly download the next lessons of the courses being studied, so
 /// they open instantly offline. It only runs on an unmetered connection while the

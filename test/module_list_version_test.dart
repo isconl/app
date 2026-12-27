@@ -1,6 +1,6 @@
 // BI26110592: the list row's standard. The register's blank `-` came through as every module's version.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/util/module_standard.dart';
+import 'package:isconl/features/spark/data/module_standard.dart';
 
 void main() {
   const file = '20261006_medicine_surgery_med_human_anatomy_module_00_the_eleven_systems_v4_0_0.md';

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../services/small_actions.dart';
 import '../../theme.dart';
-import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as export_impl;
+import '../../features/spark/screens/learning_export_stub.dart' if (dart.library.io) '../../features/spark/screens/learning_export_native.dart' as export_impl;
 
 String _err(Object e) => '$e'.replaceFirst('ApiException(0): ', '').replaceFirst('Exception: ', '');
 

@@ -5,7 +5,7 @@ import 'package:isconl/app_scope.dart';
 import 'package:isconl/services/narration.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/shell.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/global_fab.dart';
 import 'package:isconl/util/reader_prefs.dart';
 

@@ -4,7 +4,7 @@ import 'package:kit_ui/kit_ui.dart';
 import '../../data/tile_layouts.dart';
 import '../../services/platform.dart';
 import '../../theme.dart';
-import '../views/learning_export_stub.dart' if (dart.library.io) '../views/learning_export_native.dart' as files;
+import '../../features/spark/screens/learning_export_stub.dart' if (dart.library.io) '../../features/spark/screens/learning_export_native.dart' as files;
 import 'centered_card.dart';
 import 'common.dart';
 

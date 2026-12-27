@@ -1,7 +1,7 @@
 // BI26113001: the reader's header carries the module number beside the course name, as the module list prints it.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/reader.dart';
 
 void main() {

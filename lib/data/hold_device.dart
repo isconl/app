@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
 
-import '../ui/views/learning_export_stub.dart' if (dart.library.io) '../ui/views/learning_export_native.dart' as export_impl;
+import '../features/spark/screens/learning_export_stub.dart' if (dart.library.io) '../features/spark/screens/learning_export_native.dart' as export_impl;
 import 'hold_device_stub.dart' if (dart.library.io) 'hold_device_io.dart' as dev;
 import 'hold_uploads.dart';
 

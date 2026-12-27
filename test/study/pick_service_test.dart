@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/data/db.dart';
-import 'package:isconl/study/pick/index_cache.dart';
-import 'package:isconl/study/pick/study_hash.dart';
-import 'package:isconl/study/study_service.dart';
+import 'package:isconl/features/spark/data/pick/index_cache.dart';
+import 'package:isconl/features/spark/data/pick/study_hash.dart';
+import 'package:isconl/features/spark/data/study_service.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/widgets/study_pick_card.dart';
+import 'package:isconl/features/spark/widgets/study_pick_card.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Map<String, dynamic> learning() => {

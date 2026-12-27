@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 
 void main() {
   test('publish date is read from the module or its manifest entry, else null', () {

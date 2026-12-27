@@ -1,6 +1,6 @@
 // BI26121402: a phone with no local sessions shows the same streak as the other phone, from the server's library.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/learning_activity.dart';
+import 'package:isconl/features/spark/data/learning_activity.dart';
 
 void main() {
   final now = DateTime(2026, 12, 14, 20);

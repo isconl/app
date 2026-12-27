@@ -1,7 +1,7 @@
 // BI26101803: the Tracks tab rhythm (wide, two squares, wide, ...) and the module list subtitle.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/track_grid.dart';
 
 LearningGroup _g(int i) => LearningGroup.fromApi({

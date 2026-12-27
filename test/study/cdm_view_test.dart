@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/cdm/cdm_model.dart';
-import 'package:isconl/study/cdm/cdm_view.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_model.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_view.dart';
 
 /// BI26092620: every v3 block kind draws, in a light and a dark theme, and the
 /// edge cases (unknown kind, bad LaTeX, hidden answers, author-only content) behave.

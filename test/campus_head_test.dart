@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/ui/views/campus_view.dart';
-import 'package:isconl/ui/views/learning.dart' show LearningGroup;
+import 'package:isconl/features/spark/screens/campus_view.dart';
+import 'package:isconl/features/spark/screens/learning.dart' show LearningGroup;
 
 // BI26122364 (Sconl, 23 Dec 2026): Campus opens on where he left off, track progress and search.
 void main() {

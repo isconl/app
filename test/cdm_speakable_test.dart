@@ -1,6 +1,6 @@
 ﻿
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/study/cdm/cdm_model.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_model.dart';
 
 void main() {
   test('a deck document becomes plain reading text, author-only blocks left out', () {

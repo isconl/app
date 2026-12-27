@@ -11,7 +11,7 @@ import 'package:file/local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/services/lesson_pictures.dart';
+import 'package:isconl/features/spark/data/lesson_pictures.dart';
 import 'package:isconl/util/markdown.dart';
 
 const _clearDark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path d="M10 50H190" stroke="#000" stroke-width="6"/></svg>';

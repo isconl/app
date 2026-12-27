@@ -14,7 +14,7 @@ import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/reader.dart';
 import 'channel_subs.dart' show DeckBoardScreen, DeckDraftScreen;
-import 'learning.dart' show LessonScreen;
+import '../../features/spark/screens/learning.dart' show LessonScreen;
 
 /// Shown when the server does not serve /api/read-later yet (hub answered 404).
 const readLaterNotServed = EmptyState('Read later is not on the server yet',

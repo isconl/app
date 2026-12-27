@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
-import 'package:isconl/ui/views/learning.dart';
-import 'package:isconl/ui/views/study_search_view.dart';
-import 'package:isconl/util/study_search.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
+import 'package:isconl/features/spark/screens/study_search_view.dart';
+import 'package:isconl/features/spark/data/study_search.dart';
 
 import 'support/test_services.dart';
 

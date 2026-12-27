@@ -13,13 +13,13 @@ import 'package:isconl/data/outbox.dart';
 import 'package:isconl/data/store.dart';
 import 'package:isconl/data/sync.dart';
 import 'package:isconl/data/vault_mirror.dart';
-import 'package:isconl/services/course_standard.dart';
+import 'package:isconl/features/spark/data/course_standard.dart';
 import 'package:isconl/services/narration.dart';
 import 'package:isconl/services/session.dart';
 import 'package:isconl/services/sms_ingest.dart';
 import 'package:isconl/services/updater.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _TestApiClient extends ApiClient {

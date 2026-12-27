@@ -6,7 +6,7 @@ import 'package:isconl/data/db.dart';
 import 'package:isconl/data/modules.dart';
 import 'package:isconl/data/store.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Future<ModuleLibrary> _library() async {

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/widgets/module_lifecycle.dart';
+import 'package:isconl/features/spark/widgets/module_lifecycle.dart';
 
 import 'support/test_services.dart';
 

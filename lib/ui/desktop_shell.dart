@@ -14,7 +14,7 @@ import 'widgets/sidebar_rail.dart';
 import 'widgets/vault_sync_banner.dart';
 import '../app_nav.dart';
 import 'app_route.dart';
-import 'views/learning.dart' show LessonScreen;
+import '../features/spark/screens/learning.dart' show LessonScreen;
 import 'view_history.dart';
 
 /// Desktop/wide-web chrome: sidebar | content | chat rail, matching

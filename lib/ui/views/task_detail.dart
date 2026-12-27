@@ -8,7 +8,7 @@ import '../shell.dart' show ShellAppBar;
 import '../../services/quill_extras.dart' show mentionsHeroImages;
 import '../widgets/common.dart';
 import '../widgets/quill_extras_widgets.dart';
-import '../widgets/study_extras.dart';
+import '../../features/spark/widgets/study_extras.dart';
 import '../widgets/task_delivery_section.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/task_delivery.dart';

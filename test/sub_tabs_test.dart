@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/views/codex.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/sub_tabs.dart';
 
 import 'support/test_services.dart';

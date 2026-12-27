@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/data/note_entries.dart';
 import 'package:isconl/ui/views/inbox_threads.dart';
 import 'package:isconl/ui/widgets/gap_column.dart';
-import 'package:isconl/util/study_search.dart';
+import 'package:isconl/features/spark/data/study_search.dart';
 
 // BI26122351, BI26122359, BI26122363 (Sconl, 23 Dec 2026).
 void main() {

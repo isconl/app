@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/util/markdown.dart';
-import 'package:isconl/util/study_search.dart';
+import 'package:isconl/features/spark/data/study_search.dart';
 
 void main() {
   test('lookup: own module first, then saved modules, case and plural do not matter', () {

@@ -24,7 +24,7 @@ void main() {
     const player = 'lib/ui/widgets/console_faces.dart';
     // The bottom bar and the desktop's side bar are navigation of their own, not subtabs.
     const bars = ['nav_bar.dart', 'sidebar_rail.dart'];
-    for (final f in Directory('lib/ui').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+    for (final f in [...Directory('lib/ui').listSync(recursive: true), ...Directory('lib/features').listSync(recursive: true)].whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       final s = f.readAsStringSync();
       if (f.path != rail && s.contains('StadiumBorder(')) wrong.add('${f.path}: a pill of its own; use Pill or Sz.buttonShape');
       if (f.path != player && !f.path.endsWith('sub_tabs.dart') && RegExp(r'(?<!sub)\bTabBar\(').hasMatch(s)) wrong.add('${f.path}: a tab bar of its own; use subTabBar');

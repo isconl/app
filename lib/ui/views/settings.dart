@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'ai_service_view.dart';
 import '../widgets/lights_out_card.dart';
 import '../widgets/sms_import_status.dart';
-import '../widgets/study_model_card.dart';
+import '../../features/spark/widgets/study_model_card.dart';
 import 'package:flutter/material.dart';
 import '../../console/console_services.dart' show ConsoleServices, LibraryPlayback;
 import '../widgets/privacy_veil.dart' show UiTips;

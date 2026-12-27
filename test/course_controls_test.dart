@@ -6,8 +6,8 @@ import 'package:isconl/api/client.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/data/module_ops.dart';
 import 'package:isconl/ui/widgets/common.dart';
-import 'package:isconl/ui/widgets/course_controls.dart';
-import 'package:isconl/ui/widgets/module_lifecycle.dart';
+import 'package:isconl/features/spark/widgets/course_controls.dart';
+import 'package:isconl/features/spark/widgets/module_lifecycle.dart';
 
 import 'support/test_services.dart';
 

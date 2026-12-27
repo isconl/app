@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/services/course_standard.dart';
-import 'package:isconl/ui/views/course_standards_view.dart' show coursesUsingArchetype;
+import 'package:isconl/features/spark/data/course_standard.dart';
+import 'package:isconl/features/spark/screens/course_standards_view.dart' show coursesUsingArchetype;
 
 void main() {
   test('lineDiff marks kept, removed and added lines in order', () {

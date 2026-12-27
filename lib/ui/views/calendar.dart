@@ -28,8 +28,8 @@ import '../../util/cycle_theme.dart' show rotationWord;
 import '../../services/notify_center.dart' show DbWeatherCache, NotifyCenter;
 import '../../services/weather.dart';
 import 'planning.dart' show PlanningView;
-import 'learning_export_stub.dart'
-    if (dart.library.io) 'learning_export_native.dart' as export_impl;
+import '../../features/spark/screens/learning_export_stub.dart'
+    if (dart.library.io) '../../features/spark/screens/learning_export_native.dart' as export_impl;
 
 /// BN26082504: which grid this view renders. Gregorian is the existing
 /// month grid (unchanged); Equicycle is Architect's own 28-day cycle, ported

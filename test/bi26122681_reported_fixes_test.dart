@@ -11,7 +11,7 @@ import 'package:isconl/data/outbox.dart';
 import 'package:isconl/services/narration.dart' show speakable;
 import 'package:isconl/services/session.dart';
 import 'package:isconl/util/markdown.dart';
-import 'package:isconl/util/module_order.dart';
+import 'package:isconl/features/spark/data/module_order.dart';
 
 import 'support/test_services.dart';
 

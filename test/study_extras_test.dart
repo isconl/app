@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isconl/services/study_extras.dart';
+import 'package:isconl/features/spark/data/study_extras.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/widgets/study_extras.dart';
+import 'package:isconl/features/spark/widgets/study_extras.dart';
 import 'package:isconl/util/markdown.dart';
 
 class FakeStudy implements StudyExtrasApi {

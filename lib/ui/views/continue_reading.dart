@@ -4,7 +4,7 @@ import '../../app_scope.dart';
 import '../../data/db.dart' show ReadingAnchor;
 import '../../theme.dart';
 import '../widgets/common.dart';
-import 'learning.dart' show LessonScreen;
+import '../../features/spark/screens/learning.dart' show LessonScreen;
 
 /// BI26100325: the Today card that resumes the most recent unfinished module at
 /// the block where it was left. Shows nothing when there is none.

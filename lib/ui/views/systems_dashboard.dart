@@ -9,15 +9,15 @@ import '../widgets/common.dart';
 import '../widgets/dashboard/dashboard.dart';
 import '../shell.dart' show SecondaryScreen;
 import '../../data/note_entries.dart';
-import '../../study/learning_activity.dart';
-import 'ispark_dashboard.dart' show StudyActivityView;
+import '../../features/spark/data/learning_activity.dart';
+import '../../features/spark/screens/ispark_dashboard.dart' show StudyActivityView;
 import 'slate.dart';
 import 'health_view.dart';
 import '../../services/health_metrics.dart';
 import '../../data/analytics.dart' show Analytics;
 import 'slate_decisions.dart';
 import 'social.dart';
-import 'study_notes_view.dart';
+import '../../features/spark/screens/study_notes_view.dart';
 import 'systems_dash_model.dart';
 
 /// BI26121004 (Sconl, 10 Dec: "the dashboard to be more deliberate with actual helpful stats"): the four figures he

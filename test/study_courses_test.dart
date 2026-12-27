@@ -17,7 +17,7 @@ import 'package:isconl/services/updater.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/nav_menu.dart';
 import 'package:isconl/ui/shell.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/widgets/brand.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

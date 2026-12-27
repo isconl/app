@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';
 import 'package:isconl/ui/views/codex.dart';
-import 'package:isconl/ui/views/learning.dart';
+import 'package:isconl/features/spark/screens/learning.dart';
 import 'package:isconl/ui/views/ops.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 

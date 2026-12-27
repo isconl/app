@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
-import '../../services/course_standard.dart';
+import '../../features/spark/data/course_standard.dart';
 import '../../theme.dart';
-import '../../util/module_standard.dart';
+import '../../features/spark/data/module_standard.dart';
 
 /// BI26101601: the quiet line at the foot of a module, `standard 4.5`. Amber with `older standard` when the
 /// module is below the current standard, and `standard unknown` when it carries no version. A tap on an

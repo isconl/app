@@ -12,8 +12,8 @@ import 'views/ops.dart';
 import 'views/planning.dart';
 import 'views/systems_dash_model.dart';
 import 'widgets/common.dart';
-import '../services/course_standard.dart';
-import 'views/course_standards_view.dart';
+import '../features/spark/data/course_standard.dart';
+import '../features/spark/screens/course_standards_view.dart';
 
 /// BI26092622: one succinct, very subtle piece of status after a view's title in the app bar.
 /// Tapping it opens a dedicated page for that status. A view declares its chip through a

@@ -20,7 +20,7 @@ import '../views/ideas.dart';
 import '../views/inbox.dart';
 import '../views/jira.dart';
 import '../views/journal.dart';
-import '../views/learning.dart';
+import '../../features/spark/screens/learning.dart';
 import '../views/media_view.dart';
 import '../views/notifications.dart';
 import '../views/outbox_view.dart';

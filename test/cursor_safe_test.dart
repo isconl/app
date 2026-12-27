@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/data/cursor_safe.dart';
 import 'package:isconl/data/db.dart';
-import 'package:isconl/study/cdm/cdm_cache.dart';
+import 'package:isconl/features/spark/data/cdm/cdm_cache.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Android's CursorWindow default, 2 MB.

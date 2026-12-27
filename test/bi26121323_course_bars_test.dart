@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:isconl/study/learning_activity.dart';
-import 'package:isconl/ui/views/ispark_dashboard.dart';
+import 'package:isconl/features/spark/data/learning_activity.dart';
+import 'package:isconl/features/spark/screens/ispark_dashboard.dart';
 
 void main() {
   test('a course bar takes its track colour; only the top five are drawn', () {
