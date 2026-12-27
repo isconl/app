@@ -1,5 +1,5 @@
 // BI26122543 (Sconl, 25 Dec 2026): the beta pill on every product space, the header's buttons in the product's colour,
-// three buttons at most, a personal and a business side in QFloat, and QTrue where QProw sat.
+// three buttons at most, a personal and a business side in QMint, and QTrue where QProw sat.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +14,7 @@ import 'package:isconl/ui/views/notifications.dart';
 import 'package:isconl/ui/views/practice.dart';
 import 'package:isconl/ui/views/product_pane.dart';
 import 'package:isconl/ui/views/projects.dart';
-import 'package:isconl/ui/views/qfloat_side.dart';
+import 'package:isconl/ui/views/qmint_side.dart';
 import 'package:isconl/ui/widgets/space_header.dart';
 
 import 'support/test_services.dart';
@@ -68,8 +68,8 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SpaceViewLabel(space: 'QBill', destination: 'Transactions', brand: Brand.float, status: ProductStatus.owner,
-            search: SpaceHeaderButtons(brand: Brand.float, actions: const [
+        body: SpaceViewLabel(space: 'QMint', destination: 'Transactions', brand: Brand.qmint, status: ProductStatus.owner,
+            search: SpaceHeaderButtons(brand: Brand.qmint, actions: const [
               SpaceSquircle(icon: Icons.add, tip: 'One', onTap: _nothing),
               SpaceSquircle(icon: Icons.remove, tip: 'Two', onTap: _nothing),
             ], search: SpaceSearchButton(hint: 'Search', onTap: _nothing))),
@@ -146,7 +146,7 @@ void main() {
     expect(find.byType(OutlinedButton), findsNothing);
   });
 
-  group('QBill, one side at a time', () {
+  group('QMint, one side at a time', () {
     final month = nairobiMonth(DateTime.now());
     Map<String, dynamic> acc(String id, String name, num bal, {String note = '-', String type = 'bank', String cur = 'KES'}) =>
         {'ID': id, 'NAME': name, 'TYPE': type, 'INSTITUTION': 'A Bank', 'CURRENCY': cur, 'BALANCE': '$bal', 'NOTE': note, 'ASOF': '-'};
@@ -218,18 +218,18 @@ void main() {
 
     testWidgets('Personal and Business sit beside the search; each shows only its own, and pressing again goes back', (t) async {
       await pump(t, [mine, mine2, firm, unsaid]);
-      expect(find.byKey(const Key('qfloat-personal')), findsOneWidget);
-      await t.tap(find.byKey(const Key('qfloat-business')));
+      expect(find.byKey(const Key('qmint-personal')), findsOneWidget);
+      await t.tap(find.byKey(const Key('qmint-business')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('side-business')), findsOneWidget);
       expect(find.text('Firm account'), findsOneWidget);
       expect(find.text('Own wallet'), findsNothing);
       expect(find.textContaining('Unsaid account'), findsOneWidget, reason: 'an unsorted account is named, not counted');
-      await t.tap(find.byKey(const Key('qfloat-personal')));
+      await t.tap(find.byKey(const Key('qmint-personal')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.text('Own wallet'), findsOneWidget);
       expect(find.text('Firm account'), findsNothing);
-      await t.tap(find.byKey(const Key('qfloat-personal')));
+      await t.tap(find.byKey(const Key('qmint-personal')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('side-personal')), findsNothing);
       await end(t);
@@ -237,7 +237,7 @@ void main() {
 
     testWidgets('a side with no account says so', (t) async {
       await pump(t, [mine, unsaid]);
-      await t.tap(find.byKey(const Key('qfloat-business')));
+      await t.tap(find.byKey(const Key('qmint-business')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.text('No business accounts yet'), findsOneWidget);
       expect(find.byKey(const Key('side-sort')), findsOneWidget);

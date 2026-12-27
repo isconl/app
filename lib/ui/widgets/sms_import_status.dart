@@ -52,7 +52,7 @@ class SmsImportStatus extends StatelessWidget {
   }
 }
 
-/// Grant if needed, then import, and say what happened. One entry point for Settings and QFloat.
+/// Grant if needed, then import, and say what happened. One entry point for Settings and QMint.
 Future<String> runSmsImport(SmsIngest sms) async {
   if (sms.busy) return 'Already importing: ${sms.progressDone} of ${sms.progressTotal} so far';
   if (!sms.granted) {
@@ -115,7 +115,7 @@ class SmsAllowGuide extends StatelessWidget {
       );
 }
 
-/// BI26121221: QFloat's dedicated SMS import: one button, what it last did, its progress, and the steps to allow SMS
+/// BI26121221: QMint's dedicated SMS import: one button, what it last did, its progress, and the steps to allow SMS
 /// when Android refuses.
 class SmsImportCard extends StatelessWidget {
   const SmsImportCard({super.key, required this.sms, required this.onImport});

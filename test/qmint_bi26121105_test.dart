@@ -5,7 +5,7 @@ import 'package:isconl/services/ledger_tools.dart';
 import 'package:isconl/services/mpesa.dart';
 import 'package:isconl/services/sms_ingest.dart';
 import 'package:isconl/theme.dart';
-import 'package:isconl/ui/views/qfloat_tabs.dart';
+import 'package:isconl/ui/views/qmint_tabs.dart';
 import 'package:isconl/ui/widgets/ledger_visuals.dart';
 import 'package:isconl/ui/widgets/speed_dial.dart';
 

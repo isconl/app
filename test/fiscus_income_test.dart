@@ -1,4 +1,4 @@
-// BI26121390: QFloat income by stream and product from fiscus, the settlement check, and the empty state.
+// BI26121390: QMint income by stream and product from fiscus, the settlement check, and the empty state.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isconl/app_scope.dart';

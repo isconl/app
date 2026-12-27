@@ -3111,7 +3111,7 @@ class _ChangeNotesPillState extends State<ChangeNotesPill> {
 const sconlProducts = [
   'tide', 'sail', 'slate', 'deck', 'cove', 'beau', 'aria', 'fiscus', 'nonius', 'rebus', 'capstan', 'stylus',
   'isconl', 'qprow', 'xkeel', 'leaflet', 'abacus', 'portus',
-  'qsail', 'qtide', 'qdeck', 'qfloat', 'qbeau', 'xcove', 'xslate', 'xhold', 'ispark', 'isignal',
+  'qsail', 'qtide', 'qdeck', 'qmint', 'qbill', 'qfloat', 'qbeau', 'xcove', 'xslate', 'xhold', 'ispark', 'isignal',
 ];
 final _productRe = RegExp('\\b(${sconlProducts.join('|')})\\b', caseSensitive: false);
 

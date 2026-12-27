@@ -434,7 +434,7 @@ class ActivityPage extends StatelessWidget {
   final String title;
   final List<ActivityEntry> entries;
 
-  /// Cards above the summary (iSpark's Now card, QFloat's SMS import).
+  /// Cards above the summary (iSpark's Now card, QMint's SMS import).
   final List<Widget> top;
 
   /// Cards between the summary and the timeline.

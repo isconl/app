@@ -17,8 +17,8 @@ import '../widgets/common.dart';
 import '../widgets/net_worth_chart.dart';
 import '../../services/ledger_tools.dart' show realAccounts;
 import 'ledger_tools.dart';
-import 'qfloat_side.dart';
-import 'qfloat_tabs.dart';
+import 'qmint_side.dart';
+import 'qmint_tabs.dart';
 import '../widgets/ledger_visuals.dart';
 import '../widgets/sms_import_status.dart';
 import '../widgets/global_fab.dart';
@@ -49,8 +49,8 @@ class _FinanceViewState extends State<FinanceView> {
       });
 
   List<Widget> get _sideButtons => [
-        SpaceSquircle(key: const Key('qfloat-personal'), icon: Icons.person_rounded, tip: 'Personal', on: _side == BookSide.personal, onTap: () => _pickSide(BookSide.personal)),
-        SpaceSquircle(key: const Key('qfloat-business'), icon: Icons.storefront_rounded, tip: 'Business', on: _side == BookSide.business, onTap: () => _pickSide(BookSide.business)),
+        SpaceSquircle(key: const Key('qmint-personal'), icon: Icons.person_rounded, tip: 'Personal', on: _side == BookSide.personal, onTap: () => _pickSide(BookSide.personal)),
+        SpaceSquircle(key: const Key('qmint-business'), icon: Icons.storefront_rounded, tip: 'Business', on: _side == BookSide.business, onTap: () => _pickSide(BookSide.business)),
       ];
 
   /// The accounts the open side may read, or null for the whole book.
@@ -96,14 +96,14 @@ class _FinanceViewState extends State<FinanceView> {
   }
 
   /// BI26121105 (Sconl, 11 Dec 2026: "the fab to be designed well with four secondary fabs, the notes, chat, receipt
-  /// etc instead of two items"): QFloat adds its two money actions to the logo button's fan, so the one button on
+  /// etc instead of two items"): QMint adds its two money actions to the logo button's fan, so the one button on
   /// screen opens four: the pen, add a transaction, capture a receipt and the chat. No second button competes with it
   /// on the rail's corner. Paste a message and the SMS import live in Activity.
   void _publishFabExtras() {
     if (!mounted) return;
     GlobalFab.instance.setExtras(this, [
-      GlobalFabExtra(icon: Icons.add_rounded, tip: 'Add a transaction', key: const Key('qfloat-add'), onTap: () => _addTxSheet(context)),
-      GlobalFabExtra(icon: Icons.receipt_long_rounded, tip: 'Capture a receipt', key: const Key('qfloat-receipt'), onTap: () => _captureReceipt(context)),
+      GlobalFabExtra(icon: Icons.add_rounded, tip: 'Add a transaction', key: const Key('qmint-add'), onTap: () => _addTxSheet(context)),
+      GlobalFabExtra(icon: Icons.receipt_long_rounded, tip: 'Capture a receipt', key: const Key('qmint-receipt'), onTap: () => _captureReceipt(context)),
     ]);
   }
 
@@ -144,7 +144,7 @@ class _FinanceViewState extends State<FinanceView> {
           controller: _tabs,
           onSearch: (ctx) => _openSearch(ctx),
           tabs: [
-            // BI26121221: the dedicated SMS import sits at the top of QFloat's landing view.
+            // BI26121221: the dedicated SMS import sits at the top of QMint's landing view.
             SpaceTab('Overview', _financeTab(services, (ctx, fin) => _side != null ? _sideOverview(fin) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   SmsImportCard(sms: services.sms, onImport: () => _importSms(ctx)),
                   _overviewBody(ctx, fin),
@@ -154,8 +154,8 @@ class _FinanceViewState extends State<FinanceView> {
             // BI26121105: the Assets and Activity slots were empty screens.
             SpaceTab('Assets', _financeTab(services, (ctx, fin) => _side != null
                 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sideOverview(fin, flows: false), const SizedBox(height: Sz.gap), _whole('Things you own and ventures are')])
-                : QFloatAssets(fin: fin, api: services.api)), actions: _sideButtons),
-            SpaceTab('Activity', _financeTab(services, (ctx, fin) => _side != null ? _whole('The import, bills, expected income and findings are') : QFloatActivity(
+                : QMintAssets(fin: fin, api: services.api)), actions: _sideButtons),
+            SpaceTab('Activity', _financeTab(services, (ctx, fin) => _side != null ? _whole('The import, bills, expected income and findings are') : QMintActivity(
                   fin: fin,
                   api: services.api,
                   sms: services.sms,
@@ -176,7 +176,7 @@ class _FinanceViewState extends State<FinanceView> {
     return id;
   }
 
-  /// BI26121105: the SMS import from QFloat, with its result said plainly; progress shows in Activity and on the dial.
+  /// BI26121105: the SMS import from QMint, with its result said plainly; progress shows in Activity and on the dial.
   Future<void> _importSms(BuildContext context) async {
     final services = AppScope.of(context);
     toast(context, services.sms.busy ? 'Import running, progress in Activity' : 'Importing M-Pesa messages');
@@ -206,7 +206,7 @@ class _FinanceViewState extends State<FinanceView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // BI26112930: QFloat's dashboard. The square is net worth, the number everything here moves, with runway
+        // BI26112930: QMint's dashboard. The square is net worth, the number everything here moves, with runway
         // beneath; beside it this month's money in and out; the strip is net flow, savings rate and the accounts held.
         _dashboard(fin, currency, net, month, accounts),
         // BI26121333: net worth over time, rebuilt from the ledger's movements, with in, out, fees and the share kept.
@@ -296,7 +296,7 @@ class _FinanceViewState extends State<FinanceView> {
       padding: const EdgeInsets.only(bottom: 12),
       child: SpaceDashboard(
         layout: DashLayout.mirror,
-        key: const Key('qfloat-dashboard'),
+        key: const Key('qmint-dashboard'),
         hero: DashHero(
           main: DashStat(
             label: 'Net worth',

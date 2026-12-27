@@ -94,7 +94,7 @@ class _NotificationsViewState extends State<NotificationsView> {
             SpaceViewLabel(
               space: 'Hub',
               destination: 'Alertx',
-              search: SpaceHeaderButtons(brand: Brand.float, actions: [
+              search: SpaceHeaderButtons(brand: Brand.qmint, actions: [
                 SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
                 SpaceSquircle(
                   key: const ValueKey('notices-settings'),

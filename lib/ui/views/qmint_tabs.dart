@@ -15,8 +15,8 @@ import '../widgets/ledger_visuals.dart';
 import '../widgets/sms_import_status.dart';
 import 'ledger_tools.dart';
 
-/// BI26121105 (Sconl, 11 Dec 2026: "design and implement assets and activities views" in QFloat). Two destinations
-/// that were empty slots on the QFloat rail:
+/// BI26121105 (Sconl, 11 Dec 2026: "design and implement assets and activities views" in QMint). Two destinations
+/// that were empty slots on the QMint rail:
 ///
 ///  * Assets: what he owns. Net worth on top, then where it sits (accounts by type as one bar), the accounts, the
 ///    things he owns (possessions, by category, with their value), and the ventures.
@@ -78,16 +78,16 @@ class _Card extends StatelessWidget {
   }
 }
 
-class QFloatAssets extends StatefulWidget {
-  const QFloatAssets({super.key, required this.fin, required this.api});
+class QMintAssets extends StatefulWidget {
+  const QMintAssets({super.key, required this.fin, required this.api});
   final Map<String, dynamic> fin;
   final ApiClient api;
 
   @override
-  State<QFloatAssets> createState() => _QFloatAssetsState();
+  State<QMintAssets> createState() => _QMintAssetsState();
 }
 
-class _QFloatAssetsState extends State<QFloatAssets> {
+class _QMintAssetsState extends State<QMintAssets> {
   late Future<List<Possession>> _possessions;
   late Future<List<Venture>> _ventures;
 
@@ -294,8 +294,8 @@ class _QFloatAssetsState extends State<QFloatAssets> {
   }
 }
 
-class QFloatActivity extends StatefulWidget {
-  const QFloatActivity({super.key, required this.fin, required this.api, required this.sms, required this.onImport, required this.onOpenTx, this.onPaste});
+class QMintActivity extends StatefulWidget {
+  const QMintActivity({super.key, required this.fin, required this.api, required this.sms, required this.onImport, required this.onOpenTx, this.onPaste});
   final Map<String, dynamic> fin;
   final ApiClient api;
   final SmsIngest sms;
@@ -306,10 +306,10 @@ class QFloatActivity extends StatefulWidget {
   final void Function(Tx) onOpenTx;
 
   @override
-  State<QFloatActivity> createState() => _QFloatActivityState();
+  State<QMintActivity> createState() => _QMintActivityState();
 }
 
-class _QFloatActivityState extends State<QFloatActivity> {
+class _QMintActivityState extends State<QMintActivity> {
   late Future<List<Map<String, dynamic>>> _insights;
 
   @override
@@ -588,7 +588,7 @@ class _QFloatActivityState extends State<QFloatActivity> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: ActivityCard(
-          key: const Key('qfloat-activity-summary'),
+          key: const Key('qmint-activity-summary'),
           title: 'Money activity',
           caption: '${txs.length} transaction${txs.length == 1 ? '' : 's'} on ${weights.length} day${weights.length == 1 ? '' : 's'} · $nIn in, $nOut out',
           child: ActivityHeatmap(weights: weights, today: DateTime.now(), weeks: 13),

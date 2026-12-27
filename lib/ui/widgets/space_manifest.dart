@@ -58,7 +58,7 @@ const Map<String, String> spaceTitles = {
   'projects-platform': 'xKeel',
   'rhythm': 'Rhythm',
   'study': 'iSpark',
-  'ledger': 'QBill',
+  'ledger': 'QMint',
   'codex': 'Codex',
   'settings': 'Settings',
   'hold': 'xHold',

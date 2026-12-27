@@ -12,7 +12,7 @@ import 'leads_view.dart';
 /// QBeau (Channels) covers every kind of relationship, so it leads with his circles by ring; QTide (Work) is the CRM.
 /// Both open the product itself in the in-app browser tab, the way the app grid does (BI26111903).
 class ProductPane extends StatelessWidget {
-  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false, this.brand = Brand.float, this.status, this.opens = true});
+  const ProductPane({super.key, required this.name, required this.host, required this.line, required this.icon, this.rings = const [], this.leads = false, this.brand = Brand.qmint, this.status, this.opens = true});
 
   /// BI26122543: where the product stands, shown beside its name.
   final ProductStatus? status;

@@ -1,4 +1,4 @@
-/// BI26121390: QFloat's income by stream and product, from fiscus (ledger canon 13 Dec 2026, section 3 step 6).
+/// BI26121390: QMint's income by stream and product, from fiscus (ledger canon 13 Dec 2026, section 3 step 6).
 ///
 /// Reads hub `GET /api/fiscus/income/summary`, a proxy of fiscus `/v1/income/summary`:
 /// `{"currency": "KES", "period": "2026-12",

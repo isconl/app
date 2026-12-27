@@ -92,7 +92,7 @@ void main() {
       asked++;
       return asked > 1;
     })));
-    expect(find.text('QBill is private'), findsOneWidget);
+    expect(find.text('QMint is private'), findsOneWidget);
     expect(find.textContaining('KES'), findsNothing);
     expect(api.summaryCalls, 0);
     await t.tap(find.byKey(const Key('ledger-unlock')));

@@ -186,13 +186,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       navVisible(t);
     }
-    // Life, QFloat (the note was taken there), with the logo's fan opened then a tab switched: nav, sub-tabs and the
+    // Life, QMint (the note was taken there), with the logo's fan opened then a tab switched: nav, sub-tabs and the
     // space rail all still on screen.
     await tester.tap(find.bySemanticsLabel('Personal').first);
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('QBill').first);
+    await tester.tap(find.text('QMint').first);
     await tester.pump(const Duration(milliseconds: 600));
-    navVisible('QBill');
+    navVisible('QMint');
     await tester.tap(find.byKey(const Key('gfab-logo')));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.bySemanticsLabel('Work').first);

@@ -1,7 +1,7 @@
-/// BI26121333: net worth over time on QFloat's overview, with the same ranges as the mental state chart (7d, 28d, 84d,
+/// BI26121333: net worth over time on QMint's overview, with the same ranges as the mental state chart (7d, 28d, 84d,
 /// 1y, 10y), and beneath it what moved over the range: money in, money out, fees and the share kept. The line is
 /// rebuilt from the ledger's movements (lib/services/net_worth.dart), read once and kept on the phone, so it draws
-/// offline. Sits inside QFloat's privacy veil.
+/// offline. Sits inside QMint's privacy veil.
 library;
 
 import 'dart:math' as math;

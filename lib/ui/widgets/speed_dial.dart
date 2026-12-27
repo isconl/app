@@ -16,7 +16,7 @@ class SpeedDialAction {
   final bool busy;
 }
 
-/// BI26121105 (Sconl, 11 Dec 2026, on QFloat: "the fab to be designed well with four secondary fabs ... think through
+/// BI26121105 (Sconl, 11 Dec 2026, on QMint: "the fab to be designed well with four secondary fabs ... think through
 /// the interaction of the fab with the rail"). The space's own button sits on the logo button's centre line, one slot
 /// above it ([ViewFab.right], [ViewFab.bottom]), so the two never overlap whether the bottom bar or the side rail is
 /// showing. Tapping it fans out the space's actions upward with their labels on the left, over a dimmed page that

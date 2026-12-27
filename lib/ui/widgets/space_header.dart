@@ -571,7 +571,7 @@ class SpaceViewLabel extends StatelessWidget {
             ),
           ),
         ),
-        if (status != null) ...[const SizedBox(width: 8), StatusPill(status!, brand: brand ?? Brand.float)],
+        if (status != null) ...[const SizedBox(width: 8), StatusPill(status!, brand: brand ?? Brand.qmint)],
           ]),
         ),
         if (search != null) ...[const SizedBox(width: 10), search!],
@@ -625,7 +625,7 @@ class SpaceSearchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // BI26122543 (Sconl, 25 Dec 2026): the product's colour, border included. It was green everywhere (BI26121517).
-    final brand = this.brand ?? _HeaderBrand.of(context) ?? Brand.float;
+    final brand = this.brand ?? _HeaderBrand.of(context) ?? Brand.qmint;
     final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: brand.lo));
     return Tooltip(
       message: hint,

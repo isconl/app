@@ -260,7 +260,7 @@ class SmsIngest extends ChangeNotifier {
         await _saveKnown(known);
         if (stopped || rows.length < limit) break;
       }
-      // BI26121238: every account the messages show, with its balance, kept current in the ledger, so QFloat's
+      // BI26121238: every account the messages show, with its balance, kept current in the ledger, so QMint's
       // accounts, net position and runway follow the phone.
       if (parsedAll.isNotEmpty || movesAll.isNotEmpty) {
         phase = 'Updating accounts';
@@ -287,7 +287,7 @@ class SmsIngest extends ChangeNotifier {
     return accepted;
   }
 
-  /// The accounts seen in the last run, for the QFloat card (BI26121238).
+  /// The accounts seen in the last run, for the QMint card (BI26121238).
   List<MpesaAccountState> accounts = const [];
 
   /// Register accounts whose rolled balance disagreed with a balance an SMS stated, by account id.

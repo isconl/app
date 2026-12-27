@@ -58,7 +58,7 @@ const Map<String, Color> kitAppTints = {
   'sail': Color(0xFF3FB950), // green: the web
   'deck': Color(0xFFBC8CFF), // violet: documents
   'tide': Color(0xFF4FB0A5), // teal: conversations
-  'float': Color(0xFFD29922), // amber: money
+  'mint': Color(0xFFD29922), // amber: money
   'slate': Color(0xFFBBC5D1), // silver: slate's own accent
   'hold': Color(0xFF58A6FF), // blue: hold's own accent
   'aria': Color(0xFFE07BB0), // rose: video and courses

@@ -33,10 +33,10 @@ class Brand {
   static const hold = Brand(accent: Color(0xFF58A6FF), hi: Color(0xFF8CC2FF), lo: Color(0xFF3A7FCC), on: Color(0xFF0B0C0E));
 
   /// Float is green by Sconl's word: the app's own green, named so its views read a brand like the others.
-  static const float = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
+  static const qmint = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
 }
 
-/// Which brand a space wears, by the id it passes to `SpaceView`. QFloat (`ledger`) is absent because its colour is the
+/// Which brand a space wears, by the id it passes to `SpaceView`. QMint (`ledger`) is absent because its colour is the
 /// app's green, which is what a space with no entry wears.
 const Map<String, Brand> spaceBrands = {'tide': Brand.tide, 'deck': Brand.deck};
 
@@ -47,12 +47,12 @@ const Map<String, Brand> _headerBrands = {
   ...spaceBrands,
   'slate': Brand.slate,
   'hold': Brand.hold,
-  'ledger': Brand.float,
+  'ledger': Brand.qmint,
   'sail': Brand.sail,
   'beau': Brand.beau,
   'qtrue': Brand.qtrue,
 };
-Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.float;
+Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.qmint;
 
 /// The one pill a space wears.
 enum ProductStatus {
@@ -81,7 +81,7 @@ const Map<String, ProductStatus> spaceStatuses = {
 /// The one status pill, in the shape sail's Pro pill is drawn to (BV26122691): small capitals inside a hairline of the
 /// product's own gradient, no icon, no movement. Soon is quiet and flat.
 class StatusPill extends StatelessWidget {
-  const StatusPill(this.status, {super.key, this.brand = Brand.float});
+  const StatusPill(this.status, {super.key, this.brand = Brand.qmint});
   final ProductStatus status;
   final Brand brand;
 
