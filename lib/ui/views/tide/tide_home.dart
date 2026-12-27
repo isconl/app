@@ -29,11 +29,11 @@ part 'tide_approvals.dart';
 
 /// tide's brand, from sail's registry (dark theme): accent, accent 2, deep, and the gradient between them.
 class TideC {
-  static const accent = Color(0xFF06B6D4);
-  static const accent2 = Color(0xFF2DD4BF);
-  static const deep = Color(0xFF0891B2);
-  static const on = Color(0xFF032A2A);
-  static const grad = LinearGradient(colors: [accent, accent2]);
+  static const accent = Color(0xFF00BBDD);
+  static const accent2 = Color(0xFF33CCBB);
+  static const deep = Color(0xFF0099BB);
+  static const on = Color(0xFF112222);
+  static const grad = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent2, accent, deep], stops: [0, 0.52, 1]);
   static Color tint([double a = 0.14]) => accent.withValues(alpha: a);
 }
 

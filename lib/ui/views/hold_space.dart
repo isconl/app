@@ -14,6 +14,7 @@ import '../../theme.dart';
 import '../../util/fmt.dart' as fmt;
 import '../widgets/common.dart';
 import '../widgets/pdf_pages.dart';
+import '../brand.dart';
 import '../widgets/space_header.dart';
 import 'files.dart';
 import 'hold_audio_tab.dart';
@@ -1411,14 +1412,14 @@ class _StorageOverviewTabState extends State<_StorageOverviewTab> {
         DashStat(label: 'files', value: files.toDouble(), format: dashCompact, color: C.text),
         DashStat(label: u.metered ? 'folders' : 'buckets', value: u.byFolder.length.toDouble(), color: C.greenBright),
         u.metered
-            ? DashStat(label: 'kinds of file', value: u.byType.length.toDouble(), color: const Color(0xFF58A6FF))
-            : DashStat(label: 'photos and videos', value: (u.photos + u.videos).toDouble(), format: dashCompact, color: const Color(0xFF58A6FF)),
+            ? DashStat(label: 'kinds of file', value: u.byType.length.toDouble(), color: Brand.hold.accent)
+            : DashStat(label: 'photos and videos', value: (u.photos + u.videos).toDouble(), format: dashCompact, color: Brand.hold.accent),
       ],
       blocks: [
         DashBlock(
           title: u.metered ? 'By kind' : 'By bucket',
           caption: u.metered ? 'What the space holds, by file type.' : 'Where the archive space goes: snapshots of one family count as one bucket.',
-          accent: const Color(0xFF58A6FF),
+          accent: Brand.hold.accent,
           child: DashBreakdown(items: {for (final x in (u.metered ? u.byType : u.byFolder.take(8))) x.label: x.bytes}, format: b),
           pair: [
             DashStat(label: 'Largest file', value: (biggest?.size ?? 0).toDouble(), format: b, sub: biggest?.name, icon: Icons.insert_drive_file_rounded,

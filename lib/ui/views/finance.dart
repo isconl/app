@@ -48,10 +48,17 @@ class _FinanceViewState extends State<FinanceView> {
         _filter = _filter.copyWith(account: ''); // an account of the other side would show nothing
       });
 
-  List<Widget> get _sideButtons => [
-        SpaceSquircle(key: const Key('qmint-personal'), icon: Icons.person_rounded, tip: 'Personal', on: _side == BookSide.personal, onTap: () => _pickSide(BookSide.personal)),
-        SpaceSquircle(key: const Key('qmint-business'), icon: Icons.storefront_rounded, tip: 'Business', on: _side == BookSide.business, onTap: () => _pickSide(BookSide.business)),
-      ];
+  /// One toggle beside the search: whole book, then Personal, then Business (27 Dec 2026: two buttons on a rail view).
+  List<Widget> get _sideButtons {
+    final (icon, tip) = switch (_side) {
+      null => (Icons.people_alt_rounded, 'Whole book. Tap for Personal'),
+      BookSide.personal => (Icons.person_rounded, 'Personal. Tap for Business'),
+      BookSide.business => (Icons.storefront_rounded, 'Business. Tap for the whole book'),
+    };
+    return [SpaceSquircle(key: const Key('qmint-side'), icon: icon, tip: tip, on: _side != null, onTap: _cycleSide)];
+  }
+
+  void _cycleSide() => _pickSide(switch (_side) { null => BookSide.personal, BookSide.personal => BookSide.business, BookSide.business => BookSide.business });
 
   /// The accounts the open side may read, or null for the whole book.
   List<String>? _within(Map<String, dynamic> fin) =>

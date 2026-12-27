@@ -2,7 +2,7 @@
 /// deck to use deck's colors, float to be green... and while we have the 'beta' pill, we shall have other pills".
 ///
 /// The colours are sail's brand registry (`ui/brands/brands.json`), dark theme, copied here because the phone cannot
-/// read a web stylesheet. Change them there first, then here. A space with no entry keeps the app's own green.
+/// read a web stylesheet. Change them there first, then here (last copied from sail 0.1.110). A space with no entry keeps the app's own green.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,34 +10,40 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 class Brand {
-  const Brand({required this.accent, required this.hi, required this.lo, required this.on});
+  const Brand({required this.accent, required this.hi, required this.lo, required this.on, this.flat = false});
   final Color accent, hi, lo;
 
   /// Text and icons on a fill of [accent].
   final Color on;
 
-  LinearGradient get grad => LinearGradient(colors: [accent, hi]);
+  /// QTrue has no gradient.
+  final bool flat;
+
+  /// 135 degrees: hi, accent at 52%, lo (brand colours canon, 27 Dec 2026).
+  LinearGradient get grad => LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: flat ? [accent, accent, accent] : [hi, accent, lo], stops: const [0, 0.52, 1]);
   Color tint([double a = 0.14]) => accent.withValues(alpha: a);
 
   /// A solid tint over the panel colour, for floating things nothing may show through (the rail).
   Color solid(double a) => Color.alphaBlend(accent.withValues(alpha: a), C.panel);
 
-  static const tide = Brand(accent: Color(0xFF06B6D4), hi: Color(0xFF2DD4BF), lo: Color(0xFF0891B2), on: Color(0xFF032A2A));
-  static const deck = Brand(accent: Color(0xFFE3B45C), hi: Color(0xFFF4D48F), lo: Color(0xFFC08A35), on: Color(0xFF0B0C0E));
-  static const beau = Brand(accent: Color(0xFFF0789A), hi: Color(0xFFF79AB4), lo: Color(0xFFD85A7E), on: Color(0xFFFFFFFF));
+  static const tide = Brand(accent: Color(0xFF00BBDD), hi: Color(0xFF33CCBB), lo: Color(0xFF0099BB), on: Color(0xFF112222));
+  static const deck = Brand(accent: Color(0xFFDDBB66), hi: Color(0xFFEEDD99), lo: Color(0xFFBB8833), on: Color(0xFF0B0C0E));
+  static const beau = Brand(accent: Color(0xFFEE7799), hi: Color(0xFFFF99BB), lo: Color(0xFFDD5577), on: Color(0xFFFFFFFF));
+  static const qtrue = Brand(accent: Color(0xFF9988FF), hi: Color(0xFFBBAAFF), lo: Color(0xFF7766DD), on: Color(0xFF0B0C0E), flat: true);
+  static const sail = Brand(accent: Color(0xFFFF8855), hi: Color(0xFFFF9966), lo: Color(0xFFCC6633), on: Color(0xFF0B0C0E));
+  static const slate = Brand(accent: Color(0xFFBBCCDD), hi: Color(0xFFCCDDEE), lo: Color(0xFF8899AA), on: Color(0xFF0B0C0E));
+  static const hold = Brand(accent: Color(0xFFBB6622), hi: Color(0xFFDD7733), lo: Color(0xFFAA4400), on: Color(0xFF0B0C0E));
+  static const cove = Brand(accent: Color(0xFF2277EE), hi: Color(0xFF3399FF), lo: Color(0xFF0066CC), on: Color(0xFF0B0C0E));
+  static const aria = Brand(accent: Color(0xFFFFDD44), hi: Color(0xFFFFDD66), lo: Color(0xFFCCBB44), on: Color(0xFF0B0C0E));
+  static const qmint = Brand(accent: Color(0xFF33BB55), hi: Color(0xFF66CC66), lo: Color(0xFF228833), on: Color(0xFF0B0C0E));
 
-  // BI26122543 (25 Dec 2026): the other product spaces. iris is QTrue's decided colour, ember is sail's.
-  static const qtrue = Brand(accent: Color(0xFF9B8CFF), hi: Color(0xFFB8ADFF), lo: Color(0xFF7566E0), on: Color(0xFF0B0C0E));
-  static const sail = Brand(accent: Color(0xFFFD8453), hi: Color(0xFFFFA279), lo: Color(0xFFD9673A), on: Color(0xFF0B0C0E));
-  static const slate = Brand(accent: Color(0xFFBBC5D1), hi: Color(0xFFD3DBE6), lo: Color(0xFF969FAB), on: Color(0xFF0B0C0E));
-  static const hold = Brand(accent: Color(0xFF58A6FF), hi: Color(0xFF8CC2FF), lo: Color(0xFF3A7FCC), on: Color(0xFF0B0C0E));
+  /// The app's own green, for a space that is not a product.
+  static const app = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
 
-  /// Float is green by Sconl's word: the app's own green, named so its views read a brand like the others.
-  static const qmint = Brand(accent: C.green, hi: C.greenBright, lo: C.greenDim, on: C.textInverse);
 }
 
-/// Which brand a space wears, by the id it passes to `SpaceView`. QMint (`ledger`) is absent because its colour is the
-/// app's green, which is what a space with no entry wears.
+/// Which brand a space's whole view wears, by the id it passes to `SpaceView`. Other spaces keep the app's theme.
 const Map<String, Brand> spaceBrands = {'tide': Brand.tide, 'deck': Brand.deck};
 
 /// BI26122543 (Sconl, 25 Dec 2026): the header's buttons "to have the product's color... fix this for buttons in this
@@ -48,11 +54,13 @@ const Map<String, Brand> _headerBrands = {
   'slate': Brand.slate,
   'hold': Brand.hold,
   'ledger': Brand.qmint,
+  'cove': Brand.cove,
+  'aria': Brand.aria,
   'sail': Brand.sail,
   'beau': Brand.beau,
   'qtrue': Brand.qtrue,
 };
-Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.qmint;
+Brand headerBrandOf(String space) => _headerBrands[space] ?? Brand.app;
 
 /// The one pill a space wears.
 enum ProductStatus {

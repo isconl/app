@@ -292,7 +292,8 @@ class _DeckChannelViewState extends State<DeckChannelView> {
             ]);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 96),
-          child: SpaceDashboard(
+          child: Column(children: [
+            SpaceDashboard(
             layout: DashLayout.banner,
             key: const Key('deck-dashboard'),
             top: steps.isEmpty ? null : DeckDoNext(steps),
@@ -341,6 +342,8 @@ class _DeckChannelViewState extends State<DeckChannelView> {
                 DashBlock(title: 'Staged by board', accent: Brand.deck.lo, child: DashBreakdown(items: {for (final b in studio.boards) b.title: b.staged}, colors: _bars)),
             ],
           ),
+            TextButton.icon(key: const Key('deck-open-web'), onPressed: () => openDeckWeb(), icon: const Icon(Icons.open_in_new_rounded, size: 16), label: const Text('Open deck on the web')),
+          ]),
         );
       },
     );
@@ -391,11 +394,7 @@ class _DeckChannelViewState extends State<DeckChannelView> {
         onSearch: (c) => Navigator.push<void>(c, MaterialPageRoute(builder: (_) => const DeckSearchScreen())),
         controller: _tabs,
         tabs: [
-          SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context)),
-              actions: [
-                _newDocument,
-                SpaceSquircle(icon: Icons.open_in_new_rounded, tip: 'Open deck on the web', onTap: () => openDeckWeb()),
-              ]),
+          SpaceTab('Overview', withTenantLink('deck', '/api/deck/studio', _overview(context)), actions: [_newDocument]),
           SpaceTab(DeckChannelView.tabLabels[0], DeckLibraryView(filter: _filter), actions: [_newDocument]),
           SpaceTab(DeckChannelView.tabLabels[1], _boards(context)),
           SpaceTab(DeckChannelView.tabLabels[2], DeckLibraryView(filter: _shared, base: const DeckFilter(sharing: 'shared'))),

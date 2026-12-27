@@ -33,7 +33,7 @@ void main() {
   });
 
   for (final s in ['tide', 'deck', 'slate', 'hold', 'ledger', 'study']) {
-    testWidgets('$s: the search and both buttons wear its colour, border and icon', (t) async {
+    testWidgets('$s: the search and its toggle wear its colour, border and icon', (t) async {
       SpaceNavMode.mode.value = SpaceNav.rail;
       t.view.physicalSize = const Size(360, 780);
       t.view.devicePixelRatio = 1;
@@ -45,7 +45,6 @@ void main() {
           body: SpaceView(space: s, searchHint: 'Search', onSearch: (_) {}, tabs: [
             SpaceTab('Overview', const SpaceSquircle(key: Key('outside'), icon: Icons.add, tip: 'Outside', onTap: _nothing), actions: [
               const SpaceSquircle(key: Key('one'), icon: Icons.add, tip: 'One', onTap: _nothing),
-              const SpaceSquircle(key: Key('two'), icon: Icons.remove, tip: 'Two', on: true, onTap: _nothing),
             ]),
             const SpaceTab('Activity', SizedBox()),
           ]),
@@ -56,13 +55,12 @@ void main() {
       expect(_edge(t, find.byType(SpaceSearchButton)), brand.lo);
       expect(t.widget<Icon>(find.descendant(of: find.byType(SpaceSearchButton), matching: find.byType(Icon))).color, brand.hi);
       expect(t.widget<Icon>(find.descendant(of: find.byKey(const Key('one')), matching: find.byType(Icon))).color, brand.accent);
-      expect(_edge(t, find.byKey(const Key('two'))), brand.accent, reason: 'the pressed one stands out');
       expect(_edge(t, find.byKey(const Key('outside'))), C.border, reason: 'a button in the view keeps its own colour');
       expect(find.byType(StatusPill), spaceStatuses[s] == null ? findsNothing : findsOneWidget);
     });
   }
 
-  testWidgets('on a phone the whole title shows beside the pill and three buttons', (t) async {
+  testWidgets('on a phone the whole title shows beside the pill and two buttons', (t) async {
     t.view.physicalSize = const Size(360, 780);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -71,7 +69,6 @@ void main() {
         body: SpaceViewLabel(space: 'QMint', destination: 'Transactions', brand: Brand.qmint, status: ProductStatus.owner,
             search: SpaceHeaderButtons(brand: Brand.qmint, actions: const [
               SpaceSquircle(icon: Icons.add, tip: 'One', onTap: _nothing),
-              SpaceSquircle(icon: Icons.remove, tip: 'Two', onTap: _nothing),
             ], search: SpaceSearchButton(hint: 'Search', onTap: _nothing))),
       ),
     ));
@@ -81,7 +78,7 @@ void main() {
     expect(t.getRect(title).right, lessThan(t.getRect(find.byType(StatusPill)).left));
   });
 
-  testWidgets('a header holds three buttons and no more', (t) async {
+  testWidgets('a header holds two buttons and no more', (t) async {
     final four = SpaceHeaderButtons(
       brand: Brand.deck,
       actions: const [Icon(Icons.add), Icon(Icons.remove), Icon(Icons.close)],
@@ -91,7 +88,7 @@ void main() {
     expect(t.takeException(), isAssertionError);
   });
 
-  testWidgets('AlertX with something new: three buttons beside the label, and Mark all seen in the view', (t) async {
+  testWidgets('AlertX with something new: two buttons beside the label, and Mark all seen in the view', (t) async {
     t.view.physicalSize = const Size(360, 780);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -104,7 +101,7 @@ void main() {
     expect(t.takeException(), isNull);
     final header = find.byKey(const Key('space-view-label'));
     expect(find.descendant(of: header, matching: find.byType(IconButton)).evaluate().length +
-        find.descendant(of: header, matching: find.byWidgetPredicate((w) => w is SpaceSquircle || w is SpaceSearchButton)).evaluate().length, 3);
+        find.descendant(of: header, matching: find.byWidgetPredicate((w) => w is SpaceSquircle || w is SpaceSearchButton)).evaluate().length, 2);
     final all = find.byKey(const ValueKey('notices-mark-all'));
     expect(all, findsOneWidget);
     expect(find.descendant(of: header, matching: all), findsNothing);
@@ -216,28 +213,31 @@ void main() {
       await t.pump(const Duration(seconds: 11));
     }
 
-    testWidgets('Personal and Business sit beside the search; each shows only its own, and pressing again goes back', (t) async {
+    testWidgets('one toggle beside the search cycles the whole book, Personal and Business', (t) async {
       await pump(t, [mine, mine2, firm, unsaid]);
-      expect(find.byKey(const Key('qmint-personal')), findsOneWidget);
-      await t.tap(find.byKey(const Key('qmint-business')));
+      expect(find.byKey(const Key('qmint-side')), findsOneWidget);
+      await t.tap(find.byKey(const Key('qmint-side'))); // Personal
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Own wallet'), findsOneWidget);
+      expect(find.text('Firm account'), findsNothing);
+      await t.tap(find.byKey(const Key('qmint-side'))); // Business
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('side-business')), findsOneWidget);
       expect(find.text('Firm account'), findsOneWidget);
       expect(find.text('Own wallet'), findsNothing);
       expect(find.textContaining('Unsaid account'), findsOneWidget, reason: 'an unsorted account is named, not counted');
-      await t.tap(find.byKey(const Key('qmint-personal')));
-      await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('Own wallet'), findsOneWidget);
-      expect(find.text('Firm account'), findsNothing);
-      await t.tap(find.byKey(const Key('qmint-personal')));
+      await t.tap(find.byKey(const Key('qmint-side'))); // the whole book again
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key('side-personal')), findsNothing);
+      expect(find.byKey(const Key('side-business')), findsNothing);
       await end(t);
     });
 
     testWidgets('a side with no account says so', (t) async {
       await pump(t, [mine, unsaid]);
-      await t.tap(find.byKey(const Key('qmint-business')));
+      await t.tap(find.byKey(const Key('qmint-side')));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const Key('qmint-side')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.text('No business accounts yet'), findsOneWidget);
       expect(find.byKey(const Key('side-sort')), findsOneWidget);

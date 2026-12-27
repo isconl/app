@@ -383,6 +383,10 @@ class _SpaceViewState extends State<SpaceView> {
   @override
   Widget build(BuildContext context) {
     final hasSearch = widget.showSearch && widget.searchHint != null;
+    // A view with no toggle of its own gets the one every rail view has: rail or tabs. Not on a wide window, where the
+    // destinations are always the top bar.
+    final narrow = MediaQuery.sizeOf(context).width < spaceTopBarWidth;
+    List<Widget> buttons(List<Widget>? own) => own != null && own.isNotEmpty ? own : [if (narrow) const SpaceNavToggle()];
     final view = ValueListenableBuilder<SpaceNav>(
       valueListenable: SpaceNavMode.mode,
       builder: (context, mode, _) {
@@ -416,9 +420,9 @@ class _SpaceViewState extends State<SpaceView> {
                     const SizedBox(width: 10),
                     StatusPill(spaceStatuses[widget.space]!, brand: headerBrandOf(widget.space)),
                   ],
-                  if (!labelRow && widget.tabs[_tabsIndex].actions != null) ...[
+                  if (!labelRow && buttons(widget.tabs[_tabsIndex].actions).isNotEmpty) ...[
                     const SizedBox(width: 10),
-                    SpaceHeaderButtons(brand: headerBrandOf(widget.space), actions: widget.tabs[_tabsIndex].actions!),
+                    SpaceHeaderButtons(brand: headerBrandOf(widget.space), actions: buttons(widget.tabs[_tabsIndex].actions)),
                   ],
                 ]),
               ),
@@ -437,10 +441,10 @@ class _SpaceViewState extends State<SpaceView> {
                           onName: spaceViewExists(widget.space, _tabs[_railIndex].label) ? () => showPinMenu(context, widget.space, _tabs[_railIndex].label) : null,
                           brand: headerBrandOf(widget.space),
                           status: spaceStatuses[widget.space],
-                          search: searchInLabel || _tabs[_railIndex].actions != null
+                          search: searchInLabel || buttons(_tabs[_railIndex].actions).isNotEmpty
                               ? SpaceHeaderButtons(
                                   brand: headerBrandOf(widget.space),
-                                  actions: _tabs[_railIndex].actions ?? const [],
+                                  actions: buttons(_tabs[_railIndex].actions),
                                   search: searchInLabel
                                       ? KeyedSubtree(
                                           key: widget.searchKey ?? Key('${widget.space}-search-entry'),
@@ -580,20 +584,19 @@ class SpaceViewLabel extends StatelessWidget {
   }
 }
 
-/// BI26122543 (Sconl, 25 Dec 2026): "the search and the two more we can have here, we can only have three buttons here".
-/// The one place a space's header buttons are laid out: up to two actions, then the search, all in the product's
-/// colour. A third action is a mistake in the view: it stops a debug build and is left out of a released one.
+/// Sconl, 27 Dec 2026: two buttons on every rail view, a toggle and then the search on the far right.
+/// The one place a space's header buttons are laid out, all in the product's colour. A second action is a mistake in the view: it stops a debug build and is left out of a released one.
 class SpaceHeaderButtons extends StatelessWidget {
   const SpaceHeaderButtons({super.key, required this.brand, this.actions = const [], this.search});
   final Brand brand;
   final List<Widget> actions;
   final Widget? search;
 
-  static const maxActions = 2;
+  static const maxActions = 1;
 
   @override
   Widget build(BuildContext context) {
-    assert(actions.length <= maxActions, 'a space header holds the search and at most $maxActions more buttons');
+    assert(actions.length <= maxActions, 'a space header holds the search and at most $maxActions toggle');
     final all = [...actions.take(maxActions), ?search];
     return _HeaderBrand(
       brand: brand,
@@ -613,6 +616,22 @@ class _HeaderBrand extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_HeaderBrand old) => old.brand != brand;
+}
+
+/// Switches every space between the rail and the tabs, in place. The same setting as Settings, Navigation.
+class SpaceNavToggle extends StatelessWidget {
+  const SpaceNavToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final rail = SpaceNavMode.mode.value == SpaceNav.rail;
+    return SpaceSquircle(
+      key: const Key('space-nav-toggle'),
+      icon: rail ? Icons.view_week_rounded : Icons.view_sidebar_rounded,
+      tip: rail ? 'Show as tabs' : 'Show as a rail',
+      onTap: () => SpaceNavMode.set(AppScope.of(context).db, rail ? SpaceNav.tabs : SpaceNav.rail),
+    );
+  }
 }
 
 /// BI26121210: the search as a squircle icon at the right end of the view label row.

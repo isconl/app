@@ -55,13 +55,13 @@ List<KitApp> gridApps({bool owner = false, List<KitApp> from = kitApps}) {
 /// Each app's theme colour, by [KitApp.id]. Kept here, beside the generated list, until sail's ESTATE carries a colour
 /// per app (follow-up row in sail); the generated file is never edited by hand.
 const Map<String, Color> kitAppTints = {
-  'sail': Color(0xFF3FB950), // green: the web
-  'deck': Color(0xFFBC8CFF), // violet: documents
-  'tide': Color(0xFF4FB0A5), // teal: conversations
-  'mint': Color(0xFFD29922), // amber: money
-  'slate': Color(0xFFBBC5D1), // silver: slate's own accent
-  'hold': Color(0xFF58A6FF), // blue: hold's own accent
-  'aria': Color(0xFFE07BB0), // rose: video and courses
+  'sail': Color(0xFFFF8855), // sail's brand accent
+  'deck': Color(0xFFDDBB66), // deck's brand accent
+  'tide': Color(0xFF00BBDD), // tide's brand accent
+  'mint': Color(0xFF33BB55), // qmint's brand accent
+  'slate': Color(0xFFBBCCDD), // slate's brand accent
+  'hold': Color(0xFFBB6622), // hold's brand accent
+  'aria': Color(0xFFFFDD44), // aria's brand accent
   'chest': Color(0xFFD9C15C), // gold: records
   'link': Color(0xFF6EA6D9), // sky: connections
 };

@@ -94,13 +94,13 @@ class _NotificationsViewState extends State<NotificationsView> {
             SpaceViewLabel(
               space: 'Hub',
               destination: 'Alertx',
-              search: SpaceHeaderButtons(brand: Brand.qmint, actions: [
-                SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
+              // 27 Dec 2026: two buttons, one toggle (new or all) and the search.
+              search: SpaceHeaderButtons(brand: Brand.app, actions: [
                 SpaceSquircle(
-                  key: const ValueKey('notices-settings'),
-                  icon: Icons.tune_rounded,
-                  tip: 'Notification settings',
-                  onTap: () => openNotificationSettings(context),
+                  key: const Key('notices-toggle'),
+                  icon: _newOnly ? Icons.mark_email_unread_rounded : Icons.all_inbox_rounded,
+                  tip: _newOnly ? 'New only. Tap for all' : 'All. Tap for new only',
+                  onTap: () => setState(() => _newOnly = !_newOnly),
                 ),
               ], search: SpaceSearchButton(hint: 'Search alerts', onTap: () => setState(() {
                   _searching = !_searching;
@@ -145,6 +145,15 @@ class _NotificationsViewState extends State<NotificationsView> {
                     const SizedBox(width: 6),
                   ],
                 ],
+                const SizedBox(width: 8),
+                SweepButton(squircle: true, onDone: () async => services.store.notifications.refresh()),
+                const SizedBox(width: 6),
+                SpaceSquircle(
+                  key: const ValueKey('notices-settings'),
+                  icon: Icons.tune_rounded,
+                  tip: 'Notification settings',
+                  onTap: () => openNotificationSettings(context),
+                ),
               ]),
             ),
             const SizedBox(height: 8),

@@ -43,7 +43,7 @@ class SlateTokens {
     text: Color(0xFFECEDEE),
     text2: Color(0xFF9096A0),
     text3: Color(0xFF6A7079),
-    accent: Color(0xFFBBC5D1),
+    accent: Color(0xFFBBCCDD),
     onAccent: Color(0xFF0B0C0E),
     ok: Color(0xFF4CC38A),
     warn: Color(0xFFE0A93B),
