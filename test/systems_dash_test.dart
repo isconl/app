@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isconl/ui/nav_structure.dart';
 import 'package:isconl/theme.dart';
 import 'package:isconl/ui/views/systems_dash_model.dart';
 import 'package:isconl/ui/views/systems_dashboard.dart';
@@ -102,7 +103,7 @@ void main() {
       expect(find.text('Latest release v0.3.23 has no APK attached.'), findsOneWidget);
       await t.tap(find.text('FLEET HEALTH'));
       await t.tap(find.text('SLATE ROWS, LIVE'));
-      expect(opened, [2]);
+      expect(opened, [navPlaceOf('opsec')!.$2]);
       expect(slateOpened, 1);
       // The App tile only shows state; installing lives in Settings.
       expect(find.text('Check for updates'), findsNothing);

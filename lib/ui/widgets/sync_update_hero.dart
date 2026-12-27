@@ -47,7 +47,8 @@ class _SyncUpdateHeroState extends State<SyncUpdateHero> {
     // Ask once per visit whether a newer build exists, so the Version tile is current without a tap.
     if (!_checked && services.sync.online && !services.updater.busy && services.updater.latestVersion == null) {
       _checked = true;
-      services.updater.refreshAvailability().catchError((_) {});
+      // After this frame: the check tells its listeners at once, and they may be building now.
+      WidgetsBinding.instance.addPostFrameCallback((_) => services.updater.refreshAvailability().catchError((_) {}));
     }
   }
 

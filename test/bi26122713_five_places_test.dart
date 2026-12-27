@@ -8,6 +8,7 @@ import 'package:isconl/ui/nav_structure.dart';
 import 'package:isconl/ui/shell.dart';
 import 'package:isconl/ui/views/product_pane.dart';
 import 'package:isconl/ui/views/tide/tide_home.dart';
+import 'package:isconl/ui/widgets/nav_bar.dart';
 import 'package:isconl/ui/widgets/sidebar_rail.dart';
 import 'package:isconl/ui/widgets/space_manifest.dart';
 
@@ -49,13 +50,16 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final services = (await t.runAsync(() => buildTestServices(ScriptedApi(const {}))))!;
+    await t.pumpWidget(AppScope(services: services, child: MaterialApp(theme: buildTheme(), home: const Shell())));
+    await t.pump(const Duration(milliseconds: 300));
     for (var s = 0; s < 5; s++) {
-      await t.pumpWidget(AppScope(services: services, child: MaterialApp(theme: buildTheme(), home: Shell(key: ValueKey(s), initialTab: s))));
-      await t.pump(const Duration(milliseconds: 300));
+      if (s > 0) await t.tap(find.descendant(of: find.byType(PillNavBar), matching: find.bySemanticsLabel(appSpaceLabels[s])).first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
       expect(t.widget<SubTabBar>(find.byType(SubTabBar)).subs.map((x) => x.label), subLabelsOf(s));
-      await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 40));
     }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 40));
   });
 
   testWidgets('Zest and xRope say plainly that nothing runs yet, and offer nothing to open', (t) async {
