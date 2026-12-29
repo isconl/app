@@ -1,0 +1,16 @@
+name: kit_l10n
+description: "The kit's two-language strings: English and Swahili, looked up by key with a loud fallback to English so a missing translation is visible in tests, not silently blank."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
