@@ -1,0 +1,21 @@
+name: kit_apps
+description: "vela's app grid for native apps (BV26111907): the same app list as the web shell's launcher, a grid button, and a sheet that opens a native module where one exists, otherwise the web app in the system's in-app browser."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  kit_tokens:
+    path: ../kit_tokens
+  kit_l10n:
+    path: ../kit_l10n
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
